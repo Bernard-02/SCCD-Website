@@ -1,7 +1,8 @@
 import { DUR, EASE } from './motion.js';
 import { sitePath } from './site-base.js';
-import { runLottieWhenVisible } from './lottie-visibility.js';
+import { runLottieWhenVisible, logoSource } from './lottie-visibility.js';
 import { prefersReducedMotion } from './reduce-motion.js';
+import { revealHidden } from './scroll-animate.js';
 import { cycleHeaderBtn, rerollMobileBtnRot } from '../../header.js';
 import { currentPageFile } from '../../config/slugs.js';
 /**
@@ -553,8 +554,6 @@ function applyMode(mode, opts) {
         html.mode-switching.mode-switching #next-labels h2,
         html.mode-switching.mode-switching #homepage-marquee-wrap,
         html.mode-switching.mode-switching [data-hero-hl],
-        html.mode-switching.mode-switching [data-section-title],
-        html.mode-switching.mode-switching .section-title-strip,
         html.mode-switching.mode-switching img,
         html.mode-switching.mode-switching canvas {
           backface-visibility: hidden !important;
@@ -617,8 +616,8 @@ function commitMode(mode, autoStartColorLoop, animateIcon = false) {
     stopColorLoop();
   }
 
-  // 通知需即時反應的元件（如 canvas 繪製）theme 已變動
-  window.dispatchEvent(new CustomEvent('theme:changed', { detail: { mode } }));
+  // 通知需即時反應的元件（如 canvas 繪製）theme 已變動；ready＝背景開始淡的那刻（手機 logo 交叉淡入跟它同拍起跑）
+  window.dispatchEvent(new CustomEvent('theme:changed', { detail: { mode, ready: logoSwapGate } }));
 
   // /create 頁有自己的 typewriter logo（由 header.js triggerGenerateLogo 注入），不要套 Lottie 蓋掉
   // 注意：getCurrentPage() 從 URL pathname 推出 'create'（不是 router 用的 logical 名稱 'generate'）
@@ -774,10 +773,11 @@ function runModeViewTransition(update) {
   });
 }
 
-/** Header logo 進場 reveal：hero clip-reveal（<a> 當遮罩 overflow:hidden、logo 本體 yPercent 100→0 滑入）+ 清 opacity。
+/** Header logo 進場 reveal：hero clip-reveal（<a> 當遮罩 overflow:hidden、logo 本體四向隨機滑入）+ 清 opacity。
  *  /create exit anim 把 logo.style.opacity:0；下一頁需要顯示時跑這個。
  *  抽出 helper 因為「需要 reveal」的判斷點有兩處（doSwap 後 + skip path 後）。
  *  2026-07-15 由 clip-path 左→右 wipe 改 hero 式滑入（user：logo 進退場統一 clip reveal）；
+ *  2026-11-21 方向由固定往上改四向隨機、每次重抽（user 全站四向）；
  *  遮罩只在動畫期間裁切（Lottie 齒輪 paint 超出 180 box，常駐 hidden 會裁掉外圈）。 */
 function runHeaderLogoReveal(logo) {
   if (typeof gsap === 'undefined') {
@@ -788,8 +788,9 @@ function runHeaderLogoReveal(logo) {
   const mask = /** @type {HTMLElement|null} */ (logo.closest('a'));
   if (mask) mask.style.overflow = 'hidden';
   gsap.fromTo(logo,
-    { yPercent: 110 },
+    revealHidden(),
     {
+      xPercent: 0,
       yPercent: 0,
       duration: DUR.reveal,
       ease: EASE.enter,
@@ -863,13 +864,13 @@ export function switchHeaderLogo(type, { fade = false, xfade = false } = {}) {
       loop: true,
       autoplay: true,
       name: 'header-logo-anim',
-      path: sitePath('data/' + file),
+      ...logoSource(file),
       rendererSettings: { preserveAspectRatio: 'xMidYMid meet' },
     });
 
     /** @returns {any[]} 畫面上那支＋其他載入中的舊請求（註冊序最早＝畫面上那支） */
     const otherAnims = () => lottie.getRegisteredAnimations().filter((/** @type {any} */ a) => a.name === 'header-logo-anim' && a !== anim);
-    anim.addEventListener('DOMLoaded', () => {
+    const onLoaded = () => {
       // 被後來的換檔取代：丟掉自己就好，畫面上的舊 logo 不動
       if (myGeneration !== logoLoadGeneration) { anim.destroy(); layer.remove(); return; }
       const svg = layer.querySelector('svg');
@@ -884,7 +885,7 @@ export function switchHeaderLogo(type, { fade = false, xfade = false } = {}) {
       const prev = otherAnims()[0];
       if (prev && prev.currentFrame > 0 && typeof anim.goToAndPlay === 'function') anim.goToAndPlay(prev.currentFrame, true);
       if (logoSwapGate) logoSwapGate.then(swap); else swap();
-    });
+    };
     const swap = () => {
       if (myGeneration !== logoLoadGeneration) { anim.destroy(); layer.remove(); return; }
       const seq = ++logoSwapSeq;
@@ -929,7 +930,8 @@ export function switchHeaderLogo(type, { fade = false, xfade = false } = {}) {
         logo.style.transition = 'none';
         logo.style.filter = '';
         logo.style.opacity = '1';
-        const timing = /** @type {KeyframeAnimationOptions} */ ({ duration: MODE_FADE_MS, easing: 'ease', fill: 'both' });
+        // 時長 DUR.micro（0.2s）比背景短：同長＝新 logo 要等背景淡完才看得清楚（user 2026-11-22「logo 切換再快一點」）
+        const timing = /** @type {KeyframeAnimationOptions} */ ({ duration: DUR.micro * 1000, easing: 'ease', fill: 'both' });
         olds.forEach((o) => {
           const from = +getComputedStyle(o).opacity;   // 淡到一半被接手＝從當下的值繼續淡掉
           o.getAnimations().forEach((a) => a.cancel());
@@ -946,6 +948,8 @@ export function switchHeaderLogo(type, { fade = false, xfade = false } = {}) {
       else if (fading) gsap.to(logo, { opacity: 1, duration: DUR.micro / 2, ease: EASE.enterSoft, overwrite: 'auto' });
       else logo.style.opacity = '1';
     };
+    // 記憶體有資料（logoSource）＝loadAnimation 裡就同步載完、DOMLoaded 已發過 → 直接跑；排在 swap 宣告之後（onLoaded 會叫它）
+    if (anim.isLoaded) onLoaded(); else anim.addEventListener('DOMLoaded', onLoaded);
     // 必須在上面 DOMLoaded listener 之後註冊：上面會補 play／goToAndPlay，看不到的容器要由它再停回去
     runLottieWhenVisible(anim);
   };

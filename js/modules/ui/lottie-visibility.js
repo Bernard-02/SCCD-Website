@@ -10,6 +10,28 @@
  * 只給 loop 的 logo 用（首頁 intro 是 loop:false、播完即停）。
  */
 import { prefersReducedMotion } from './reduce-motion.js';
+import { sitePath } from './site-base.js';
+
+// header logo 四支 Lottie JSON 進站後先抓進記憶體（user 2026-11-22「切 mode logo 有點 delay」）：進站只載當前 mode 那支，
+// 第一次切到別的 mode＝要先等網路抓 52KB 才換得上。存字串、每次 JSON.parse 一份新的——lottie 會改寫傳入的 animationData，
+// 交叉淡入時新舊兩支同時活著，不能共用同一個物件
+const LOGO_FILES = ['SCCDLogoStandard.json', 'SCCDLogoInverse.json', 'SCCDLogoWireframeStandard.json', 'SCCDLogoWireframeInverse.json'];
+const logoText = new Map();
+export function prefetchLogos() {
+  LOGO_FILES.forEach((f) => {
+    if (logoText.has(f)) return;
+    logoText.set(f, null);
+    fetch(sitePath('data/' + f)).then((r) => (r.ok ? r.text() : Promise.reject()))
+      .then((t) => logoText.set(f, t), () => logoText.delete(f));
+  });
+}
+/** loadAnimation 的資料來源：抓好了＝animationData（同步建好、不等網路），還沒＝照舊 path。
+ *  ⚠️ animationData 時 DOMLoaded 可能在 loadAnimation 裡就同步發完＝之後才掛的 listener 收不到 → 呼叫端看 anim.isLoaded
+ *  @param {string} file */
+export function logoSource(file) {
+  const t = logoText.get(file);
+  return t ? { animationData: JSON.parse(t) } : { path: sitePath('data/' + file) };
+}
 
 const visible = new WeakMap();      // container → 最近一次判定（還沒判過＝undefined，先照常跑）
 const pausedHere = new WeakSet();

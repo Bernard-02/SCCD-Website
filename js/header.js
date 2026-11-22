@@ -10,7 +10,7 @@ import { prefersReducedMotion } from './modules/ui/reduce-motion.js';
 import { sitePath } from './modules/ui/site-base.js';
 import { bindArrowSpin, randomSpinAngle } from './modules/ui/arrow-spin.js';
 import { loadUiLabels, applyUiLabels } from './modules/ui/ui-labels.js';
-import { runLottieWhenVisible } from './modules/ui/lottie-visibility.js';
+import { runLottieWhenVisible, logoSource, prefetchLogos } from './modules/ui/lottie-visibility.js';
 import { revealHidden } from './modules/ui/scroll-animate.js';
 import { currentPageFile } from './config/slugs.js';
 
@@ -44,8 +44,9 @@ function footerHideLogo(opts = {}) {
   gsap.killTweensOf(t.logo, 'xPercent,yPercent');
   // ?? 不用 ||：初次載入同步允許 duration:0 瞬間收起（|| 會把 0 當 falsy 打回 DUR.slow）
   const vars = { duration: opts.duration ?? DUR.slow, ease: opts.ease || EASE.enterSoft, overwrite: 'auto' };
-  // 藏起方向：footer-near／待機固定由下；進站進場傳四向隨機（user 2026-11-04「首頁 logo 四周進場」）。110：貼遮罩邊的 100 會留 1px 殘線
-  const hid = opts.hid || revealHidden('bottom');
+  // 藏起方向：一律四向隨機、每次收都重抽（user 2026-11-21 全站四向；原本 footer-near／待機固定由下、只有進站傳四向）。
+  // 展開（footerShowLogo）x/y 都補回 0＝從收進去那一側回來。遮罩反向 50% 跟著方向走（Math.sign 另一軸＝0 不動）。110：貼遮罩邊的 100 會留 1px 殘線
+  const hid = opts.hid || revealHidden();
   if (t.mask) {
     gsap.killTweensOf(t.mask, 'xPercent,yPercent');
     t.mask.style.overflow = 'hidden';
@@ -146,10 +147,11 @@ function barHideOffset(dir, bar, mask) {
     default:       return { x: 0, y: bar.offsetHeight + B };
   }
 }
-// mode 鈕不往左收（沿用舊版 header 多條 bar 時防撞鄰居的設定；小圓鈕少一個方向無感）。menu 鈕四方向。
-function pickBarDir(bar) {
-  const dirs = bar.getAttribute('data-bar') === 'mode' ? ['top', 'right', 'bottom'] : BAR_HIDE_DIRS;
-  return dirs[Math.floor(Math.random() * dirs.length)];
+// mode／menu 鈕都四方向隨機（user 2026-11-21 全站四向；舊版 mode 鈕不往左＝header 多條 bar 時防撞鄰居，
+// 現在遮罩＝鈕本身形狀、左收也裁在自己框內、碰不到鄰居）
+/** @param {Element} [_bar] 舊呼叫端相容、不再用 */
+function pickBarDir(_bar) {
+  return BAR_HIDE_DIRS[Math.floor(Math.random() * BAR_HIDE_DIRS.length)];
 }
 // 每顆鈕包一層遮罩(wrapper)：遮罩 overflow → 鈕在遮罩內平移、剪裁貼齊鈕邊（鈕的傾角見 lendCssRotToMask）。
 // overflow 只在動畫期間掛（常駐會裁 focus outline，a11y）。
@@ -338,7 +340,8 @@ function layoutPageIndicatorTrack() {
   track.style.height = `${Math.max(0, Math.round(bottom - top))}px`;
 }
 // 左下「當前頁」卡離頁退場（user 2026-09-28「當前頁卡也要同步出場」）：跟 hero / nav chips 同拍＝DUR.base + EASE.exit、
-// yPercent 沉入 #page-indicator 遮罩（進場的反向）；router loadPage 跟頁面退場並行 await。卡在畫面外（hero 頁起點、
+// 四向隨機每次重抽（user 2026-11-21；原本固定往下沉）滑出 #page-indicator 遮罩（overflow:clip 兩軸都裁）；
+// router loadPage 跟頁面退場並行 await。卡在畫面外（hero 頁起點、
 // <1200 軌道 display:none、空卡）不跑。同頁重點也會退 → 旗標讓 updateNavActive 同頁分支補揭露（否則卡就此消失）
 let _indCardExited = false;
 export function playPageIndicatorExit() {
@@ -348,10 +351,10 @@ export function playPageIndicatorExit() {
   if (r.height === 0 || r.bottom <= 0 || r.top >= window.innerHeight) return Promise.resolve();
   _indCardExited = true;
   return new Promise(resolve => {
-    gsap.to(indCard, { yPercent: 110, duration: DUR.base, ease: EASE.exit, overwrite: true, onComplete: resolve });
+    gsap.to(indCard, { ...revealHidden(), duration: DUR.base, ease: EASE.exit, overwrite: true, onComplete: resolve });
   });
 }
-// 進場隨機四向（user 2026-09-29）；x/y 兩分量都寫＝蓋掉退場留下的 yPercent 110
+// 進場隨機四向（user 2026-09-29）；x/y 兩分量都寫＝蓋掉退場留下的位移
 const IND_REVEAL_DIRS = [{ xPercent: 0, yPercent: 110 }, { xPercent: 0, yPercent: -110 }, { xPercent: 110, yPercent: 0 }, { xPercent: -110, yPercent: 0 }];
 const indRandomDir = () => IND_REVEAL_DIRS[Math.floor(Math.random() * IND_REVEAL_DIRS.length)];
 
@@ -1187,7 +1190,8 @@ export function initHeader() {
     const mobileLogo = document.getElementById('header-logo-mobile');
     if (mobileLogo && typeof lottie !== 'undefined' && currentPage !== 'generate') {
       let mobileAnimGen = 0;   // 每次載入一個唯一 anim 名：交叉淡入期間新舊兩個 Lottie 同時活著
-      function loadMobileLogo({ fade = false, xfade = false } = {}) {
+      /** @param {{ fade?: boolean, xfade?: boolean, gate?: Promise<void>|null }} [opts] gate＝背景開始淡的那刻（theme:changed 帶來），交叉淡入等它才起跑 */
+      function loadMobileLogo({ fade = false, xfade = false, gate = null } = {}) {
         if (!fade) mobileLogo.style.opacity = '';   // 硬載（init）確保可見；fade 版由 hook fade-out→fade-in 控制
         // overlay 開啟時手機 logo 用 wireframe 線條版，顏色依 overlay 類型分（user 2026-06-10）：
         //   - 全螢幕 lightbox（media/PDF，body.lightbox-open 但無 html.has-slide-in，黑底 overlay）→ 白線 invert(1)
@@ -1217,11 +1221,15 @@ export function initHeader() {
         // xfade（切 mode，user 2026-11-19「手機 logo 切 mode 會直接 fade 不見再出現」）：舊層留著、新 JSON 載進新層、載好才交叉淡入
         //（同桌面 switchHeaderLogo xfade）。原本 destroy＋清空再載＝View Transition 的新快照裡沒有 logo（Lottie 還在載）→
         // 整頁淡完 logo 才突然出現。硬載／overlay 的 fade 版照舊先砸舊的
-        const oldLayer = /** @type {HTMLElement|null} */ (mobileLogo.querySelector(':scope > .mlogo-layer'));
-        const oldName = mobileLogo.dataset.animName || 'header-logo-mobile-anim';
-        const crossfade = xfade && !!(oldLayer && oldLayer.querySelector('svg')) && typeof gsap !== 'undefined';
+        // 舊的＝新層以外的全部層：快速連點時上一次的新層還在淡入（或還在等起跑），只收第一層會把它留在畫面上（2026-11-22）
+        const oldLayers = /** @type {HTMLElement[]} */ ([...mobileLogo.querySelectorAll(':scope > .mlogo-layer')]);
+        const dropLayers = () => oldLayers.forEach((l) => {
+          try { lottie.destroy(l.dataset.animName || 'header-logo-mobile-anim'); } catch (e) { /* 已被砸 */ }
+          l.remove();
+        });
+        const crossfade = xfade && oldLayers.some((l) => l.querySelector('svg')) && typeof gsap !== 'undefined';
         if (!crossfade) {
-          try { lottie.destroy(oldName); } catch (e) { /* 首次無 anim 可砸 */ }
+          dropLayers();
           mobileLogo.innerHTML = '';
         }
         // filter + 對比追蹤標記：full lightbox 一律白線框（WireframeStandard 黑線 → invert 成白）；slide-in mode1/2 黑線、mode3 auto；其餘清空
@@ -1243,7 +1251,6 @@ export function initHeader() {
         // mode3 手機 logo filter 逐幀翻黑白（applyColorVars）+ overlay 開關翻白 走 CSS transition 平滑，不硬跳（user 2026-09-08）
         mobileLogo.style.transition = 'filter var(--dur-base) ease';
         mobileLogo.dataset.logoContrast = contrastM;
-        const logoPathM = sitePath(`data/${logoFileM}`);
         // 每份 Lottie 各自一層（絕對定位疊在容器上）：交叉淡入時新舊同位
         mobileLogo.style.position = 'relative';
         const layer = document.createElement('div');
@@ -1252,16 +1259,17 @@ export function initHeader() {
         mobileLogo.appendChild(layer);
         const animName = `header-logo-mobile-anim-${++mobileAnimGen}`;
         mobileLogo.dataset.animName = animName;
+        layer.dataset.animName = animName;
         const mobileLogoAnim = lottie.loadAnimation({
           container: layer,
           renderer: 'svg',
           loop: true,
           autoplay: true,
           name: animName,
-          path: logoPathM,
+          ...logoSource(logoFileM),
           rendererSettings: { preserveAspectRatio: 'xMidYMid meet' }
         });
-        mobileLogoAnim.addEventListener('DOMLoaded', () => {
+        const onLoaded = () => {
           if (mobileLogo.dataset.animName !== animName) { try { lottie.destroy(animName); } catch (e) { /* 已被砸 */ } layer.remove(); return; }   // 載到一半又換檔＝這份過期
           if (_logoReadyResolve) { _logoReadyResolve(); _logoReadyResolve = null; }
           const svg = layer.querySelector('svg');
@@ -1269,18 +1277,22 @@ export function initHeader() {
             svg.style.overflow = 'visible';
             svg.setAttribute('viewBox', '0 0 1080 1080');
           }
-          if (crossfade && oldLayer) {
-            // 交叉淡入：新層淡進、舊層同時淡出（跟 mode 切換的背景同長），淡完才砸舊的 Lottie
-            gsap.to(layer, { opacity: 1, duration: DUR.base, ease: EASE.enterSoft, overwrite: 'auto' });
-            gsap.to(oldLayer, { opacity: 0, duration: DUR.base, ease: EASE.enterSoft, overwrite: 'auto', onComplete: () => {
-              try { lottie.destroy(oldName); } catch (e) { /* 已被砸 */ }
-              oldLayer.remove();
-            } });
+          if (crossfade) {
+            // 交叉淡入：新層淡進、舊層同時淡出，淡完才砸舊的 Lottie。時長 DUR.micro 比背景短＝新 logo 早點看清楚（同桌面，user 2026-11-22）；
+            // 等背景開始淡才起跑：logo 已從記憶體同步建好，不等的話在換頁快照還沒畫出來時就先跑掉一截
+            const run = () => {
+              if (mobileLogo.dataset.animName !== animName) return;   // 等的期間又換檔了
+              gsap.to(layer, { opacity: 1, duration: DUR.micro, ease: EASE.enterSoft, overwrite: 'auto' });
+              gsap.to(oldLayers, { opacity: 0, duration: DUR.micro, ease: EASE.enterSoft, overwrite: 'auto', onComplete: dropLayers });
+            };
+            if (gate) gate.then(run); else run();
           } else if (fade && typeof gsap !== 'undefined') {
           // fade 版：換檔後 fade-in（比照桌面 switchHeaderLogo，蓋掉 Lottie 換 JSON 的空白格）
             gsap.fromTo(mobileLogo, { opacity: 0 }, { opacity: 1, duration: DUR.micro / 2, ease: EASE.enterSoft, overwrite: 'auto' });
           }
-        });
+        };
+        // 記憶體有資料（logoSource）＝loadAnimation 裡就同步載完、DOMLoaded 已發過 → 直接跑
+        if (mobileLogoAnim.isLoaded) onLoaded(); else mobileLogoAnim.addEventListener('DOMLoaded', onLoaded);
         runLottieWhenVisible(mobileLogoAnim);   // 桌面版此容器 display:none → 停（只跑看得到的那份）
       }
       // 手機開 /create＝一律 SCCD（genLogoNow）→ 不先載；離開 /create 由 restoreMobileGenerateLogo 自己載回。listener 照掛
@@ -1300,7 +1312,7 @@ export function initHeader() {
       // mode 切換時重 load；mode-color 內每 ~200ms 也 dispatch 帶 hue 更新，用 lastMode short-circuit 避反覆載
       let lastMode = document.body.classList.contains('mode-color') ? 'color'
                    : document.body.classList.contains('mode-inverse') ? 'inverse' : 'standard';
-      window.addEventListener('theme:changed', () => {
+      window.addEventListener('theme:changed', (e) => {
         const newMode = document.body.classList.contains('mode-color') ? 'color'
                       : document.body.classList.contains('mode-inverse') ? 'inverse' : 'standard';
         if (newMode === lastMode) return; // hue update 跳過
@@ -1309,9 +1321,12 @@ export function initHeader() {
         // sccdAnchor.dataset.logoType === 'mobile-generate-svg' 是 applyMobileGenerateLogo 設的標記（sibling anchor 上）
         const sccdAnchorEl = document.getElementById('header-logo-mobile-sccd');
         if (sccdAnchorEl && sccdAnchorEl.dataset.logoType === 'mobile-generate-svg') return;
-        loadMobileLogo({ xfade: true });   // 新舊交叉淡入（user 2026-11-19），同桌面切 mode
+        loadMobileLogo({ xfade: true, gate: /** @type {CustomEvent} */ (e).detail?.ready });   // 新舊交叉淡入（user 2026-11-19），同桌面切 mode
       });
     }
+    // 四支 logo JSON 等頁面載完、閒下來再抓進記憶體（切 mode 不用等網路，見 lottie-visibility.js prefetchLogos）
+    const idle = () => (window.requestIdleCallback || setTimeout)(prefetchLogos);
+    if (document.readyState === 'complete') idle(); else window.addEventListener('load', idle, { once: true });
     if (genLogoNow) triggerGenerateLogo();   // 見上方 genLogoNow：header 一注入就是 SCCD，不等 /create 模組下載
 
     if (logo && typeof gsap !== 'undefined' && typeof ScrollTrigger !== 'undefined') {
