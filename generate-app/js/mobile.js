@@ -997,14 +997,14 @@ function setMobileKeyboard(open) {
 
 // 進頁、點輸入框（鍵盤還沒升起）、每次 vv resize 都更新；寬變＝轉向重抓。
 // app 高吃這個值（create.css --create-base-h）不吃 100dvh：Chrome 開鍵盤連 dvh 都縮 → 鍵盤升降途中整組排版跟著擠（logo 先縮成一小塊再長回來）。
-// 沒在打字＝跟著可視高走（工具列伸縮）；打字中＝鍵盤可能正在升起，只升不降
+// 沒在打字＝跟著可視高走（工具列伸縮）；打字中＝不動（還沒有值才抓）。
+// 原本打字中「只升不降」：點輸入框後瀏覽器先收工具列（可視高先變高）才升鍵盤 → app 先長高、logo 先放大，鍵盤到位才縮（user 2026-11-22）
 function updateMobileKbBase() {
   if (!window.visualViewport) return;
   const vvH = window.visualViewport.height;
   const focused = !!mobileElements.inputBox && document.activeElement === mobileElements.inputBox.elt;
   if (window.innerWidth !== mobileKbBaseW) { mobileKbBaseW = window.innerWidth; mobileKbBaseH = 0; }
-  if (!focused) mobileKbBaseH = vvH;
-  else if (!mobileKbOpen) mobileKbBaseH = Math.max(mobileKbBaseH, vvH);
+  if (!focused || !mobileKbBaseH) mobileKbBaseH = vvH;
   document.getElementById('create-app')?.style.setProperty('--create-base-h', `${Math.round(mobileKbBaseH)}px`);
 }
 
