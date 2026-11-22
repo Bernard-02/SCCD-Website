@@ -13,6 +13,7 @@ import { loadActivityCollection, loadPermanentExhibitions } from '../pages/activ
 import { loadOthersAlbum } from '../pages/library-album-source.js';
 import { sitePath } from '../ui/site-base.js';
 import { CMS_API_BASE, cdnUrl, fetchCmsJson } from '../../config/api.js';
+import { loadComingSoon, isComingSoon } from '../../config/coming-soon.js';
 import { shortLibId } from '../pages/library-deeplink.js';
 import { revealHidden } from '../ui/scroll-animate.js';
 
@@ -94,18 +95,15 @@ function postersOf(groups, pageUrl) {
 
 // 活動海報 + summer-camp + library 文件/相簿封面：分四個 category 各自回傳（floating 依 category 均分、不再混為一池）。
 // 不洗牌/不截斷/不重複填充——均分與去重交給 initFloatingItems 的 category 輪替邏輯。
-// 2026-09-19 coming soon 拆除、恢復顯示（原 09-15 暫時隱藏 activities / admission(summer-camp) / album 三類浮卡）；
-// 要再隱藏把 SHOW_ACT_CAMP_ALBUM 改 false（false 時連 fetch 都不發，files / curriculum / awards 不受影響）。
-const SHOW_ACT_CAMP_ALBUM = true;
+// 後台勾了「即將上線」的區塊（config/coming-soon.js）＝那一類浮卡不出、連 fetch 都不發；files / curriculum / awards 不受影響。
 async function fetchActivityPosters() {
-  // ⚠️ 上面開關＝S3 coming soon 版（ver1）出包靠的開關、不是死碼；它和上下各一行要維持 09-19（a8c11f9）原樣，
-  // ver1 流程 revert a8c11f9 才能自動合併
-  const actLists = SHOW_ACT_CAMP_ALBUM ? await Promise.all(ACTIVITY_POSTER_SOURCES.map(s =>
-    s.load().then(g => postersOf(g, `pages/activities.html?section=${s.section}`)).catch(() => []))) : [];
+  await loadComingSoon();
+  const actLists = isComingSoon('activities') ? [] : await Promise.all(ACTIVITY_POSTER_SOURCES.map(s =>
+    s.load().then(g => postersOf(g, `pages/activities.html?section=${s.section}`)).catch(() => [])));
   const activities = actLists.flat();
 
   // Summer camp → admission.html?section=summer-camp&item={id}（camp 已搬到 admission）
-  const summerCamp = SHOW_ACT_CAMP_ALBUM ? postersOf(await loadSummerCamp().catch(() => []), 'pages/admission.html?section=summer-camp') : [];
+  const summerCamp = isComingSoon('admission') ? [] : postersOf(await loadSummerCamp().catch(() => []), 'pages/admission.html?section=summer-camp');
 
   // Library documents（PDF）→ library.html#f-{id}；docType=contributions（收錄）不收（user 2026-10-03，其餘分類照收）
   // ⚠️ 必須跟 library files 面板「同源、同 id 規則」：element id = f-<row.id>、封面用後台預產 cover 欄（generate-library-covers.cjs 產）
@@ -121,7 +119,7 @@ async function fetchActivityPosters() {
 
   // Album → library.html#album-{id}（無 id 則只到 album panel）；共用 loadOthersAlbum → id 跟 album 面板同源
   const album = [];
-  if (SHOW_ACT_CAMP_ALBUM) (await loadOthersAlbum().catch(() => [])).forEach(group => {
+  if (!isComingSoon('library_album')) (await loadOthersAlbum().catch(() => [])).forEach(group => {
     (group.items || []).forEach(item => {
       const cover = item.cover || item.images?.[0];
       if (cover) album.push({ type: 'image', src: normalizeImagePath(cover), url: item.id ? `pages/library.html#album-${item.id}` : 'pages/library.html' });
@@ -652,6 +650,15 @@ function spawnItem(container, poolEntry, pos, preImg = null) {
     });
     // 外框內、卡片外的點擊（還沒轉正就點）轉給卡片連結 → router 照常攔 a[href]
     mover.addEventListener('click', (e) => {
+      if (!hover) {
+        // 觸控：點了先轉正再跳（user 2026-11-21；沒有 hover 轉正＝原本斜著直接跳）。轉正途中再點＝不重跳
+        if (clicked) return;
+        clicked = true;
+        item.speed = 0;
+        gsapTween.pause();
+        gsap.to(rotator, { rotateY: 0, rotateX: 0, duration: DUR.fast, ease: EASE.enterSoft, overwrite: 'auto', onComplete: () => el.click() });
+        return;
+      }
       clicked = true;
       depthTween?.progress(1);   // 要離頁：直接收掉複本，免得本體滑出遮罩後墊底的複本還留在原地
       if (!el.contains(/** @type {Node} */ (e.target))) el.click();

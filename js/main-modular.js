@@ -31,6 +31,7 @@ import { runPageCleanups } from './modules/ui/page-cleanup.js';
 import { registerPageExit } from './modules/ui/page-exit.js';
 import { DUR, EASE } from './modules/ui/motion.js';
 import { currentPageFile, tabSlug } from './config/slugs.js';
+import { loadComingSoon, comingSoonKnown, isComingSoon } from './config/coming-soon.js';
 
 // ── 頁面專屬模組一律動態載入：進該頁才 import（user 2026-10-04；原本 52 個靜態 import＝每頁都載全站 ~2MB JS）。
 // 瀏覽器 module cache 共用一份（各頁 / idle-standby 待機星雲重複 import 不重下載）。
@@ -157,6 +158,24 @@ const COMING_SOON_HTML = `
         <h1 class="text-black hero-title-cn inline-block" data-hero-hl>即將上線</h1>
       </div>
     </section>`;
+// 後台勾了「即將上線」的頁（config/coming-soon.js）：hero 以下換成這一屏。標題卡的落點、進退場＝hero-animation（setupComingSoonReveal）、樣式 hero.css
+const SOON_SECTION_HTML = `
+    <section class="snap-zone coming-soon-section">
+      <div class="coming-soon-title-wrapper">
+        <h1 class="coming-soon-title text-black" data-hero-hl>COMING SOON</h1>
+      </div>
+      <div class="coming-soon-title-cn-wrapper">
+        <h1 class="coming-soon-title-cn text-black" data-hero-hl>即將上線</h1>
+      </div>
+    </section>`;
+// Library 相簿分頁的版本：面板只留標題，其餘換成置中的兩行字（字級同清單的「無結果」）
+const SOON_ALBUM_HTML = `
+            <div style="flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; text-align: center;">
+              <div>
+                <p style="font-size: var(--font-size-xs); font-weight: var(--font-weight-bold);">Coming Soon</p>
+                <p style="font-size: var(--font-size-xs); font-weight: var(--font-weight-bold);" lang="zh-Hant">即將上線</p>
+              </div>
+            </div>`;
 let cmsGate = null;   // 首次進站的可達性判定（見 initPageModules）
 let heroPrefetched = false;
 function renderComingSoon() {
@@ -184,7 +203,8 @@ function renderComingSoon() {
   else document.addEventListener('header:ready', initHeroAnimation, { once: true });
 }
 
-export function initPageModules(page, searchParams = new URLSearchParams(), fromUserNav = false) {
+// soonChecked：「即將上線」開關等過了才重進來的那一次（見下方 activities／admission 那段），外面不用傳
+export function initPageModules(page, searchParams = new URLSearchParams(), fromUserNav = false, soonChecked = false) {
 
   // deep-link 呈現完的解鎖鑰匙：init 當下同步取（admission／faculty 的 init 要等資料、library 等進場，晚取會拿到
   // 使用者離頁後才點的新 deep-link 序號）→ 傳給各頁，見 deeplink-lock.js deepLinkUnlocker
@@ -228,6 +248,7 @@ export function initPageModules(page, searchParams = new URLSearchParams(), from
   // World 的後台資料進路由就先抓（跟 ui_labels 閘門、atlas.js 下載並行；原本要等 atlas.js 載完才開始＝三段網路串著跑，
   // user 2026-11-19「進場要一點時間」）。single-flight＋localStorage LKG 在 atlas-source；閘門後重進本函式＝吃同一支
   if (page === 'atlas') import('./modules/pages/atlas-source.js').then(m => m.loadAtlasData()).catch(() => {});
+  loadComingSoon();   // 「即將上線」開關也先抓（single-flight；要用的地方各自 await）
 
   if (page !== 'generate') {
     if (cmsDown) { renderComingSoon(); probeCms(); return; }
@@ -235,6 +256,23 @@ export function initPageModules(page, searchParams = new URLSearchParams(), from
       cmsGate = Promise.race([loadUiLabels(), new Promise(r => setTimeout(r, 1500))]);
       cmsGate.then(() => { if (alive()) initPageModules(page, searchParams, fromUserNav); });
       return;
+    }
+  }
+
+  // 後台勾了「即將上線」的頁（config/coming-soon.js；activities／admission）：hero 留著、下面的內容區整段換成 COMING SOON 一屏。
+  // 換完的 DOM＝以前 coming soon 版上傳包的 HTML → 下面各頁 init 找不到 nav／清單自己早退、不抓資料。
+  // 要在 hero init 之前換（標題卡由 hero-animation 接手）→ 這兩頁先等開關回來再重進本函式（上面一進來就開抓＝跟 ui_labels 並行）；
+  // 重 init（轉向重載）時已換過＝不動
+  if (page === 'activities' || page === 'admission') {
+    if (!soonChecked && !comingSoonKnown()) {
+      loadComingSoon().then(() => { if (alive()) initPageModules(page, searchParams, fromUserNav, true); });
+      return;
+    }
+    const pageMain = document.getElementById('page-content');
+    if (isComingSoon(page) && pageMain && !pageMain.querySelector('.coming-soon-section')) {
+      pageMain.querySelectorAll(':scope > section').forEach((s, i) => { if (i) s.remove(); });
+      pageMain.insertAdjacentHTML('beforeend', SOON_SECTION_HTML);
+      unlock();   // 帶 deep-link 點進來的沒有東西可呈現：直接解鎖，不然要等 10 秒保險才放
     }
   }
 
@@ -465,8 +503,16 @@ export function initPageModules(page, searchParams = new URLSearchParams(), from
       import('./modules/pages/library-viewer.js'),
       import('./modules/pages/library-panels.js'),
       import('./modules/pages/library-card.js'),
+      loadComingSoon(),   // 相簿分頁勾了沒（下面換面板要用）；跟模組下載並行
     ]).then(([viewerMod, panelsMod, cardMod]) => {
     if (!alive()) return;   // 下載期間已換頁 → 頁面 DOM 已 swap，放棄 init
+    // 後台勾了相簿「即將上線」：面板只留標題＋置中的 Coming Soon（沒有 #library-album-list → initAlbumPanel 早退、不抓資料）。
+    // 要在下面搬工具列／initLibraryPanels 之前換
+    const albumPanel = document.getElementById('lib-panel-album');
+    if (isComingSoon('library_album') && albumPanel) {
+      albumPanel.querySelectorAll(':scope > :not(.lib-panel-title)').forEach(el => el.remove());
+      albumPanel.insertAdjacentHTML('beforeend', SOON_ALBUM_HTML);
+    }
     viewerMod.initLibraryViewer();
     // 桌面：search 列（search／date sort）收成灰卡右下角 icon 工具列（user 2026-09-29；樣式 library.css .lib-toolbar）。
     // 搬成 panel 直接子層：留在內容 grid 裡會被 grid 的進場 clip-path 裁掉（工具列定位在 grid 外的底部標題列）。

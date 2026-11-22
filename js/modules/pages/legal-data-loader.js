@@ -10,6 +10,7 @@
  */
 
 import { CMS_API_BASE, fetchCmsJson } from '../../config/api.js';
+import { loadComingSoon, isComingSoon } from '../../config/coming-soon.js';
 import { normalizeBodyHtml } from './activities-data-loader.js';  // 富文本比照 admission-body：自動補 lang="zh-Hant" → ZH 區塊吃 ZH 行距
 import { navChipHidden, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
@@ -359,6 +360,10 @@ function mapCardHtml(item, num, accent) {
     +   `</span>`
     + `</a>`;
 }
+function isSoonEntry(url = '') {
+  const m = url.match(/^(activities|admission)\.html\?/);
+  return m ? isComingSoon(m[1]) : url === 'library.html#album' && isComingSoon('library_album');
+}
 // 同一主頁自成一組（.legal-map-pgroup＝主卡＋.legal-map-subs 分頁卡；桌面主卡 col1、分頁卡 col2，見 legal.css）；
 // 編號遞迴支援任意深度（1-1-1…，全攤平進 subs）
 function mapGroupHtml(pg, n) {
@@ -366,8 +371,8 @@ function mapGroupHtml(pg, n) {
   const accent = SCCDHelpers.getRandomAccentColor();
   let subs = '';
   const walk = (list, prefix) => {
-    // hidden＝這版還沒上線的分頁（coming soon）先不列卡；恢復＝拿掉 json 的 hidden
-    (list || []).filter(s => !s.hidden).forEach((s, i) => {
+    // 後台勾了「即將上線」的頁（config/coming-soon.js）：它的分頁卡先不列（主卡留著）；Library 只藏相簿
+    (list || []).filter(s => !s.hidden && !isSoonEntry(s.url)).forEach((s, i) => {
       const num = `${prefix}-${i + 1}`;
       subs += mapCardHtml(s, num, accent);
       walk(s.subs, num);
@@ -523,12 +528,13 @@ export async function loadSitemap() {
       fetchAccessibilityStatement().catch(() => null),
       fetch(sitePath('data/accessibility.json')).then(r => r.json()).catch(() => ({ pages: [] })),
       loadUiLabels().catch(() => ({})),   // 卡片名稱來源（header 已載過＝single-flight cache，通常即時）
+      loadComingSoon(),                   // 「即將上線」的頁先不列分頁卡（isSoonEntry）
     ]);
     const a11y = a11yStmt;
     let html = '';
     if (a11y && (a11y.overviewEn || a11y.overviewZh)) {
-      // 聲明段同走自遮罩 clip+translate（滿寬文字塊＝只挑上下短邊，同 pickNavDir 短邊邏輯）
-      const descDir = Math.random() < 0.5 ? 'top' : 'bottom';
+      // 聲明段同走自遮罩 clip+translate，四向隨機、每次進頁重抽（user 2026-11-21 全站四向；原本滿寬文字塊只挑上下短邊）
+      const descDir = pickNavDir();
       html += `<div class="legal-map-desc" data-reveal-dir="${descDir}" style="clip-path: ${MAP_HIDE_CLIP[descDir]}">`
         + pageDescInner(a11y.overviewEn, a11y.overviewZh)   // 外框 sticky 底色仍滿寬、文字 3/4（同另兩頁說明段）
         + `</div>`;
