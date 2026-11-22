@@ -16,6 +16,10 @@ scripts/.directus-token
 # 拋棄式 probe / 截圖（_ 前綴，診斷用完即丟，不入庫）
 scripts/_*
 
+# 威脅模型與其暫存（弱點清單，repo 是公開的＝絕不入庫）
+THREAT_MODEL.md
+.threat-model-state/
+
 # Editor
 .vscode/
 .idea/
