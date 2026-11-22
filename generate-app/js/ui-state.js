@@ -5,6 +5,13 @@
 //       mobile.js（updateMobileUI, mobileElements）、color-picker.js 內的 drawColorWheel/updateBackgroundColor/event handlers
 // ========================================
 
+// 色環 clip-reveal 藏定位：四向隨機、每次重抽（±110＝過衝防遮罩邊 1px 殘線）。
+// 全站唯一來源是 scroll-animate.js revealHidden（create-app.js 掛成 window.sccdRevealHidden；這裡是 classic script 不能 import）
+function wheelRevealHidden() {
+    if (typeof window.sccdRevealHidden === 'function') return window.sccdRevealHidden();
+    return { xPercent: 0, yPercent: Math.random() < 0.5 ? 110 : -110 };
+}
+
 // --- 完全參照 ref.js:278-346 重寫 updateUI ---
 function updateUI() {
     const hasText = letters.length > 0;
@@ -112,8 +119,8 @@ function updateUI() {
                 colorPickerReady = true;
 
                 // 桌面（user 2026-10-01，比照 mode3 鉛筆）：mode 鈕膠囊先長完（dur-medium），
-                //   色環＋play 才在原位由上/下隨機 clip-reveal 升起。遮罩＝色環自己的圓（container 圓角＋overflow clip，
-                //   不被膠囊直邊切；clip 只在動畫期間掛，常駐會裁 play 鈕 focus 外框）
+                //   色環＋play 才在原位四向隨機 clip-reveal 滑入（user 2026-11-21 全站四向，原本只上下）。遮罩＝色環自己的圓
+                //   （container 圓角＋overflow clip 兩軸都裁，不被膠囊直邊切；clip 只在動畫期間掛，常駐會裁 play 鈕 focus 外框）
                 //   mode3 進頁（control bar 進場還沒跑完）＝不另播、跟膠囊同一 unit 進（user 2026-10-21）
                 if (colorPickerContainer && entering && controlBarRevealed && typeof gsap !== 'undefined') {
                     const growDur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-medium')) || 0.5;
@@ -121,8 +128,8 @@ function updateUI() {
                     wheel.style.overflow = 'clip';
                     // ±110% 非 ±offsetHeight：offsetHeight 取整，--scale<1 時色環真高是小數（72×0.85＝61.2）→
                     // 差 0.2px＝遮罩邊先露一條色環（user 2026-10-26 小螢幕「先露出一點 wheel 頂部」）
-                    gsap.fromTo(document.getElementById('colorpicker-reveal'), { yPercent: Math.random() < 0.5 ? 110 : -110 },
-                        { yPercent: 0, duration: 0.4, ease: 'power2.out', delay: growDur, overwrite: true,
+                    gsap.fromTo(document.getElementById('colorpicker-reveal'), wheelRevealHidden(),
+                        { xPercent: 0, yPercent: 0, duration: 0.4, ease: 'power2.out', delay: growDur, overwrite: true,
                           onComplete: () => { wheel.style.overflow = ''; } });
                 }
             };
@@ -149,10 +156,10 @@ function updateUI() {
         }
         // 平滑收起 color picker box（收起動畫）
         if (colorPickerBox) {
-            // 色環先上/下滑出（play 鈕跟著），膠囊收合由 CSS delay dur-micro 接在後面。只在「剛離開 mode3」跑一次
+            // 色環先四向隨機滑出（play 鈕跟著；每次重抽），膠囊收合由 CSS delay dur-micro 接在後面。只在「剛離開 mode3」跑一次
             if (colorPickerContainer && colorPickerBox.elt.dataset.open === '1' && typeof gsap !== 'undefined') {
                 colorPickerContainer.elt.style.overflow = 'clip'; // 遮罩＝色環自己的圓（同進場）
-                gsap.to(document.getElementById('colorpicker-reveal'), { yPercent: Math.random() < 0.5 ? 110 : -110, duration: 0.2, ease: 'power2.in', overwrite: true });
+                gsap.to(document.getElementById('colorpicker-reveal'), { ...wheelRevealHidden(), duration: 0.2, ease: 'power2.in', overwrite: true });
             }
             colorPickerBox.elt.dataset.open = '0';
 

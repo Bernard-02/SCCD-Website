@@ -641,7 +641,7 @@ const imgReady = (img) => (img.complete ? Promise.resolve() : new Promise(r => {
 })).then(() => img.decode());
 
 // 中間 item clip-reveal 進場：圖等 decode 完才揭＝不會揭到一半才冒出圖。換張（sides＝swapSides，方向跟著上／下一張）：
-// 舊的同時往同方向 clip-reveal 退場、墊在新的底下（user 2026-11-17：不論大小都要退場）。開場沒 sides＝沿短邊隨機
+// 舊的同時往同方向 clip-reveal 退場、墊在新的底下（user 2026-11-17：不論大小都要退場）。開場沒 sides＝四向隨機
 function showItem(dur, sides) {
   const seq = itemSeq;
   const el = /** @type {HTMLElement | null} */ (zoomImg || mainEl.firstElementChild);

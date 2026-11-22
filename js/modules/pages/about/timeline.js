@@ -87,12 +87,10 @@ export function initTimeline() {
     left:   'inset(0% 0% 0% 100%)',
     right:  'inset(0% 100% 0% 0%)',
   };
-  // 沿「較短邊」隨機（chip 寬>高 → top/bottom，滑距=矮邊高，小而穩，不會「從很遠飛進來」）
-  function pickChipDir(el) {
-    const w = el.offsetWidth || 0, h = el.offsetHeight || 0;
-    const pair = w >= h ? ['top', 'bottom'] : ['left', 'right'];
-    return pair[Math.random() < 0.5 ? 0 : 1];
-  }
+  // 四向隨機、每次重抽（user 2026-11-21 全站四向；原本沿「較短邊」＝正方形黑鈕永遠只上下）。
+  // 遮罩＝元素自己的 clip-path inset（兩軸都裁），左右滑也收在自己框內
+  const CHIP_DIRS = Object.keys(CHIP_ENTER_CLIP);
+  const pickChipDir = () => CHIP_DIRS[Math.floor(Math.random() * CHIP_DIRS.length)];
   // 讀 computed transform matrix 取旋轉角（.tl-list-chip 的 rotate 寫死在 CSS，不是 inline style，
   // 用 getComputedStyle 才抓得到；跟 library titleHiddenTranslate 讀 el.style.transform 不同）。
   function chipHiddenTranslate(el, dir) {
@@ -105,11 +103,12 @@ export function initTimeline() {
     const c = Math.cos(th), s = Math.sin(th);
     const w = el.offsetWidth || 0, h = el.offsetHeight || 0;
     const v = { top: [h * s, -h * c], bottom: [-h * s, h * c], left: [-w * c, -w * s], right: [w * c, w * s] }[dir];
-    return `${v[0].toFixed(2)}px ${v[1].toFixed(2)}px`;
+    // 去尾零（+toFixed）：GSAP 3.14 translate 終點含 "0.00px"／"48.00px" 會整段不補、最後一幀才跳（見 scroll-animate navChipHidden）
+    return `${+v[0].toFixed(2)}px ${+v[1].toFixed(2)}px`;
   }
   function exitChip(el, dur, ease, onDone) {
     if (typeof gsap === 'undefined') { if (onDone) onDone(); return; }
-    const dir = pickChipDir(el);
+    const dir = pickChipDir();
     // fromTo 顯式起點：reveal onComplete 已 clearProps，computed clipPath=none 時 gsap.to 從 none 補間會 snap
     gsap.fromTo(el,
       { clipPath: CLIP_END, translate: '0px 0px' },

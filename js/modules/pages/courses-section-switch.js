@@ -21,9 +21,9 @@ import { setActiveNavBtn, bindNavBtnFit, bindFrameScrollSplit, bindNavBtnHover, 
 import { navChipHidden, pickNavDir, NAV_CHIP_SHOWN, cullByViewport, revealHidden } from '../ui/scroll-animate.js';
 
 // 卡片維持四方向隨機（要多樣性）；滿寬 row-label 抽到 left/right 會滑整個 box 寬
-// 「從螢幕邊飛進來」（user 2026-07-21）→ label 帶 el 走 pickNavDir 短邊邏輯（只剩 top/bottom）
+// 「從螢幕邊飛進來」（user 2026-07-21）→ label 只上下
 const pickCardDir = (/** @type {Element} */ el) =>
-  pickNavDir(el.classList.contains('courses-mobile-row-label') ? /** @type {HTMLElement} */ (el) : undefined);
+  el.classList.contains('courses-mobile-row-label') ? (Math.random() < 0.5 ? 'top' : 'bottom') : pickNavDir();
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { waitForHeroAnimDone } from './hero-animation.js';
@@ -221,6 +221,7 @@ export function initCoursesSectionSwitch(fromUserNav = false, unlock) {
   // panel 落點＝第一個 panel 在「捲到段頂」時的位置：桌面＝右欄 scrollTop、橫向手機＝相對段頂的 window 位移
   const panelOffset = (/** @type {HTMLElement} */ p) => p.getBoundingClientRect().top - panelList[0].getBoundingClientRect().top;
   let spyHoldUntil = 0;   // 點 nav／deep-link 捲動途中，經過的 panel 不搶 active
+  let respy = () => {};   // deep-link 落地：放掉暫停、當場換成落點的 program／年級（不然暫停那 3 秒底 bar 還亮著第一個）；initStacked 填
   /** @type {{ arm: () => void, finish: () => void }[]} */
   let panelReveals = [];   // 疊排：每個 panel 的進場（initStacked 建；點 nav 跳過的直接 finish）
   /** @param {HTMLElement|null} p @param {() => void} [onDone] */
@@ -379,6 +380,7 @@ export function initCoursesSectionSwitch(fromUserNav = false, unlock) {
       if (mobileGrid) syncGradeSpy(cur, line, atEnd);
     };
     const onSpyScroll = () => { if (!queued) { queued = true; requestAnimationFrame(spy); } };
+    respy = () => { spyHoldUntil = 0; onSpyScroll(); };
     if (colScrolls && scrollCol) scrollCol.addEventListener('scroll', onSpyScroll, { passive: true });   // 欄在 #page-content 內＝換頁隨 DOM 丟
     else {
       window.addEventListener('scroll', onSpyScroll, { passive: true });
@@ -431,6 +433,7 @@ export function initCoursesSectionSwitch(fromUserNav = false, unlock) {
       // 否則卡片進場 stagger 還沒輪到目標就開＝slide-in 蓋在半開的 grid 上（user 2026-06-09 報「沒等卡片 render 好就開」）。
       // 順序：reveal 完 → highlight 卡片(套 accent 底色) → OPEN_DELAY 才開 slide-in（同 activities flash→delay→open 節奏）。
       const openCard = () => {
+        respy();
         waitForGridRevealed(panel).then(() => {
           const card = highlightCardBySlugInPanel(initialProgram, itemSlug);
           // slide-in 完全滑入才解除 deep-link 操作鎖；找不到卡（slug 對不上）＝不開，直接解

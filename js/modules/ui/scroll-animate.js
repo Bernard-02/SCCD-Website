@@ -18,7 +18,9 @@ import { prefersReducedMotion } from './reduce-motion.js';
 // hide=true（預設）：wrap + 設 yPercent:110（隱藏準備 reveal）
 // hide=false：只 wrap 不動 yPercent — 適合「初次載入 HTML 已可見描述塊，但仍需 clip-wrapper 讓未來 exit 能正確剪裁」
 //             場景。沒 wrapper 時 exit yPercent:100 會把元素推出自然 flow 看起來「掉出去」而非乾淨剪裁
-export function setupClipReveal(elements, { hide = true } = {}) {
+// fourWay=true（user 2026-11-21 全站四向）：遮罩兩軸都裁、每顆各抽一個方向藏（revealHidden）；
+//   已經被包過的（y-only 遮罩）補裁 x。旋轉 chip 的凸角會被裁到＝只給沒旋轉的文字塊／卡用
+export function setupClipReveal(elements, { hide = true, fourWay = false } = {}) {
   if (typeof gsap === 'undefined') return [];
   const items = Array.from(elements);
   if (items.length === 0) return [];
@@ -62,9 +64,16 @@ export function setupClipReveal(elements, { hide = true } = {}) {
     wrapper.appendChild(el);
     el.dataset.clipWrapped = '1';
   });
+  if (fourWay) items.forEach(el => {
+    const w = el.parentElement;
+    if (w && w.classList.contains('clip-reveal-wrapper')) w.style.overflowX = 'clip';
+  });
 
   // 減少動態：不隱藏（元素留在終態可見），下方 playClipReveal 也會 early-return 不跑滑入。
-  if (hide && !prefersReducedMotion()) gsap.set(items, { yPercent: 110 });
+  if (hide && !prefersReducedMotion()) {
+    if (fourWay) items.forEach(el => gsap.set(el, revealHidden()));
+    else gsap.set(items, { yPercent: 110 });
+  }
   return items;
 }
 
@@ -191,11 +200,12 @@ export function playClipReveal(elements, { onComplete = null, stagger, clear = t
   // clear=false（activities 清單生態系，P2-3）：停在 yPercent:0 保留 inline transform → GSAP transform cache 常溫，
   //   下次 setup hide／exit／cull snap 全純寫、零 computed read（避免逐元素全頁 recalc 吃掉退場幀）。其他頁預設 clear:true 不變。
   if (prefersReducedMotion()) {
-    gsap.set(items, clear ? { yPercent: 0, clearProps: 'transform' } : { yPercent: 0 });
+    gsap.set(items, clear ? { xPercent: 0, yPercent: 0, clearProps: 'transform' } : { xPercent: 0, yPercent: 0 });
     if (onComplete) onComplete();
     return;
   }
   gsap.to(items, {
+    xPercent: 0,   // fourWay 藏在左右的那些；只藏上下的 0→0 無感
     yPercent: 0,
     duration: DUR.reveal,
     stagger: stagger || { each: 0.12, grid: 'auto', axis: 'y' },
@@ -208,8 +218,8 @@ export function playClipReveal(elements, { onComplete = null, stagger, clear = t
 
 // 整合版：setup + ScrollTrigger.batch（每元素獨立進場），或 setup + 立即播放
 // 適合 admission 之類「載入後 row 各自進 viewport 觸發」的場景；group 內統一觸發請用 setupClipReveal + playClipReveal
-export function animateCardsClipReveal(elements, useScrollTrigger = true, { onLastEnter = null } = {}) {
-  const items = setupClipReveal(elements);
+export function animateCardsClipReveal(elements, useScrollTrigger = true, { onLastEnter = null, fourWay = false } = {}) {
+  const items = setupClipReveal(elements, { fourWay });
   if (items.length === 0) return [];
 
   // 減少動態：跳過 ScrollTrigger 分批，直接 playClipReveal（內部 gated 成即時到位 + onLastEnter）。
@@ -258,16 +268,21 @@ function exitTargets(elements, viewportOnly) {
  * 會自動補 clip wrapper（idempotent；無 wrapper 時 yPercent:100 會掉出 flow 而非乾淨剪裁）。
  * ⚠️ 僅適用流式 block 元素；grid/flex 卡片請用 playClipPathExit（避免在 exit 當下 reparent 破壞排版）。
  */
-export function playRevealExit(elements, { stagger = 0.06, fromEnd = false, duration = DUR.base, viewportOnly = true } = {}) {
+// fourWay＝每顆各自重抽四向（遮罩補裁 x，同 setupClipReveal）
+export function playRevealExit(elements, { stagger = 0.06, fromEnd = false, duration = DUR.base, viewportOnly = true, fourWay = false } = {}) {
   if (typeof gsap === 'undefined') return Promise.resolve();
   if (prefersReducedMotion()) return Promise.resolve();  // 減少動態：不跑退場，直接換頁
   const items = exitTargets(elements, viewportOnly);
   if (items.length === 0) return Promise.resolve();
-  setupClipReveal(items, { hide: false });
+  setupClipReveal(items, { hide: false, fourWay });
+  const dirs = fourWay ? new Map(items.map(el => [el, revealHidden()])) : null;
   return new Promise(resolve => {
     gsap.killTweensOf(items);
     gsap.to(items, {
-      yPercent: 110,
+      ...(dirs ? {
+        xPercent: (/** @type {number} */ _, /** @type {Element} */ el) => dirs.get(el).xPercent,
+        yPercent: (/** @type {number} */ _, /** @type {Element} */ el) => dirs.get(el).yPercent,
+      } : { yPercent: 110 }),
       duration,
       ease: EASE.exit,
       stagger: { each: stagger, from: fromEnd ? 'end' : 'start', grid: 'auto', axis: 'y' },
@@ -298,15 +313,11 @@ const _NAV_DIR_KEYS = Object.keys(_NAV_SLIDE);
 // 顯示態（進場終點／退場 fromTo 顯式起點）
 export const NAV_CHIP_SHOWN = { clipPath: 'inset(0% 0% 0% 0%)', translate: '0px 0px' };
 
-// 挑一個滑動方向；caller 用 Map 存每顆 chip 的固定方向，讓 reveal/hide 來回一致。
-// 沿「較短邊」隨機（chip 寬>高 → top/bottom 滑矮邊、小而穩）：純 4 向 random 會抽到長軸(寬)那次
-// 滑一整個寬度「從很遠飛進來」(user 2026-07-17)、不像 hero 字卡在自己 box 內揭露。同 library pickTitleDir/revealDir。
-// 無 el（保底）退回純 4 向隨機。
-export function pickNavDir(el) {
-  if (!el) return _NAV_DIR_KEYS[Math.floor(Math.random() * _NAV_DIR_KEYS.length)];
-  const w = el.offsetWidth || 0, h = el.offsetHeight || 0;
-  const pair = w >= h ? ['top', 'bottom'] : ['left', 'right'];
-  return pair[Math.random() < 0.5 ? 0 : 1];
+// 挑一個滑動方向：四向隨機（user 2026-11-21 全站四向；07-17 起的「沿短邊＝寬鈕只上下」退役）。
+// 要只上下的（user 指定過的）在 caller 自己寫 'top'/'bottom'。_el 參數只為舊呼叫端相容、不再用
+/** @param {Element} [_el] */
+export function pickNavDir(_el) {
+  return _NAV_DIR_KEYS[Math.floor(Math.random() * _NAV_DIR_KEYS.length)];
 }
 
 // ── viewport-cull：大批元素同幀動畫前先切掉視窗外的（效能鐵則「切分頁 reveal/exit 加 viewport-cull」）──

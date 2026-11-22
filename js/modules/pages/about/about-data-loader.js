@@ -374,8 +374,8 @@ function initWorksHighlight() {
 }
 
 // Overview 文字底色（套在 span 上，只有文字部份有色）
-// 進退場：Vision 字卡 hero clip-reveal（整塊色卡在父 <p> 遮罩內 yPercent 升起/沉出）。
-// user 2026-08-10 一致化：文字字卡走 clip-reveal（滑動+遮罩）不再用 clip-path 擦除。
+// 進退場：Vision 字卡 hero clip-reveal（整塊色卡在父 <p> 遮罩內滑進／滑出，四向隨機、每張各抽、每次進退場重抽；
+// user 2026-11-21 全站四向，原本固定上下）。user 2026-08-10 一致化：文字字卡走 clip-reveal（滑動+遮罩）不再用 clip-path 擦除。
 // 色卡＝含色底的 [data-overview-hl]（span），父 <p> 當靜止遮罩：span 在 p 內不可插 div wrapper，
 // 故直接把父 <p> 設 overflow:clip（setupClipReveal 偵測父層已 clip 就不另包 wrapper），整塊色卡在 p 內滑動。
 function initOverviewHighlight() {
@@ -386,12 +386,14 @@ function initOverviewHighlight() {
 
   if (typeof gsap === 'undefined') return;
 
-  // 父 <p> 當遮罩（overflow-y:clip；x 放行不裁行內裝飾）→ setupClipReveal 沿用不另包 div、色卡 yPercent:100 藏起
+  // 父 <p> 當遮罩、兩軸都裁（左右向要藏得住）→ setupClipReveal 沿用不另包 div。
+  // 遮罩＝色卡自己的框：p 是欄寬 block、色卡 fit-content 常比欄窄（桌面 fitCardToText 縮到最寬那行）→ 往右滑 110% 自身寬
+  // 還留在 p 裡＝藏不掉；p 只包這張卡 → width:fit-content 讓 p 貼卡寬（卡本來就靠左，版面不變）
   hls.forEach(el => {
     const p = el.parentElement;
-    if (p) { p.style.overflowY = 'clip'; p.style.overflowX = 'visible'; }
+    if (p) { p.style.overflow = 'clip'; p.style.width = 'fit-content'; }
   });
-  setupClipReveal(hls);
+  setupClipReveal(hls, { fourWay: true });
 
   let revealed = false;
   const reveal = () => { revealed = true; playClipReveal(hls, { stagger: { each: 0.08 } }); };
@@ -402,6 +404,6 @@ function initOverviewHighlight() {
   // 父 <p> 高度=文字自然高、位置不受 child transform 影響 → 'top 88%' 在各寬度都可靠觸發。
   else ScrollTrigger.create({ trigger: hls[0].parentElement || hls[0], start: 'top 88%', once: true, onEnter: reveal });
 
-  // 離頁退場：整塊色卡 yPercent 沉出遮罩（clip-reveal 反向）；只在已進場 + 視窗內才跑（playRevealExit 內建 viewportOnly）
-  registerPageExit(() => revealed ? playRevealExit(hls, { stagger: 0.08 }) : Promise.resolve());
+  // 離頁退場：整塊色卡滑出遮罩（四向重抽）；只在已進場 + 視窗內才跑（playRevealExit 內建 viewportOnly）
+  registerPageExit(() => revealed ? playRevealExit(hls, { stagger: 0.08, fourWay: true }) : Promise.resolve());
 }

@@ -624,13 +624,13 @@ async function switchFooterGroup(footer, group) {
       t.classList.toggle('is-active', on);
       t.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    // 平板（768-1199）：兩段式 clip-reveal（user 2026-08-11）——現群組沉入各自 clip-reveal-wrapper 遮罩
-    // （playRevealExit yPercent 0→100、全部同時）→ 切 data-fgroup（CSS group-hide 收舊顯新）→ 新群組
-    // setupClipReveal 藏回遮罩下再升起（同 initFooterMobileReveal 進場 stagger 0.08）。
+    // 平板（768-1199）：兩段式 clip-reveal（user 2026-08-11）——現群組滑出各自 clip-reveal-wrapper 遮罩
+    // （playRevealExit 每塊四向隨機、每次重抽，user 2026-11-21；原本一律往下沉；全部同時）→ 切 data-fgroup（CSS group-hide 收舊顯新）→ 新群組
+    // 藏回遮罩外再滑入（hideMobileBlocks 同樣四向）。fourWay 會把遮罩補成兩軸都裁
     if (usesMobileFooter()) {
       const groupBlocks = () => Array.from(area.querySelectorAll(TABLET_GROUP_SELECTOR))
         .filter((el) => /** @type {HTMLElement} */ (el).offsetParent !== null);
-      await playRevealExit(groupBlocks(), { stagger: 0, duration: DUR.base });   // phase 1：現群組沉出
+      await playRevealExit(groupBlocks(), { stagger: 0, duration: DUR.base, fourWay: true });   // phase 1：現群組滑出
       area.dataset.fgroup = group;
       applyGroupVisibility(area);       // JS 收舊群組顯新群組（取代舊 CSS 三向互斥）
       const scroll = area.querySelector(':scope > .footer-scroll');

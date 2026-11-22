@@ -2,21 +2,22 @@
  * 404 Page
  *
  * 兩張大字卡（ERROR / 未知）— 同色、隨機旋轉、collision-based 隨機放置；回首頁鈕固定左下（.error-404-back，不排位、不重排）
- * 每張卡 = anchor wrapper（負責 abs 定位 + 旋轉 + overflow:clip）+ 內層 card（負責 yPercent reveal）
+ * 每張卡 = anchor wrapper（負責 abs 定位 + 旋轉 + overflow:clip）+ 內層 card（負責 x/yPercent reveal）
  *
  * 放置策略：
  *   - 禁區：logo 左上（22%×22% of stage）+ mode btn 右上（12%×12% of stage）
  *   - 每張卡逐一試 MAX_ATTEMPTS 次隨機 (cx, cy, rot)；旋轉後 axis-aligned bbox + gap 不能碰禁區/其他卡
  *   - 每輪洗 anchor 優先序 → 中文可在英文左 / btn 可在上方等所有合法組合
  *
- * 動畫：
- *   - 進場：clip-reveal yPercent 100→0（anchor overflow:clip 當 mask）
- *   - shuffle 每 5s：exit (yPercent 0→100) → 重設 anchor 位置/旋轉 → enter (yPercent 100→0)
+ * 動畫（方向四向隨機、每張卡每次重抽，user 2026-11-21 全站四向）：
+ *   - 進場：clip-reveal 從隨機一邊滑入（anchor overflow:clip 兩軸都裁＝mask）
+ *   - shuffle 每 5s：exit 往隨機一邊滑出 → 重設 anchor 位置/旋轉 → enter 從另抽的一邊滑入
+ *   - 離頁：同 exit，再抽一次
  *
  * SPA cleanup：clearInterval + killTweensOf 防 timer 與 tween 殘留
  */
 
-import { setupClipReveal, playClipReveal, playRevealExit } from '../ui/scroll-animate.js';
+import { setupClipReveal, playClipReveal, playRevealExit, revealHidden } from '../ui/scroll-animate.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { DUR, EASE } from '../ui/motion.js';
 import { rotatedBBox, rectsOverlap } from '../ui/footer-scatter.js';
@@ -26,7 +27,7 @@ import { bindArrowSpin } from '../ui/arrow-spin.js';
 
 const ROTATION_RANGE = 12;          // ±度數
 const SHUFFLE_INTERVAL_MS = 5000;   // 每 5s 重排
-const EXIT_DURATION_S = 0.6;        // exit 退場時長（yPercent 0→100）
+const EXIT_DURATION_S = 0.6;        // shuffle exit 退場時長
 
 // 禁區（% of stage）：整條 header strip — 即便該位置沒元素也避開，視覺上保留 header 區域感
 // 22% 蓋住 header bar (~8%) + logo 未縮小時的展開高度 (~22%)
@@ -142,23 +143,27 @@ function randomizeAllPlacements(stage) {
 
 // 三段式 shuffle：exit 退場 → 換位置 → enter 進場
 // exit ease 用 power3.out（power3.in 前半段幾乎沒動會被誤判為「沒 fire」）
-// 退場期間 card 被 anchor 的 overflow:clip 吃掉；換位置在 cards 隱形時做 → enter 從新位置由下浮起
+// 退場期間 card 被 anchor 的 overflow:clip 吃掉；換位置在 cards 隱形時做 → enter 從新位置滑入
+// 方向：每張卡退場各抽一邊、進場再各抽一邊（藏著時瞬移到新的藏起態：兩邊都在遮罩外、看不到）
 function shuffleAll(stage) {
   if (typeof gsap === 'undefined') return;
-  /** @type {NodeListOf<HTMLElement>} */
-  const cards = stage.querySelectorAll('.error-404-card');
+  /** @type {HTMLElement[]} */
+  const cards = [...stage.querySelectorAll('.error-404-card')];
   if (cards.length === 0) return;
 
+  const out = new Map(cards.map(c => [c, revealHidden()]));
   gsap.killTweensOf(cards);
   gsap.to(cards, {
-    yPercent: 110,
+    xPercent: (/** @type {number} */ _, /** @type {HTMLElement} */ el) => out.get(el).xPercent,
+    yPercent: (/** @type {number} */ _, /** @type {HTMLElement} */ el) => out.get(el).yPercent,
     duration: EXIT_DURATION_S,
     ease: EASE.enter,
     stagger: { each: 0.08, axis: 'y' },
     overwrite: 'auto',
     onComplete: () => {
       randomizeAllPlacements(stage);
-      // cards 仍在 yPercent:100；playClipReveal 直接 tween 到 0（標準 0.9s power3.out + 0.12s stagger）
+      cards.forEach(c => gsap.set(c, revealHidden()));
+      // playClipReveal 從各自的藏起態 tween 到 0（標準 0.9s power3.out + 0.12s stagger）
       playClipReveal(cards);
     },
   });
@@ -195,12 +200,12 @@ export function init404() {
   // 初次 random 放置（用 anchor.offsetWidth/Height 量自然尺寸，transform 不影響 layout box）
   randomizeAllPlacements(stage);
 
-  // Y reveal 進場：anchor 已 overflow:clip → setupClipReveal 偵測 parent.overflowY=clip 會 skip wrap，
-  // 只 set yPercent:100；playClipReveal tween 到 0 完成後啟動 shuffle loop
-  // 回首頁鈕跟大字卡同一批進退場（同一套 yPercent clip-reveal），但不在 stage 內＝shuffle 不動它
+  // 四向 reveal 進場：anchor 已 overflow:clip（兩軸）→ setupClipReveal 偵測 parent.overflowY=clip 會 skip wrap，
+  // 只把每張卡藏到各自抽到的一邊；playClipReveal tween 到 0 完成後啟動 shuffle loop
+  // 回首頁鈕跟大字卡同一批進退場（同一套 clip-reveal；遮罩＝.error-404-back 自己 overflow:clip），但不在 stage 內＝shuffle 不動它
   const back = /** @type {HTMLElement|null} */ (document.querySelector('.error-404-back'));
   const cards = [...stage.querySelectorAll('.error-404-card'), ...(back ? back.querySelectorAll('.error-404-back-inner') : [])];
-  setupClipReveal(cards);
+  setupClipReveal(cards, { fourWay: true });
   playClipReveal(cards, {
     onComplete: () => startShuffleLoop(stage),
   });
@@ -213,10 +218,10 @@ export function init404() {
       { initial: 0 });
   }
 
-  // 離頁退場：先停 5s shuffle 不跟退場搶 tween，再 yPercent 反向沉出（anchor overflow:clip 當 mask）
+  // 離頁退場：先停 5s shuffle 不跟退場搶 tween，再往隨機一邊滑出（每張重抽；anchor overflow:clip 當 mask）
   registerPageExit(() => {
     stopShuffleLoop();
-    return playRevealExit(cards);
+    return playRevealExit(cards, { fourWay: true });
   });
 }
 

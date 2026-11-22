@@ -119,7 +119,7 @@ export async function initProgramStructure() {
   chips.forEach((box) => {
     box._baseRot = rndRot();
     box.style.transform = `rotate(${box._baseRot}deg)`;
-    box._inDir = pickNavDir(box);   // 沿短邊（寬卡取 top/bottom）：4 向 random 抽到 left/right 會滑整個寬度「從左飛進來」（MDES 最明顯，user 2026-09-10；同 legend/pickNavDir 既有慣例）
+    box._inDir = pickNavDir(box);   // 四向隨機（user 2026-11-21 全站四向；09-10 起的「沿短邊」退役）
     // 浮動：x/y 各自獨立正弦（不同週期/相位）→ 連續 2D 環繞漂移（Lissajous），非單軸往返
     //（原 ping-pong 到極點又折返、感覺只往一個方向）。幅度 ±7 對齊 atlas A/C float（tx/ty srand()*14-7）、rot ±3。
     box._float = {
@@ -164,7 +164,7 @@ export async function initProgramStructure() {
   // Term / Degree 是兩張獨立說明卡（user 2026-09-11：各自旋轉、桌面上下堆疊）；各自 clip-reveal + rndRot。
   const legendEls = [...root.querySelectorAll('.prog-legend')];
   // 旋轉走 transform:rotate（navChipHidden 讀它算旋轉後位移向量），非個別 rotate 屬性——否則 clip-reveal 位移不跟角度轉；
-  // 手機不轉（mockup 是水平整條）。各卡記自己的進場方向 _dir（沿短邊）。
+  // 手機不轉（mockup 是水平整條）。各卡記自己的進場方向 _dir（四向隨機）。
   legendEls.forEach((el) => {
     el.style.transform = `rotate(${desktop ? rndRot() : 0}deg)`;
     el._dir = pickNavDir(el);

@@ -11,8 +11,8 @@ import { initListAccordion, resetListAccordionsInPanel, alignWithBottomSpacer, l
 import { clearSearch, markProgrammaticScroll } from '../ui/activities-search.js';
 import { setActiveNavBtn, showPanel, initHoverDimMoveGuard, bindNavBtnFit, bindNavBtnSpin, isNavSpinDesktop, bindFrameScrollSplit, navHoverColor, getScrollableScrollCol, waitForItemRevealed, bindLandscapeNavGate, bindMobileBottomBar, scrollToSectionTopNow } from '../ui/section-switch-helpers.js';
 import { playAdmissionPanelExit, playAdmissionPanelReveal, setupAdmissionReveal } from './admission-data-loader.js';
-import { playClipReveal, navChipHidden, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
-import { snapRowsShown, exitRows, hideRows, revealRows, clearZebraCover } from '../ui/list-row-reveal.js';
+import { playClipReveal, setupClipReveal, revealHidden, navChipHidden, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
+import { snapRowsShown, exitRows, hideRow, revealRows, clearZebraCover } from '../ui/list-row-reveal.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { registerPageCleanup } from '../ui/page-cleanup.js';
@@ -429,7 +429,20 @@ async function playActivitiesExit() {
     // 視窗外直接 snap（user 2026-09-07 確認）
     playAdmissionPanelExit(panel, { viewportCull: true }),
     playFilterChipsExit(panel),
+    exitRows(noResultRowsOf(panel), { dur: DUR.base }),
   ]);
+}
+
+// 搜尋無結果的 No Result 兩行（activities-search getOrCreateEmptyState，兩行各有 clip 遮罩）：不是 .list-reveal-row
+// → panel 退場帶不到它、只會跟 panel 一起瞬間消失＝「看起來沒有動態」（user 2026-11-21）。各退場路徑自己補一段。
+// 沿進場那邊退（setEmptyState 出現時 hideRows 已記 data-rr-from，exitRows 讀它）；沒記到的保底擲一次上／下
+/** @param {Element | null} panel @returns {HTMLElement[]} */
+function noResultRowsOf(panel) {
+  const rows = /** @type {HTMLElement[]} */ ([...(panel?.querySelectorAll('.search-empty-state') || [])]
+    .filter(el => /** @type {HTMLElement} */ (el).style.display === 'flex').flatMap(el => [...el.querySelectorAll('p')]));
+  const up = Math.random() < 0.5;
+  rows.forEach(p => { if (!p.dataset.rrFrom) p.dataset.rrFrom = up ? 'top' : 'bottom'; });
+  return rows;
 }
 
 // ── Filter chip 進場：chip 自己做 hero 式 clip-reveal（translate＋同步 clip 滑動揭露 .anchor-nav-inner 本體）──
@@ -1052,6 +1065,7 @@ async function _switchToSection(section, btns, shouldScroll, isInitial = false, 
       await Promise.all([
         playAdmissionPanelExit(currentPanel, { viewportCull: true }),
         playFilterChipsExit(currentPanel),
+        exitRows(noResultRowsOf(currentPanel), { dur: DUR.base }),
       ]);
       // 八輪 Part 1-B 空拍：exit 跑完給一幀喘息＋乾淨空白，避免緊接的 loadPanel(render+bind+accordion) 同步大塊
       //   疊進 exit 尾幀＝收起動畫掉幀。想更舒緩只調 SWITCH_BEAT_MS。
@@ -1199,9 +1213,9 @@ async function animatedSubListSwitch(panelId, lists, targetType, ready = null) {
     const searchRow = /** @type {HTMLElement | null} */ (document.querySelector(`#${panelId} .activities-search-inner`));
     // trim 同搜尋引擎：只打空白＝清單沒被濾、框看起來是空的 → 照空框處理（不擦）
     const wipeSearch = !!(/** @type {HTMLInputElement | null} */ (searchRow?.querySelector('.activities-search-input'))?.value.trim());
-    // 無結果的 No Result 也是這次搜尋的畫面 → 跟 search 列同拍擦掉（兩行各有 clip 遮罩，見 activities-search getOrCreateEmptyState）
-    const noResultRows = wipeSearch ? [...document.querySelectorAll(`#${panelId} .search-empty-state`)]
-      .filter(el => /** @type {HTMLElement} */ (el).style.display === 'flex').flatMap(el => [...el.querySelectorAll('p')]) : [];
+    // 無結果的 No Result 也是這次搜尋的畫面 → 跟 search 列同拍擦掉（上下隨機，見 noResultRowsOf）；
+    // search 列沿上次進場那邊退（exitRows 讀 data-rr-from，揭回時 hideRow 重擲，見下）
+    const noResultRows = wipeSearch ? noResultRowsOf(document.getElementById(panelId)) : [];
 
     if (outgoing || wipeSearch) {
       // 舊清單有展開 accordion：playAdmissionPanelExit 先收合（DUR.medium）才退 rows → search 列等收完再退＝同拍
@@ -1225,8 +1239,9 @@ async function animatedSubListSwitch(panelId, lists, targetType, ready = null) {
     }
 
     clearSearch(panelId);   // 舊清單還 display 時清（選對搜尋引擎），下面 display 切換同步蓋掉、不閃
-    // clearSearch 的還原會 snapRowsShown 整個 panel 的 rows（含 search 列）→ 同一同步段藏回（無 paint＝不閃），下面揭
-    if (wipeSearch) hideRows([searchRow]);
+    // clearSearch 的還原會 snapRowsShown 整個 panel 的 rows（含 search 列）→ 同一同步段藏回（無 paint＝不閃），下面揭。
+    // 揭回的方向重擲上／下；hideRow 記下這邊＝下次退場（換子分頁／切 section 的 panel 退場）沿原路回去
+    if (wipeSearch) hideRow(searchRow, Math.random() < 0.5);
     for (const k of Object.keys(lists)) {
       const el = lists[k];
       if (el) el.style.display = k === targetType ? '' : 'none';
@@ -1261,8 +1276,10 @@ async function animatedSubListSwitch(panelId, lists, targetType, ready = null) {
 }
 
 // 切 sub-tab 對應的 panel description：跟下方 list 同節奏 exit/swap/reveal
-// exit yPercent:0→100 (0.4s power3.in) → 切 .active class (display:block) → playClipReveal (0.9s power3.out)
+// exit 滑出 (DUR.base EASE.exit) → 切 .active class (display:block) → playClipReveal (0.9s power3.out)
+// 方向四向隨機、退場與進場各自重抽（user 2026-11-21 全站四向）
 // 跟 animatedSubListSwitch 平行 await，整段視覺一致（desc + list 同時退/進）
+// ⚠️ 目前 HTML 沒有 .panel-desc-group（54f2a6d 拿掉），這支一進來就 return；留著給之後加回說明段
 /**
  * @param {string} panelId
  * @param {string} descType
@@ -1278,15 +1295,17 @@ async function setPanelDescActive(panelId, descType) {
   // 減少動態：直接切 active、不跑 desc exit/reveal 滑入
   if (prefersReducedMotion()) {
     if (current) current.classList.remove('active');
-    gsap.set(target, { yPercent: 0 });  // P2-3：保留 inline transform（cache 常溫）
+    gsap.set(target, { xPercent: 0, yPercent: 0 });  // P2-3：保留 inline transform（cache 常溫）
     target.classList.add('active');
     return;
   }
 
+  // 遮罩補裁 x（setupClipReveal fourWay；已包過的 y-only 遮罩只補 overflowX，idempotent）：不裁 x＝左右滑會露在框外
+  setupClipReveal([current, target].filter(Boolean), { hide: false, fourWay: true });
   if (current) {
     await new Promise(resolve => {
       gsap.to(current, {
-        yPercent: 110,
+        ...revealHidden(),
         duration: DUR.base,
         ease: EASE.exit,
         overwrite: true,
@@ -1296,10 +1315,10 @@ async function setPanelDescActive(panelId, descType) {
     current.classList.remove('active');
   }
 
-  // 首次切換時 target 的 yPercent 是 0（panel 初次 reveal 已對所有 .list-reveal-row 拉回 0，
+  // 首次切換時 target 的位移是 0（panel 初次 reveal 已對所有 .list-reveal-row 拉回 0，
   // 包含 display:none 的隱藏 desc）。直接 playClipReveal 變成 0→0 不動畫 snap 出現。
-  // 顯式 set 回 100 再 reveal，保證每次切換都有滑入動畫
-  gsap.set(target, { yPercent: 110 });
+  // 顯式 set 到藏起態（另抽一個方向）再 reveal，保證每次切換都有滑入動畫
+  gsap.set(target, revealHidden());
   target.classList.add('active');
   playClipReveal([target], { clear: false });  // P2-3：transform 常駐 GSAP
 }

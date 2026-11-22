@@ -24,16 +24,20 @@ let _gen = 0;
 function stampRows(list) { const g = String(++_gen); list.forEach(r => { r.dataset.rrGen = g; }); return g; }
 
 // 藏：直寫 transform（transition:none＝殺 in-flight 揭/收 transition，否則從當前態反向走全程）。fromTop＝從上滑入。
+// data-rr-from 記進場那一邊＝exitRows 沿原路回去（user 2026-11-21「跟進場對稱」）；HTML 出生就藏好的列沒記＝從下
 export function hideRow(row, fromTop = false) {
   row.dataset.rrGen = String(++_gen);
+  row.dataset.rrFrom = fromTop ? 'top' : 'bottom';
   row.style.transition = 'none';
   row.style.transform = fromTop ? 'translateY(-110%)' : 'translateY(110%)';
 }
 export function hideRows(rows, fromTop = false) {
   const list = Array.from(rows || []);
   stampRows(list);
-  list.forEach(r => { r.style.transition = 'none'; r.style.transform = fromTop ? 'translateY(-110%)' : 'translateY(110%)'; });
+  list.forEach(r => { r.dataset.rrFrom = fromTop ? 'top' : 'bottom'; r.style.transition = 'none'; r.style.transform = fromTop ? 'translateY(-110%)' : 'translateY(110%)'; });
 }
+// 這筆是從上面進來的（標題列記了 top）＝斑馬底色退場也往上收
+export const enteredFromTop = (/** @type {Element} */ item) => !!item.querySelector('.list-reveal-row[data-rr-from="top"]');
 
 // 一筆 item 的標題＋副標隨機改從上滑入（逐筆擲；user 2026-07-17 切換路徑、2026-11-04 捲入／搜尋也要）。
 // 呼叫前 rows 已 hideRows（從下）；結構列（meta／分享／chevron／分隔線）維持從下。回 fromTop＝coverZebra 同方向（一筆內不打架）
@@ -127,7 +131,7 @@ export function clearZebraCover(item) {
   ['--zb-dur', '--zb-delay', '--zb-h', '--zb-pos'].forEach(p => item.style.removeProperty(p));
 }
 
-// 退場：逐 row transform→110% 滑出（反向）。回 Promise（逾時 resolve）。fromEnd＝從尾端起 stagger。
+// 退場：逐 row 沿進場那一邊滑出（data-rr-from，見 hideRow）。回 Promise（逾時 resolve）。fromEnd＝從尾端起 stagger。
 export function exitRows(rows, { dur = DUR.base, stagger = 0, fromEnd = false } = {}) {
   const list = Array.from(rows || []);
   if (!list.length || prefersReducedMotion()) return Promise.resolve();
@@ -137,7 +141,7 @@ export function exitRows(rows, { dur = DUR.base, stagger = 0, fromEnd = false } 
     list.forEach((row, i) => {
       const d = (fromEnd ? (n - 1 - i) : i) * stagger;
       row.style.transition = `transform ${dur}s ease-in ${d.toFixed(3)}s`;
-      row.style.transform = 'translateY(110%)';
+      row.style.transform = row.dataset.rrFrom === 'top' ? 'translateY(-110%)' : 'translateY(110%)';
     });
     setTimeout(resolve, ((n - 1) * stagger + dur + 0.1) * 1000);
   });

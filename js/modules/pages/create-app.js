@@ -48,6 +48,7 @@ window.sccdStartColorLoop = startSiteColorLoop;    // Play btn
 window.sccdStopColorLoop = stopSiteColorLoop;      // Pause btn
 window.sccdIsColorLoopRunning = isColorLoopRunning; // Play/Pause icon 切換判斷
 window.sccdClipRevealIconSwap = clipRevealIconSwap; // mode 鈕換 icon 的 clip-reveal（generate-app utils.js swapModeIcon）
+window.sccdRevealHidden = revealHidden;             // 四向隨機藏定位（generate-app ui-state.js 色環進退場）
 window.sccdPlayControlBarEntrance = (onDone, mobile) => playControlBarEntrance(onDone, mobile); // sketch.js setup 末尾
 window.sccdPlayLogoEntrance = (mobile) => playLogoEntrance(mobile);                             // sketch.js setup 末尾
 // 矮橫向轉向提示（#landscape-overlay）：icon／文字塊各自 clip-reveal 進場（同 atlas playHintEnter）。
@@ -74,9 +75,11 @@ window.sccdPlayLandscapeHintEnter = () => {
   const ov = /** @type {any} */ (overlay);
   if (!ov._hugMO) { ov._hugMO = new MutationObserver(hug); ov._hugMO.observe(overlay, { childList: true, characterData: true, subtree: true }); }
   if (typeof gsap === 'undefined' || prefersReducedMotion()) { parts.forEach(el => { el.style.transform = 'none'; }); return; }
-  const dirs = alternatingYPercent(parts.length);
+  // 每張卡四向隨機、每次進場重抽（user 2026-11-21；原本上下交替）；遮罩＝.landscape-overlay-clip 貼卡、兩軸 overflow:clip
+  const dirs = parts.map(() => revealHidden());
   // y:0 蓋掉 GSAP 從 CSS 出生藏態解析到的 px 位移（同 atlas）
-  gsap.fromTo(parts, { yPercent: i => dirs[i], y: 0 }, { yPercent: 0, duration: DUR.reveal, ease: EASE.enter, stagger: 0.05, overwrite: true });
+  gsap.fromTo(parts, { xPercent: i => dirs[i].xPercent, yPercent: i => dirs[i].yPercent, x: 0, y: 0 },
+    { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, stagger: 0.05, overwrite: true });
 };
 
 // ── 桌面 control bar 進退場共用 ──
@@ -102,13 +105,23 @@ function wrapInShapeMasks(boxes) {
   boxes.forEach(el => { el.style.transition = 'none'; el.style.rotate = '0deg'; });
   const shapes = boxes.map((el, i) => {
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    return { w: r.width, h: r.height, radius: cs.borderRadius, ml: cs.marginLeft, rot: rots[i], origin: cs.transformOrigin };
+    return { r, w: r.width, h: r.height, radius: cs.borderRadius, ml: cs.marginLeft, rot: rots[i], origin: cs.transformOrigin };
   });
   boxes.forEach(el => { el.style.transition = ''; });
+  // mode3 色環盒＝疊在膠囊右半的透明層、跟膠囊同一 unit 同向同距離動（controlBarMotion）：它的遮罩換成「整條膠囊」
+  // （clip-path 負 inset 外擴到膠囊左緣＋膠囊圓角；同角度、同旋轉中心＝跟膠囊遮罩疊合）。只用自己 108 寬的遮罩＝
+  // 左右向時色環滑到膠囊中段就被切掉、看起來斷成兩塊（user 2026-11-21 全站四向後才會遇到；上下向兩者等高無差）
+  const capIdx = boxes.findIndex(el => el.id === 'colormode-box');
+  const pickIdx = boxes.findIndex(el => el.id === 'colorpicker-box');
+  const capClip = (capIdx >= 0 && pickIdx >= 0) ? (() => {
+    const c = shapes[capIdx].r, p = shapes[pickIdx].r;
+    return `inset(${c.top - p.top}px ${p.right - c.right}px ${p.bottom - c.bottom}px ${c.left - p.left}px round ${shapes[capIdx].radius})`;
+  })() : '';
   return boxes.map((box, i) => {
     const s = shapes[i];
     const mask = document.createElement('div');
-    mask.style.cssText = `width:${s.w}px;height:${s.h}px;flex-shrink:0;overflow:clip;border-radius:${s.radius};margin-left:${s.ml};rotate:${s.rot};transform-origin:${s.origin};`;
+    const clip = i === pickIdx && capClip ? `overflow:visible;clip-path:${capClip};` : `overflow:clip;border-radius:${s.radius};`;
+    mask.style.cssText = `width:${s.w}px;height:${s.h}px;flex-shrink:0;${clip}margin-left:${s.ml};rotate:${s.rot};transform-origin:${s.origin};`;
     box.parentElement.insertBefore(mask, box);
     mask.appendChild(box);
     box.style.marginLeft = '0';
@@ -146,24 +159,30 @@ function bindControlBoxReroll() {
   });
 }
 
-// y-reveal 方向：±110 overshoot（memory feedback_clip_reveal_hidden_overshoot_to_110 sub-pixel 殘影防護）；
-// y 軸只有上下兩向，以「相鄰 item 不同方向」排（[+,-,+] 或 [-,+,-]），起始正負隨機翻
-const alternatingYPercent = (n) => {
-  const startSign = Math.random() < 0.5 ? 1 : -1;
-  return Array.from({ length: n }, (_, i) => (i % 2 === 0 ? startSign : -startSign) * 110);
-};
-
+// 每個 unit 四向隨機、每次進退場重抽（user 2026-11-21 全站四向；原本只上下、相鄰交替）；±110 overshoot（sub-pixel 殘影防護）。
 // mode3：colormode-box＋右側延伸的 colorpicker-box(wheel) 視覺上是一整塊＝同一 unit：同方向、同時動（user 2026-06-24）。
-// 否則 alternating 會給相鄰兩盒上下相反方向、看起來像分開兩盒。非 mode3（colorpicker 不在 boxes）＝不分組
+// 同 unit 的位移用 px、取 unit 最大的那邊（膠囊比色環盒寬）：各用自己寬的 xPercent＝左右向時兩塊跑不同距離、拉開。
+// 非 mode3（colorpicker 不在 boxes）＝不分組。offsetWidth/Height＝未旋轉的版面尺寸（盒的傾角在遮罩上）
 function controlBarMotion(boxes) {
   const pickerIdx = boxes.findIndex(el => el.id === 'colorpicker-box');
   const grouped = pickerIdx > 0;   // colorpicker 顯示且前面有 colormode-box（DOM 緊鄰）
   const unitIndex = (i) => (grouped && i >= pickerIdx ? i - 1 : i);
-  const unitDirs = alternatingYPercent(grouped ? boxes.length - 1 : boxes.length);
-  return { yDirs: boxes.map((_, i) => unitDirs[unitIndex(i)]), delay: (i) => unitIndex(i) * 0.05 };
+  const nUnits = grouped ? boxes.length - 1 : boxes.length;
+  const dirs = Array.from({ length: nUnits }, () => revealHidden());
+  const unitW = new Array(nUnits).fill(0), unitH = new Array(nUnits).fill(0);
+  boxes.forEach((el, i) => {
+    const u = unitIndex(i);
+    unitW[u] = Math.max(unitW[u], el.offsetWidth);
+    unitH[u] = Math.max(unitH[u], el.offsetHeight);
+  });
+  const off = boxes.map((_, i) => {
+    const u = unitIndex(i);
+    return { x: +(dirs[u].xPercent / 100 * unitW[u]).toFixed(2), y: +(dirs[u].yPercent / 100 * unitH[u]).toFixed(2) };
+  });
+  return { off, delay: (i) => unitIndex(i) * 0.05 };
 }
 
-// 桌面 control bar 進場＝退場的反向（user 2026-10-21「不是用 fade」）：各盒在自身形狀遮罩內 ±110 → 0。
+// 桌面 control bar 進場＝退場的反向（user 2026-10-21「不是用 fade」）：各盒在自身形狀遮罩內滑進（四向）。
 // mode3 進來＝色環跟膠囊同一 unit 進、不另播色環 reveal（onDone 前 ui-state.js 的 controlBarRevealed＝false 擋掉）。
 // 完成後拆遮罩（常駐會擋 mode3 膠囊長寬 transition）；離頁退場遇到進行中＝cancel 直接收尾再退
 let cancelControlBarEntrance = null;
@@ -172,8 +191,8 @@ function playControlBarEntrance(onDone, mobile = false) {
   const boxes = mobile ? mobileControlBoxes() : desktopControlBoxes();
   if (typeof gsap === 'undefined' || prefersReducedMotion() || !boxes.length) { onDone?.(); return; }
   const masks = wrapInShapeMasks(boxes);
-  const { yDirs, delay } = controlBarMotion(boxes);
-  gsap.set(boxes, { yPercent: (i) => yDirs[i] });
+  const { off, delay } = controlBarMotion(boxes);
+  gsap.set(boxes, { x: (i) => off[i].x, y: (i) => off[i].y });
   const finish = () => {
     cancelControlBarEntrance = null;
     masks.forEach(mask => {
@@ -184,7 +203,7 @@ function playControlBarEntrance(onDone, mobile = false) {
     gsap.set(boxes, { clearProps: 'transform' });
     onDone?.();
   };
-  const tween = gsap.to(boxes, { yPercent: 0, duration: DUR.medium, ease: EASE.enter, stagger: delay, onComplete: finish });
+  const tween = gsap.to(boxes, { x: 0, y: 0, duration: DUR.medium, ease: EASE.enter, stagger: delay, onComplete: finish });
   cancelControlBarEntrance = () => { tween.kill(); finish(); };
 }
 
@@ -285,9 +304,8 @@ async function loadAllScripts() {
  * ⚠️ 狀態判斷不能用 `sccdPaths.length === 4`：typewriter init 就建好 4 個 opacity:0 paths，
  *    length 永遠 4。要看 `visibleSccdCount = paths.filter(opacity > 0.5)` 才區分 A vs C
  *
- * Layout items（三 state 都跑）：logo / 輸入框 / control bar 全部走 clip-reveal（y-reveal）pattern：
- *   parent 設 overflow-y:clip + overflow-x:visible 當 mask，child yPercent 0→±110 overshoot
- *   相鄰 item 上下交替方向（[+,-,+] 或 [-,+,-]），起始正負隨機翻
+ * Layout items（三 state 都跑）：logo / 輸入框 / control bar 全部走 clip-reveal pattern：
+ *   各自的遮罩（兩軸都裁）內滑出 ±110 overshoot，方向四向隨機、每次退場重抽（user 2026-11-21；原本只上下、相鄰交替）
  *   layoutItems stagger 0.1s（大元素慢）、controlBarItems stagger 0.05s 接近同時
  *
  * 全段約 0.9s。必須先 killGenerateLogoTimeline 切斷 typewriter，否則 .set 跟退場 anim 競爭。
@@ -338,14 +356,16 @@ function playCreateExitAnimation(destinationRoute) {
     gsap.set(headerLogo, { width: targetLogoSize, height: targetLogoSize });
   }
 
-  // ── Layout items 分兩組，全部走 clip-reveal（y-reveal）pattern（與 hero title 同形）：
+  // ── Layout items 分兩組，全部走 clip-reveal pattern（與 hero title 同形）：
   //   layoutItems = logo + 輸入框，較大元素 → stagger 0.1s 依序收
   //     mask 用 setupClipReveal **per-item wrapper**（wrapper 自動貼合元素實際寬高）
-  //     好處：mask 邊界 = 元素 bbox，yPercent ±110 一定剪乾淨；不會像 parent overflow:clip
+  //     好處：mask 邊界 = 元素 bbox，±110 一定剪乾淨；不會像 parent overflow:clip
   //     那樣讓元素在 parent 多餘空間裡「飄出去後才被剪」
   //   controlBarItems = control bar 拆成獨立元素，小幅 stagger 0.05s 視覺上接近同時收起
   //     mask＝每盒自己的形狀（wrapInShapeMasks，同進場）
   let layoutItems, controlBarItems;
+  /** @type {{ w: number, h: number }[]} */
+  let layoutWins = [];
   // 進場還在跑（盒還包在進場遮罩裡、logo 還在滑）＝先收尾拆遮罩再量
   cancelControlBarEntrance?.();
   cancelLogoEntrance?.();
@@ -367,12 +387,12 @@ function playCreateExitAnimation(destinationRoute) {
   }
   layoutItems = layoutItems.filter(Boolean);
 
-  // layoutItems 每個 wrap 成 overflow-y:clip 容器（reuse hero title pattern helper）
+  // layoutItems 每個 wrap 成 overflow:clip 容器（reuse hero title pattern helper）
   // 接著把 wrapper 的可視區用 clip-path:inset() 從 container 範圍縮到「實際內容 bbox」：
   //   textarea → mirror div 量真實 wrap 後文字 bbox
   //   canvas   → pixel scan 量真實繪圖 bbox
   // 換算成相對 wrapper 的 inset(top right bottom left) 後設在 wrapper 上（wrapper 不動，
-  // 元素 yPercent 移動時內容會滑出這個 clip window → 看起來像「內容剛好被剪在自己邊界」）
+  // 元素位移時內容會滑出這個 clip window → 看起來像「內容剛好被剪在自己邊界」）
   // 量不到（canvas 還沒畫好 / textarea 空字串）就 fallback wrapper 原本大小（= container bbox）
   if (layoutItems.length > 0) {
     // ⚠️ 先量 item 在 wrap 之前的實際 layout 尺寸（flex item / explicit width 等都已 resolve）
@@ -384,7 +404,11 @@ function playCreateExitAnimation(destinationRoute) {
       const r = item.getBoundingClientRect();
       return { w: r.width, h: r.height, m: getComputedStyle(item).margin };
     });
-    setupClipReveal(layoutItems, { hide: false });
+    // fourWay：wrapper 兩軸都裁（左右向退場；手機輸入框／量不到 bbox 的不另掛 inset，靠這個裁 x）
+    setupClipReveal(layoutItems, { hide: false, fourWay: true });
+    // 退場位移＝可見窗（有裁到繪圖／文字範圍就是那塊，否則整個 item）的 110%：用 item 自己的 x/yPercent＝畫布比 logo 大很多、
+    // 滑一點點就出窗（左右向尤其明顯），不像在自己框內滑出（同進場 playLogoEntrance 用繪圖範圍算位移）
+    layoutWins = preWrapSizes.map(s => ({ w: s.w, h: s.h }));
     layoutItems.forEach((item, i) => {
       const wrapper = /** @type {HTMLElement | null} */ (item.parentElement);
       if (!wrapper || !wrapper.classList.contains('clip-reveal-wrapper')) return;
@@ -411,6 +435,7 @@ function playCreateExitAnimation(destinationRoute) {
       const right = Math.max(0, ww - bbox.left - bbox.width);
       const bottom = Math.max(0, wh - bbox.top - bbox.height);
       wrapper.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
+      layoutWins[i] = { w: Math.max(1, ww - left - right), h: Math.max(1, wh - top - bottom) };
     });
   }
 
@@ -444,16 +469,17 @@ function playCreateExitAnimation(destinationRoute) {
       animateHeaderModeBtnShow();
     }
 
-    // 1a. controlBarItems（control bar 拆元素）y-reveal pattern（與 hero title 同形）：
-    //    yPercent 0 → ±110 overshoot，相鄰 item 上下交替方向，各盒自己的形狀遮罩
+    // 1a. controlBarItems（control bar 拆元素）clip-reveal 退場（與 hero title 同形）：
+    //    各 unit 四向隨機（每次退場重抽）滑出 ±110 overshoot，各盒自己的形狀遮罩
     //    先退場：stagger 0.05s（接近同時）、dur 0.55s → 最後一個約 0.65s 結束
     if (controlBarItems.length > 0) {
-      // mode3 mode 鈕＋色環＝同一 unit（controlBarMotion）；同 unit 同 delay → 同時起步
-      const { yDirs, delay } = controlBarMotion(controlBarItems);
+      // mode3 mode 鈕＋色環＝同一 unit（controlBarMotion）；同 unit 同方向同距離、同 delay → 同時起步
+      const { off, delay } = controlBarMotion(controlBarItems);
       tl.fromTo(controlBarItems,
-        { yPercent: 0 },
+        { x: 0, y: 0 },
         {
-          yPercent: i => yDirs[i],
+          x: i => off[i].x,
+          y: i => off[i].y,
           duration: DUR.medium,
           ease: EASE.exit,
           stagger: delay,
@@ -463,15 +489,19 @@ function playCreateExitAnimation(destinationRoute) {
       );
     }
 
-    // 1b. layoutItems（logo + 輸入框）y-reveal pattern：yPercent 0 → ±110 alternating
+    // 1b. layoutItems（logo + 輸入框）clip-reveal 退場：每塊四向隨機（每次退場重抽），位移＝可見窗 110%（layoutWins）
     //    後退場：距 controlBar start 0.2s（control bar 才剛起步、視覺上接著進來）、stagger 0.1s
     //    總結束時間：0.2 + 0.1 + 0.55 ≈ 0.85s
     if (layoutItems.length > 0) {
-      const layoutYDirs = alternatingYPercent(layoutItems.length);
+      const layoutOff = layoutItems.map((_, i) => {
+        const d = revealHidden(), win = layoutWins[i] || { w: 0, h: 0 };
+        return { x: +(d.xPercent / 100 * win.w).toFixed(2), y: +(d.yPercent / 100 * win.h).toFixed(2) };
+      });
       tl.fromTo(layoutItems,
-        { yPercent: 0 },
+        { x: 0, y: 0 },
         {
-          yPercent: i => layoutYDirs[i],
+          x: i => layoutOff[i].x,
+          y: i => layoutOff[i].y,
           duration: DUR.medium,
           ease: EASE.exit,
           stagger: 0.1,
@@ -481,12 +511,13 @@ function playCreateExitAnimation(destinationRoute) {
       );
     }
 
-    // 1c. 矮橫向轉向提示（overlay 顯示中才有；fixed 元素判顯示用 getClientRects）：icon／文字塊跟 control bar 同拍退場
+    // 1c. 矮橫向轉向提示（overlay 顯示中才有；fixed 元素判顯示用 getClientRects）：字卡跟 control bar 同拍退場、每張四向重抽
     const hintOverlay = document.getElementById('landscape-overlay');
     if (hintOverlay && hintOverlay.getClientRects().length > 0) {
       const parts = landscapeHintParts();
-      const dirs = alternatingYPercent(parts.length);
-      tl.to(parts, { yPercent: i => dirs[i], duration: DUR.medium, ease: EASE.exit, stagger: 0.05, overwrite: 'auto' }, 0);
+      const dirs = parts.map(() => revealHidden());
+      tl.to(parts, { xPercent: i => dirs[i].xPercent, yPercent: i => dirs[i].yPercent,
+        duration: DUR.medium, ease: EASE.exit, stagger: 0.05, overwrite: 'auto' }, 0);
     }
 
     // Same-page reentry：content 退場跑完就結束，不動任何 header 相關元素
@@ -632,7 +663,7 @@ export function cleanupCreatePage() {
 // Content bbox 量測 helpers — 退場動畫對 layoutItems wrapper 套 clip-path:inset() 用
 //   textarea → 量真實打的字 bbox（含 auto-wrap）
 //   canvas    → pixel scan 找非背景區域 bbox
-// 不是「container 整個 box」，這樣 yPercent 動畫剛好把實際內容剪在自己邊界
+// 不是「container 整個 box」，這樣位移動畫剛好把實際內容剪在自己邊界
 // ============================================================
 
 // 量 textarea 真實打的字 bbox（含 auto-wrap）

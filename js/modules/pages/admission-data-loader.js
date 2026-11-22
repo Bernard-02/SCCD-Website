@@ -6,7 +6,7 @@
  */
 
 import { setupClipReveal } from '../ui/scroll-animate.js';
-import { hideRows, flipTitleRows, revealRows, snapRowsShown, exitRows, coverZebra, uncoverZebra, clearZebraCover } from '../ui/list-row-reveal.js';
+import { hideRows, flipTitleRows, revealRows, snapRowsShown, exitRows, coverZebra, uncoverZebra, clearZebraCover, enteredFromTop } from '../ui/list-row-reveal.js';
 import { initListAccordion } from '../accordions/list-accordion.js';
 import { loadListInto } from './activities-data-loader.js';
 import { DUR, EASE } from '../ui/motion.js';
@@ -453,7 +453,8 @@ export async function playAdmissionPanelExit(panel, { viewportCull = false } = {
     if (needStart.length) void needStart[0].offsetHeight;
     zebra.forEach(item => {
       item.style.transition = `clip-path ${DUR.base}s ease-in`;
-      item.style.clipPath = 'inset(100% 0% 0% 0%)';
+      // 沿進場那邊收：從上長出來的那筆往上收（user 2026-11-21「跟進場對稱」）
+      item.style.clipPath = enteredFromTop(item) ? 'inset(0% 0% 100% 0%)' : 'inset(100% 0% 0% 0%)';
     });
 
     // rows 在 clip wrapper 內：Part 1 改 CSS transition（translateY→110% 滑出），逾時 resolve（無 stagger、同原行為）

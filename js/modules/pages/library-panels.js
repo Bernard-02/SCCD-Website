@@ -29,7 +29,7 @@ import { readTabHash } from '../../config/slugs.js';
 import { bindArrowSpin } from '../ui/arrow-spin.js';
 import { ACCENT_TO_DEEP } from '../accordions/list-accordion.js';   // accent → 深一階（awards row open 用）
 import { escapeHtml } from '../ui/escape-html.js';
-import { navChipHidden, NAV_CHIP_SHOWN, CARD_SEQ, cardSeqStarts, clipRevealIconSwap } from '../ui/scroll-animate.js';
+import { navChipHidden, NAV_CHIP_SHOWN, CARD_SEQ, cardSeqStarts, clipRevealIconSwap, randomRevealDir, ensureIconClipWrap } from '../ui/scroll-animate.js';
 
 // 文件分類 dropdown（後台 library_documents.docType）→ 顯示文字。fallback 用；實際文字優先讀 ui_labels（可後台改）
 const DOCTYPE_FALLBACK = {
@@ -2017,7 +2017,8 @@ async function initAwardsPanel(onEntranceDoneCallback) {
       const tickerBand = document.getElementById('library-awards-ticker');
       if (tickerBand) tickerBand.style.overflow = 'hidden';
       tickerWrapper.style.transition = 'none';
-      tickerWrapper.style.translate = '0 calc(100% + var(--spacing-md))';
+      // 上下隨機、每次建 track 重抽（user 2026-11-21「ticker track 進場＝上下」）。帶上下 padding 各版型不同（桌面 md、手機 ≤sm）→ 都多推 md 才藏得乾淨
+      tickerWrapper.style.translate = Math.random() < 0.5 ? '0 calc(100% + var(--spacing-md))' : '0 calc(-100% - var(--spacing-md))';
       const tickerSlideIn = () => {
         if (prefersReducedMotion()) { tickerWrapper.style.transition = ''; tickerWrapper.style.translate = ''; return; }
         tickerWrapper.style.transition = 'translate var(--dur-fast) linear';
@@ -3598,6 +3599,7 @@ function hideAwardItem(el) {
   // 整筆同方向（主標題＋副標／award 各欄同向）。110% 非 100%（同 setupClipReveal）：剛好 100% 時內容邊緣貼著遮罩邊，
   //   遮罩落在小數 px 會漏一排像素——文字字形有留白看不出，award 國旗是滿版色塊＝進場前先露一條細線（user 2026-10-02）
   const dir = Math.random() < 0.5 ? -110 : 110;
+  el.dataset.libFrom = dir < 0 ? 'top' : 'bottom';   // 退場沿進來那一邊回去（exitRows；user 2026-11-21「跟進場對稱」）
   coverZebra(el, dir < 0);
   const isAward = el.classList.contains('award-record-item');
   // ⭐標題/副標各包「貼身」clip 遮罩（ensureGroupClip，同 documents revealFilesCards）→ translateY(100%) 才「完全藏住」。
@@ -3672,11 +3674,13 @@ function yearLabelParts(block) {
   return label && text ? { label, text } : null;
 }
 // 純寫入（不讀尺寸）；呼叫端仍收集 blocks 後呼叫一次。inset 四值單位一致（全 %）才補得出動畫
+// 上下隨機、每個標籤每次藏都重抽（user 2026-11-21「年份標籤進場＝上下」）：從上＝字往上移、裁上緣，裁切邊一樣釘在原框
 function hideYearLabels(blocks) {
   blocks.map(yearLabelParts).filter(Boolean).forEach(p => {
+    const fromTop = Math.random() < 0.5;
     p.text.style.transition = 'none';
-    p.text.style.translate = '0 100%';
-    p.text.style.clipPath = 'inset(0% 0% 100% 0%)';
+    p.text.style.translate = fromTop ? '0 -100%' : '0 100%';
+    p.text.style.clipPath = fromTop ? 'inset(100% 0% 0% 0%)' : 'inset(0% 0% 100% 0%)';
   });
 }
 function playYearLabel(block, dur, delay) {
@@ -4204,26 +4208,85 @@ const CAT_OPT_STAGGER = 0.05;
 //   桌面鈕 display:none＝跳過；toolsOut 旗標＝只有出場過才進場（進頁那次 playPanelReveal 不重複揭）
 //   直向／iPad 的 sort 鈕也搬到卡上（filter 鈕右邊，main-modular.js；user 2026-11-16）＝同一組。動的是 icon 的貼身遮罩（main-modular
 //   ensureIconClipWrap 包好）、不動 icon 本身：icon 換圖（clipRevealIconSwap）是另一支 tween，同一個元素會互相 overwrite 掉。
-//   換分頁時舊分頁的 sort 鈕已藏、新分頁那顆沒出場過 → 卡上的全部都標 toolsOut，進場時只揭看得到的
-const toolsIcons = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#library-card-main > :is(#lib-tools-btn, .library-sort-btn) > [data-icon-clip-wrap]')]);
+//   換分頁時舊分頁的 sort 鈕已藏、新分頁那顆沒出場過 → 卡上的全部都標 toolsOut，進場時只揭看得到的。
+//   橫向手機左下的 search／date sort（各分頁的 .lib-land-tools，跟 filter 鈕同一欄）同一組（toolbarPieces）
+const toolsIcons = () => /** @type {HTMLElement[]} */ ([...document.querySelectorAll('#library-card-main > :is(#lib-tools-btn, .library-sort-btn) > [data-icon-clip-wrap]'),
+  ...[...document.querySelectorAll('.lib-land-tools')].flatMap(toolbarPieces)]);
 function toolsIconExit(/** @type {number} */ dur) {
   toolsIcons().forEach(ic => {
     ic.dataset.toolsOut = '1';
-    if (!ic.getClientRects().length) return;
-    const h = navChipHidden(ic, chromeDir());
-    ic.style.transition = 'none'; ic.style.clipPath = NAV_CHIP_SHOWN.clipPath; ic.style.translate = NAV_CHIP_SHOWN.translate;
-    void ic.offsetWidth;
-    ic.style.transition = `clip-path ${dur}s ease-in, translate ${dur}s ease-in`;
-    ic.style.clipPath = h.clipPath; ic.style.translate = h.translate;
+    if (ic.getClientRects().length) toolIconOut(ic, dur);
   });
 }
 function toolsIconReveal(/** @type {number} */ delay) {
   toolsIcons().forEach(ic => {
     if (!ic.dataset.toolsOut || !ic.getClientRects().length) return;
     delete ic.dataset.toolsOut;
-    chromeHide(ic, chromeDir());
-    requestAnimationFrame(() => requestAnimationFrame(() => chromePlay(ic, delay)));
+    const shown = toolIconHide(ic);
+    requestAnimationFrame(() => requestAnimationFrame(() => chromePlay(ic, delay, shown)));
   });
+}
+
+// 灰卡工具列的 icon 進出場（user 2026-11-21「四周進場，box 要以 icon 本身為主」）：每顆每次各抽一個四向、遮罩＝icon 自己的框。
+//   桌面右下 .lib-toolbar／橫向手機左下 .lib-land-tools 整列不再一起動（列的盒比 icon 大＝從框外滑進來），只動裡面的：
+//   search＝label 自己就是 icon（mask 圖）、包不了遮罩 → 窗＝圖案那一塊（iconGlyphMask）；sort＝動 icon 的貼身遮罩
+//   （ensureIconClipWrap）、不動 icon 本身（換圖 clipRevealIconSwap 動 icon，同一元素兩支會互相蓋掉）；輸入框有字＝看得到、跟著一起
+const TOOLBAR_ROW = '.lib-toolbar, .lib-land-tools';
+const TOOL_PIECE_SELS = ':is(.lib-toolbar, .lib-land-tools) :is(label.icon-search, [data-icon-clip-wrap], input)';
+function toolbarPieces(/** @type {Element|null} */ row) {
+  if (!row) return [];
+  const time = /** @type {HTMLElement|null} */ (row.querySelector('.lib-sort-time'));
+  const input = /** @type {HTMLInputElement|null} */ (row.querySelector('input'));
+  return /** @type {HTMLElement[]} */ ([row.querySelector('label.icon-search'), time && ensureIconClipWrap(time), input && input.value ? input : null].filter(Boolean));
+}
+// mask 圖畫在盒裡的哪一塊：mask-size 寫死 px（橫向手機 20px 20px＋left center）＝照 mask-position 擺；contain＝撐滿定位框
+//   （桌面 mask-origin content-box＝扣 padding；稿子畫板≈圖案）。回 navChipHidden 同形狀，只是窗換成圖案、四值全 px
+function iconGlyphMask(/** @type {HTMLElement} */ el) {
+  const cs = getComputedStyle(el);
+  const n = (/** @type {string} */ v) => parseFloat(v) || 0;
+  // 不用 offsetWidth（取整：桌面盒 38.18×34.28 → 位移比窗短 0.28、藏好時圖案還露一條細線）；translate 不改 rect 大小、工具列沒旋轉
+  const { width: W, height: H } = el.getBoundingClientRect();
+  const inset = /content/.test(cs.maskOrigin || cs.webkitMaskOrigin || '');
+  const ox = inset ? n(cs.paddingLeft) + n(cs.borderLeftWidth) : 0, oy = inset ? n(cs.paddingTop) + n(cs.borderTopWidth) : 0;
+  const bw = W - ox - (inset ? n(cs.paddingRight) + n(cs.borderRightWidth) : 0);
+  const bh = H - oy - (inset ? n(cs.paddingBottom) + n(cs.borderBottomWidth) : 0);
+  let gx = ox, gy = oy, gw = bw, gh = bh;
+  const size = /^([\d.]+)px ([\d.]+)px$/.exec(cs.maskSize || cs.webkitMaskSize || '');
+  if (size) {
+    gw = +size[1]; gh = +size[2];
+    const [px = '50%', py = '50%'] = (cs.maskPosition || cs.webkitMaskPosition || '').split(' ');
+    const at = (/** @type {string} */ v, /** @type {number} */ free) => (v.endsWith('px') ? n(v) : free * n(v) / 100);
+    gx = ox + at(px, bw - gw); gy = oy + at(py, bh - gh);
+  }
+  const T = gy, R = W - gx - gw, B = H - gy - gh, L = gx;
+  const ins = (/** @type {number[]} */ v) => `inset(${v.map(x => `${+x.toFixed(2)}px`).join(' ')})`;
+  const mv = (/** @type {number} */ x, /** @type {number} */ y) => `${+x.toFixed(2)}px ${+y.toFixed(2)}px`;
+  /** @type {Record<string, {clipPath: string, translate: string}>} */
+  const hid = {
+    top:    { clipPath: ins([T + gh, R, B, L]), translate: mv(0, -gh) },
+    bottom: { clipPath: ins([T, R, B + gh, L]), translate: mv(0, gh) },
+    left:   { clipPath: ins([T, R, B, L + gw]), translate: mv(-gw, 0) },
+    right:  { clipPath: ins([T, R + gw, B, L]), translate: mv(gw, 0) },
+  };
+  return { shown: { clipPath: ins([T, R, B, L]), translate: '0px 0px' }, hidden: (/** @type {string} */ dir) => hid[dir] };
+}
+function toolMask(/** @type {HTMLElement} */ el) {
+  return el.matches('label.icon-search') ? iconGlyphMask(el)
+    : { shown: NAV_CHIP_SHOWN, hidden: (/** @type {string} */ dir) => navChipHidden(el, dir) };
+}
+// 藏到隨機四向（transition:none 同步寫）；回顯示態給 chromePlay（search 的窗是 px、不是 NAV_CHIP_SHOWN）
+function toolIconHide(/** @type {HTMLElement} */ el) {
+  const m = toolMask(el), h = m.hidden(randomRevealDir());
+  el.style.transition = 'none'; el.style.clipPath = h.clipPath; el.style.translate = h.translate;
+  return m.shown;
+}
+// 收到隨機四向：顯式起點＋reflow 再寫終點（none→inset() 不補間）
+function toolIconOut(/** @type {HTMLElement} */ el, /** @type {number} */ dur) {
+  const m = toolMask(el), h = m.hidden(randomRevealDir());
+  el.style.transition = 'none'; el.style.clipPath = m.shown.clipPath; el.style.translate = m.shown.translate;
+  void el.offsetWidth;
+  el.style.transition = `clip-path ${dur}s ease-in, translate ${dur}s ease-in`;
+  el.style.clipPath = h.clipPath; el.style.translate = h.translate;
 }
 
 function revealPanelChrome(panelEl, delaySec, animateTitle) {
@@ -4254,7 +4317,11 @@ function revealPanelChrome(panelEl, delaySec, animateTitle) {
   const play = chromePlay;
 
   // 同步預藏（雙 rAF 後才觸發，避免起點反向走全程）。每類各抽一個上下方向
-  if (searchRow) hide(searchRow, chromeDir());
+  // 工具列（桌面右下／橫向手機左下）＝裡面的 icon 各自四向（toolbarPieces）；直向的 search 列在篩選滑板裡＝整列照舊
+  //   這裡揭過的拿掉 toolsOut＝同一次 playPanelReveal 的 toolsIconReveal 不再揭一次
+  const tools = searchRow && searchRow.matches(TOOLBAR_ROW) ? toolbarPieces(searchRow) : null;
+  const toolShown = tools ? tools.map(el => { delete el.dataset.toolsOut; return toolIconHide(el); }) : [];
+  if (searchRow && !tools) hide(searchRow, chromeDir());
   const yearDir = chromeDir(), catDir = chromeDir();
   yearItems.forEach(el => hide(el, yearDir));
   if (catGroup) [...catOpts, ...catChev].forEach(el => hide(el, catDir));
@@ -4273,7 +4340,8 @@ function revealPanelChrome(panelEl, delaySec, animateTitle) {
   }
 
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (searchRow) play(searchRow, delaySec);
+    if (tools) tools.forEach((el, i) => play(el, delaySec, toolShown[i]));
+    else if (searchRow) play(searchRow, delaySec);
     yearItems.forEach(el => play(el, delaySec));
     if (catGroup) {
       catOpts.forEach((el, i) => play(el, delaySec + Math.min(i, catShown - 1) * CAT_OPT_STAGGER));
@@ -4305,7 +4373,7 @@ export function playPanelReveal(panelEl, { instant = false } = {}) {
   panelPieces(panelEl).forEach(el => { el.style.transition = 'none'; el.style.clipPath = ''; el.style.translate = ''; });
   // 桌面左欄／工具列逐顆退場的殘值。transition 清回 ''（不留 'none'）：年份鈕／chevron 的 CSS color 過渡（點選變淡、到底變灰）
   //   要留著；CSS 沒宣告 clip／translate 過渡＝同 tick 清掉也不會補間回來
-  panelEl.querySelectorAll(DESK_COL_EXIT_SELS).forEach(b => {
+  panelEl.querySelectorAll(`${DESK_COL_EXIT_SELS}, ${TOOL_PIECE_SELS}`).forEach(b => {
     const el = /** @type {HTMLElement} */ (b);
     el.style.transition = ''; el.style.clipPath = ''; el.style.translate = '';
   });
@@ -4447,9 +4515,9 @@ const PANEL_PIECE_SELS = [
 function panelPieces(panelEl) {
   return PANEL_PIECE_SELS.flatMap(s => /** @type {HTMLElement[]} */ ([...panelEl.querySelectorAll(':scope ' + s)]));
 }
-// 桌面左欄＋工具列逐顆退場的件（playPanelBodyExit；殘值由 playPanelReveal 開頭清）。
+// 桌面左欄逐顆退場的件（playPanelBodyExit；殘值由 playPanelReveal 開頭清）。工具列的 icon 另走 toolIconOut（四向、窗＝icon）。
 //   下一批 chevron／reset 動 icon 自己的框、不動整顆鈕（鈕帶上 padding＝遮罩比 icon 大，user 2026-10-26）
-const DESK_COL_EXIT_SELS = '[id$="year-picker"] > button[data-year], .lib-cat-group [id$="cat-filter"] > button, .year-more-inner, .year-less-btn, .year-reset-btn > .icon, .lib-toolbar';
+const DESK_COL_EXIT_SELS = '[id$="year-picker"] > button[data-year], .lib-cat-group [id$="cat-filter"] > button, .year-more-inner, .year-less-btn, .year-reset-btn > .icon';
 // §38（req2+req5, user 2026-09-09，撤 §36/§37 的「整件 clip+位移滑出」）：
 //   - chrome（search 列/年份欄/cat-filter/ticker/年份標籤）＝**直接消失**（transition:none 即刻 clip 藏、不需要 ease）
 //   - zebra rows（視窗內清單列）＝每列自身 clip 由上往下收合＋微下沉位移（進場「由下往上揭」的鏡像）；
@@ -4475,10 +4543,12 @@ export function playPanelBodyExit(panelEl, dur = 0.35, pieceDur) {
   panelPieces(panelEl).forEach(el => {
     if (el.id && el.id.endsWith('-scroll')) return;   // 捲動框不整塊 clip——rows 各自退場
     if (desk && (els.includes(el) || el.matches('[id$="year-picker-wrap"], [id$="cat-filter"], .year-more-btn'))) return;   // 裡面的鈕／chevron 框逐顆退場（下方）
+    if (el.matches(TOOLBAR_ROW)) return;   // 工具列：裡面的 icon 各自退場（桌面下一行、橫向手機 toolsIconExit）
     el.style.transition = 'none'; el.style.clipPath = 'inset(0 0 100% 0)'; el.style.translate = '';
   });
   //   明確起點＋reflow 再設終點（none→inset() 不補間）；時長同 rows 收在 dur 窗內。
   //   clip-reveal 收（整顆在自己的框內滑出，user 2026-10-21「都用 clip reveal、不要擦除」）：同拍同一個上下方向；先量完再寫
+  if (desk) toolbarPieces(panelEl.querySelector('.lib-toolbar')).forEach(el => { if (el.offsetParent !== null) toolIconOut(el, PIECE); });
   toolsIconExit(PIECE);
   if (els.length) {
     const OPT_DUR = PIECE;
@@ -4513,14 +4583,13 @@ function exitRows(rows, ROW_DUR) {
   if (!rows.length) return;
   // §42 req3b（user「document 出場應跟進場反向、不是 clip path 帶過」）：files 卡退場改「進場鏡像」——
   //   進場＝封面滑入（slideCoverIn）＋三組文字沿貼身遮罩升起（revealFilesCards yPercent 100→0）；
-  //   退場＝文字組下沉（translateY 0→100%、被 clip-reveal-wrapper 裁）＋封面反向滑出（pickCoverSlideDir）。
+  //   退場＝文字組沿進場那一邊滑出（被 clip-reveal-wrapper 裁）＋封面沿進場那一邊滑出。
   //   僅對已包遮罩（dataset.clipWrapped）的組做位移；未包（clipWipeItems 路徑揭的）退回整卡 clip 收合、不裸滑。
-  //   其他三 panel 的列＝整列在自己的框內往下沉出（clip-reveal；原 §38 clip 收合＋只沉 0.4rem＝看起來是擦除，user 2026-10-21）。
-  //   2026-11-16 第一次進場改逐卡接力（好幾秒）＝切分頁時常有卡還沒出來：起點改「當下位置」，已就位的照上面收；
-  //   還沒就位的（排隊中／滑到一半）沿各自進場方向回去（data-text-y／data-slide-dir）——排隊中的起點＝終點＝不動，不會先被拉出來再收
+  //   其他三 panel 的列＝整列在自己的框內往進場那一邊滑出（clip-reveal；原 §38 clip 收合＋只沉 0.4rem＝看起來是擦除，user 2026-10-21）。
+  //   2026-11-16 第一次進場改逐卡接力（好幾秒）＝切分頁時常有卡還沒出來：起點改「當下位置」；
+  //   2026-11-21 起不分就位與否一律沿各自進場方向回去（data-text-y／data-slide-dir，user「出場跟進場對稱」）——排隊中的起點＝終點＝不動，不會先被拉出來再收
   const startT = new Map();
   const curT = (/** @type {HTMLElement} */ n) => { const t = getComputedStyle(n).transform; startT.set(n, t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)' ? COVER_REST : t); };
-  const atRest = (/** @type {HTMLElement} */ n) => startT.get(n) === COVER_REST;
   const plans = rows.map(el => {
     if (el.classList.contains('files-item-card')) {
       const groups = /** @type {HTMLElement[]} */ ([
@@ -4537,8 +4606,9 @@ function exitRows(rows, ROW_DUR) {
     }
     return { el, groups: null, cover: null };
   });
-  // 整列沉出的位移先量（navChipHidden 讀尺寸），下面寫起點／終點時不再讀＝讀寫分離
-  const rowHid = new Map(plans.filter(p => !p.groups).map(p => [p.el, navChipHidden(p.el, 'bottom')]));
+  // 整列沉出的位移先量（navChipHidden 讀尺寸），下面寫起點／終點時不再讀＝讀寫分離。
+  //   方向＝這列進場的那一邊（hideAwardItem 記的 data-lib-from；user 2026-11-21「出場跟進場對稱」）：底色＋文字整列一起回去；沒播過進場的＝往下
+  const rowHid = new Map(plans.filter(p => !p.groups).map(p => [p.el, navChipHidden(p.el, p.el.dataset.libFrom === 'top' ? 'top' : 'bottom')]));
   // ⚠️明確起點 + reflow 提交：穩態 clipPath=''（computed none），`none → inset()` 不插值會 snap
   //   （user 2026-08-24 教訓）。先全部寫起點、一次 reflow、再全部寫終點（讀寫分離）。
   //   ⚠️文字組可能還掛著 revealFilesCards 的 gsap yPercent tween（外層 killTweensOf 蓋不到子元素）→ 先殺。
@@ -4554,8 +4624,9 @@ function exitRows(rows, ROW_DUR) {
   void rows[0].offsetWidth;
   plans.forEach(p => {
     if (p.groups) {
-      p.groups.forEach(g => { g.style.transition = `transform ${ROW_DUR}s ease-in`; g.style.transform = `translateY(${(!atRest(g) && g.dataset.textY) || 110}%)`; });
-      if (p.cover) { p.cover.style.transition = `transform ${ROW_DUR}s ease-in`; p.cover.style.transform = (!atRest(p.cover) && p.cover.dataset.slideDir) || pickCoverSlideDir(); }
+      // 一律沿進場那一邊回去（data-text-y／data-slide-dir；user 2026-11-21「出場跟進場對稱」，原本已就位的＝往下／隨機）
+      p.groups.forEach(g => { g.style.transition = `transform ${ROW_DUR}s ease-in`; g.style.transform = `translateY(${g.dataset.textY || 110}%)`; });
+      if (p.cover) { p.cover.style.transition = `transform ${ROW_DUR}s ease-in`; p.cover.style.transform = p.cover.dataset.slideDir || pickCoverSlideDir(); }
     } else {
       const h = /** @type {{clipPath: string, translate: string}} */ (rowHid.get(p.el));
       p.el.style.transition = `clip-path ${ROW_DUR}s ease-in, translate ${ROW_DUR}s ease-in`;

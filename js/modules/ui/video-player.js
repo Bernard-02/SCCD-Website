@@ -342,7 +342,7 @@ export function initVideoPlayer(videoUrl, { getCardRect, onCloseAnimComplete, fr
       const r = video.videoWidth / video.videoHeight;
       video.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
       video.style.width = isMobile() ? `min(100vw, ${100 * r}svh)` : `min(95%, ${90 * r}svh)`;
-      video._enterDir = randDir(ALL_DIRS);
+      video._enterDir = randDir();
       gsap.fromTo(video, navChipHidden(video, video._enterDir),
         { ...NAV_CHIP_SHOWN, duration: DUR.medium, ease: EASE.enter, overwrite: true });
     };
@@ -419,10 +419,10 @@ export function initVideoPlayer(videoUrl, { getCardRect, onCloseAnimComplete, fr
   // hero clip-reveal（滑動＋遮罩，同全站 nav chip / lightbox 影片 UI）：rotation 寫 block 自身 transform
   // （靜止傾角、reveal 期間不變），動畫量是獨立的 translate 屬性 + clipPath（兩者共存不打架，見 scroll-animate nav chip 註）。
   // navChipHidden 依 dir + 當前 rotation 算隱藏態（沿旋轉軸位移 + 方向 inset）。
+  // 三塊都四向隨機、每次顯示重抽（user 2026-11-21 全站四向；原本中間 bar 限上下＝嫌寬 bar 左右滑距離太遠）
   const ALL_DIRS   = ['top', 'bottom', 'left', 'right'];
-  const VERT_DIRS  = ['top', 'bottom']; // 中間 bar 限上下（寬 bar 從左右飛入距離太遠、不像 hero 揭露）
 
-  function randDir(dirs) { return dirs[Math.floor(Math.random() * dirs.length)]; }
+  function randDir() { return ALL_DIRS[Math.floor(Math.random() * ALL_DIRS.length)]; }
 
   let isVisible = false;
   let hideTimer;
@@ -436,9 +436,10 @@ export function initVideoPlayer(videoUrl, { getCardRect, onCloseAnimComplete, fr
     if (!isVisible) {
       isVisible = true;
       const usedRots = [];
-      uiBlocks.forEach((block, i) => {
-        const dir = randDir(i === 1 ? VERT_DIRS : ALL_DIRS);
-        const rot = i === 1 ? randRot(usedRots, -2, 2) : randRot(usedRots);
+      uiBlocks.forEach((block) => {
+        const dir = randDir();
+        // 中間 bar 小傾角 ±2°：認 id 不認 index（uiBlocks 有 filter(Boolean)，缺 close 塊時 index 1 會指到全螢幕塊）
+        const rot = block.id === 'video-block-center' ? randRot(usedRots, -2, 2) : randRot(usedRots);
         usedRots.push(rot);
         block.style.transform = `rotate(${rot}deg)`;   // 靜止傾角；navChipHidden 讀它算沿旋轉軸位移
         block._enterDir = dir;                          // hideControls 沿同方向滑回（出場＝進場反向）

@@ -5,7 +5,7 @@
 
 import { openLightbox } from '../lightbox/activities-lightbox.js';
 import { isHlsUrl, isDirectVideoUrl, videoMediaFromUrl, hydrateHlsThumbs } from '../ui/video-player.js';
-import { setupClipReveal } from '../ui/scroll-animate.js';
+import { setupClipReveal, revealHidden } from '../ui/scroll-animate.js';
 import { hideRows, flipTitleRows, revealRows, coverZebra, uncoverZebra } from '../ui/list-row-reveal.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { registerPageCleanup } from '../ui/page-cleanup.js';
@@ -2314,17 +2314,17 @@ function setFlagClass(el, code) {
   el.classList.add('fi-' + code);
 }
 // 國旗切換＝真 clip-reveal（user 2026-09-03：位移＋遮罩，取代原 clip-path inset 原地擦除）：
-// 舊旗往上「滑出」遮罩 → 換 class → 新旗從下「滑入」。遮罩＝bindFlagCycles 包的 .flag-cycle-mask
-// （overflow:clip、inline-flex 貼身尺寸）。無 gsap fallback 直接換。
+// 舊旗「滑出」遮罩 → 換 class → 新旗「滑入」；方向四向隨機、出與入各自重抽（user 2026-11-21 全站四向）。
+// 遮罩＝bindFlagCycles 包的 .flag-cycle-mask（overflow:clip 兩軸都裁、inline-flex 貼身尺寸）。無 gsap fallback 直接換。
 function clipRevealFlag(el, code) {
   if (typeof gsap === 'undefined') { setFlagClass(el, code); return; }
   gsap.killTweensOf(el);
   gsap.to(el, {
-    yPercent: -110, duration: 0.18, ease: EASE.exitSoft,
+    ...revealHidden(), duration: 0.18, ease: EASE.exitSoft,
     onComplete: () => {
       setFlagClass(el, code);
-      gsap.fromTo(el, { yPercent: 110 },
-        { yPercent: 0, duration: DUR.micro, ease: EASE.enter, clearProps: 'transform' });
+      gsap.fromTo(el, revealHidden(),
+        { xPercent: 0, yPercent: 0, duration: DUR.micro, ease: EASE.enter, clearProps: 'transform' });
     },
   });
 }

@@ -113,8 +113,15 @@ function getOrCreateEmptyState(panel) {
 
 function setEmptyState(panel, show) {
   const el = getOrCreateEmptyState(panel);
+  const was = el.style.display === 'flex';
   el.style.display = show ? 'flex' : 'none';
-  if (show) snapRowsShown(el.querySelectorAll('p'));   // 上回被淨空退場留在藏起態 → 顯示時歸位
+  if (!show || was) return;
+  // 出現＝兩行同拍從上或下滑入（user 2026-11-21「no result 也是上下」；原本 snapRowsShown 直接現）。
+  // hideRows 記 data-rr-from＝之後退場沿原路回去；揭前要 commit 藏起態才會 transition（list-row-reveal 檔頭）
+  const ps = el.querySelectorAll('p');
+  hideRows(ps, Math.random() < 0.5);
+  void el.offsetHeight;
+  revealRows(ps, { dur: DUR.medium, stagger: 0.06 });
 }
 
 // 記住每個 items container 的原始 DOM 順序

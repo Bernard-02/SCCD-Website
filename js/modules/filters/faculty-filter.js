@@ -24,7 +24,7 @@ import { scrollWindowNoSnap, initColSnap, whenScrollSettles } from '../ui/snap-s
 // rotate 共存）＋同步 clip-path 滑動揭露（navChipHidden，見 scroll-animate.js）。
 // 🔑 仍套在 `.anchor-nav-inner`（色塊本身）**不是** btn——clip 在旋轉前的 local box 生效、跟著 chip 旋轉：
 //   旋轉角不裁、不疊鄰、免 wrapper（原 wipe 版的三個優點全保留），位移向量旋轉 θ 讓窗口錨點釘死。
-// 方向統一由下而上（hero 語彙；2026-07-17 隨機四方向退役）；DUR.base、EASE.wipe、stagger 0.02、clearProps。
+// 方向四向隨機（user 2026-11-21 全站四向）；DUR.base、EASE.wipe、stagger 0.02、clearProps。
 
 function setupFacultyCardAnim(card) {
   if (typeof gsap === 'undefined') return;
@@ -43,6 +43,9 @@ function setupFacultyCardAnim(card) {
   [name, title].forEach(el => {
     if (!el) return;
     setupClipReveal([el], { hide: false });
+    // 上邊距搬到遮罩上：桌面卡是 subgrid、遮罩是 grid item＝字的 mt-xs 不會穿出去 → 遮罩多包 8px、字從自己的框上方 8px 就揭出來（2026-11-21 稽核）
+    const mask = el.parentElement;
+    if (el.classList.contains('mt-xs') && mask?.classList.contains('clip-reveal-wrapper')) { mask.classList.add('mt-xs'); el.classList.remove('mt-xs'); }
     el.dataset.textY = Math.random() < 0.5 ? '-110' : '110';
     gsap.set(el, { yPercent: +el.dataset.textY });
   });

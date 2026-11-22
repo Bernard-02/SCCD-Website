@@ -10,7 +10,7 @@ import { DUR, EASE } from '../ui/motion.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { bindArrowSpin } from '../ui/arrow-spin.js';
 import { bindNavBtnHover } from '../ui/section-switch-helpers.js';
-import { revealHidden } from '../ui/scroll-animate.js';
+import { revealHidden, randomRevealDir } from '../ui/scroll-animate.js';
 
 export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb, initialTab = 'awards' }) {
 
@@ -701,13 +701,12 @@ export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb,
     left:   'inset(0% 0% 0% 100%)',
     right:  'inset(0% 100% 0% 0%)',
   };
-  // 方向沿「較短邊」隨機（該軸兩向擇一）：位移＝短邊尺寸＝clip 揭露距離（鎖定→乾淨貼邊、不浮中間），
-  // 又比長邊短（大卡不會飛掠一整個長邊）。⚠️不可用封頂 translate < clip 全距：位移與 clip 一解鎖，
+  // 方向四向隨機、每次重抽（user 2026-11-21 全站四向；07-15 起的「沿較短邊」退役）。位移＝該軸全尺寸＝clip 揭露距離
+  // （鎖定→乾淨貼邊、不浮中間）。⚠️不可用封頂 translate < clip 全距：位移與 clip 一解鎖，
   // 揭露內容會浮在 footprint 中央而非貼邊＝user 2026-07-15「中間收起」。兩端點(全鎖定 / 零位移純 wipe)才貼邊。
-  function revealDir(el) {
-    const w = el.offsetWidth || 0, h = el.offsetHeight || 0;
-    const pair = w >= h ? ['top', 'bottom'] : ['left', 'right'];
-    return pair[Math.random() < 0.5 ? 0 : 1];
+  /** @param {Element} [_el] 舊呼叫端相容、不再用 */
+  function revealDir(_el) {
+    return randomRevealDir();
   }
 
   // 沿旋轉後自身軸把卡推出版位的位移向量（= 該軸全尺寸，與 clip 100% 鎖定；雙值全 px 插值才穩）

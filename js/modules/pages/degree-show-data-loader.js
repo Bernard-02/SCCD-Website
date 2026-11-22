@@ -6,7 +6,7 @@
 
 import { initHeroAnimation } from './hero-animation.js';
 import { initHeroMobileSync } from './hero-mobile-sync.js';
-import { playRevealExit, setupClipReveal, playClipReveal, navChipHidden, pickNavDir, NAV_CHIP_SHOWN, revealHidden, ensureCardMask, fitCardToText, tiltCardMask } from '../ui/scroll-animate.js';
+import { playRevealExit, setupClipReveal, playClipReveal, navChipHidden, pickNavDir, NAV_CHIP_SHOWN, revealHidden, randomRevealDir, ensureCardMask, fitCardToText, tiltCardMask } from '../ui/scroll-animate.js';
 import { createClassImagesSlideshow } from './about/class-images-slideshow.js';
 import { SECTION_LABELS } from './activities-data-loader.js';
 import { CMS_API_BASE, CMS_CDN_BASE, fetchCmsJson } from '../../config/api.js';
@@ -237,11 +237,12 @@ export async function loadDegreeShowDetail() {
           }).join('');
           eventsSection.classList.remove('hidden');
           // 事件清單進場 + 離頁退場：每列各自 clip-reveal（rows 在 #events-list 內是一般 block flow，wrap 安全）
+          // 四向隨機、每列各抽、退場重抽（user 2026-11-21 全站四向；fourWay＝遮罩兩軸都裁）
           const eventRows = Array.from(eventsList.children);
           if (eventRows.length) {
             // 整段一次揭露（不逐列 batch）：清單桌面內捲後，容器內捲下方的列永不進 viewport → 逐列 scroll 觸發會漏；
             // 改「section 進場即全數 clip-reveal」，滑到 section 內容一次到齊（user 2026-08-17）。
-            const revealItems = setupClipReveal(eventRows);
+            const revealItems = setupClipReveal(eventRows, { fourWay: true });
             if (typeof ScrollTrigger !== 'undefined') {
               ScrollTrigger.create({ trigger: eventsSection, start: 'top 85%', once: true, onEnter: () => playClipReveal(revealItems) });
             } else {
@@ -251,7 +252,7 @@ export async function loadDegreeShowDetail() {
             // scroll 容器(eventsList=.dsd-events-scroll)的 opacity 會連它的 scrollbar 一起淡出→修「離頁時捲軸瞬間消失」
             // 的突兀感（user 2026-08-18）；reduced-motion 時 runPageExit 整批跳過、此淡出也不跑。
             registerPageExit(() => Promise.all([
-              playRevealExit(eventRows),
+              playRevealExit(eventRows, { fourWay: true }),
               new Promise(res => gsap.to(eventsList, { opacity: 0, duration: 0.35, ease: EASE.exitSoft, onComplete: res })),
             ]));
           }
@@ -322,7 +323,8 @@ export async function loadDegreeShowDetail() {
             if (kvImg.complete && kvImg.naturalWidth) playPoster();
             else kvImg.addEventListener('load', playPoster, { once: true });
           }
-          registerPageExit(() => playRevealExit([kvImg]));
+          // 退場同進場四向隨機、重抽（遮罩＝kvBox overflow:clip 兩軸都裁）
+          registerPageExit(() => playRevealExit([kvImg], { fourWay: true }));
         } else {
           kvBox.classList.remove('has-kv');
           kvImg.removeAttribute('src');
@@ -399,9 +401,9 @@ export async function loadDegreeShowDetail() {
           .map(w => w.querySelector('video, iframe')).filter(Boolean)
       );
 
-      // 影片區離頁退場：對已 wrap 的 wrapper 只做 yPercent 反向沉出（playRevealExit 不 reparent → 不 reload iframe）；
+      // 影片區離頁退場：對已 wrap 的 wrapper 只做位移滑出（playRevealExit 不 reparent → 不 reload iframe）；四向隨機重抽。
       // viewportOnly + display:none(.hidden) 過濾會自動略過未顯示 / 不在視窗的影片區
-      registerPageExit(() => playRevealExit([videoWrapper, docWrapper].filter(Boolean)));
+      registerPageExit(() => playRevealExit([videoWrapper, docWrapper].filter(Boolean), { fourWay: true }));
 
       // 自架影片離頁清理：createLightboxVideo 的 destroy() 已含 detachVideoSource（解 hls.js instance）
       // + document listener 解綁 + killTweens；SPA innerHTML swap 前統一 destroy，避免殘留
@@ -528,8 +530,9 @@ function setupHeroMobileEntrance() {
 //    aspect-video 桌面 full-width 很高（~700px+）→ 該 trigger 元素 top 被推下一個影片高
 //    → 'top 90%' 要多捲一整個影片高才 fire = 進場很晚（user 2026-06-08「往下很多才進場」）。
 //    改成：ST 掛在 setupClipReveal 建的「穩定 .clip-reveal-wrapper」(留在版面 slot、不位移) → 影片頂進視窗下緣就 reveal。
+// 方向四向隨機（user 2026-11-21 全站四向）：fourWay＝遮罩兩軸都裁；.clip-reveal-wrapper 是 block、影片 w-full＝遮罩就是影片自己的框
 function revealVideoOnScroll(wrapper) {
-  const [el] = setupClipReveal([wrapper]); // wrap + yPercent:100；wrapper 被 reparent 進 .clip-reveal-wrapper
+  const [el] = setupClipReveal([wrapper], { fourWay: true }); // wrap + 藏到隨機一邊；wrapper 被 reparent 進 .clip-reveal-wrapper
   if (!el) return;
   const slot = wrapper.parentElement;      // 穩定的版面 slot（clip-reveal-wrapper）
   const play = () => playClipReveal([wrapper]);
@@ -1824,7 +1827,7 @@ function setupChipMarquees(stack, popover) {
 
 // ── Sticky info card ───────────────────────────────────────────────────────
 // year chip ＋ title chip（英上中下同 chip）；子展覽切換在 gallery 上方的 tab（buildDesktopEventTabs），不在這張卡
-// 動畫：clip-path inset(0 0 100% 0) → inset(0 0 0 0)（由上往下 reveal）；收起同方向
+// 動畫：clip-reveal（translate 滑入＋同步 clip-path 遮罩）；方向四向隨機、每次顯／收重抽，整組同一方向（見 setChipsState）
 // 進場時機：description section pt-6xl 結束點之後（chip 出現在描述段落上方視覺對齊處）
 // 退場時機：Next Project section 進場前
 // chip 寬度貼齊「實際最長一行」文字寬 → 左右 padding 對稱（沿用 footer applyOfficeSnugWidth 同法）。
@@ -1972,30 +1975,50 @@ function setupStickyAndHeroChips(data, year) {
   // titleChips = [year, title, back, share, ref]：描述段 reveal、next-project 段 collapse 全程同步
   // refBtn 若 setupRefBtn 已 hide（無 refs）則不加入
   const titleChips = [];
-  if (yearChip && yearChip.style.display !== 'none') titleChips.push(yearChip); // 年份在最上、reveal 由上往下起
+  if (yearChip && yearChip.style.display !== 'none') titleChips.push(yearChip); // 年份在最上＝stagger 由上往下起
   titleChips.push(titleChip);
   titleChips.push(...backGroup);
   if (refBtn) titleChips.push(refBtn);
   // 返回／分享鈕遮罩＝自己的方塊（不帶 -12 buffer：它 hover 轉的是外層、角不會凸出遮罩）；其餘 chip 照舊 buffered
-  const chipClip = (chip, visible) => isBackLike(chip)
-    ? (visible ? NAV_CHIP_SHOWN.clipPath : navChipHidden(chip, 'bottom').clipPath)
-    : (visible ? SHOWN : HIDDEN);
-  // 初始藏定位：CSS 已給 clip HIDDEN，補 translate hidden 讓「第一次」reveal 也滑入（非只原地 wipe）。
-  // 'bottom' 用高度算位移 → 不受後續 snugChipWidth 改寬影響。title/back/ref 群統一由下往上滑（成組節奏一致）。
+  const chipClip = (chip, visible, dir = 'bottom') => isBackLike(chip)
+    ? (visible ? NAV_CHIP_SHOWN.clipPath : navChipHidden(chip, dir).clipPath)
+    : (visible ? SHOWN : BUF_CLIP[dir]);
+  // 初始藏定位：CSS 已給 clip HIDDEN（＝bottom），補 translate hidden；第一次 reveal 會先瞬移到那次抽到的方向（見 setChipsState）
   titleChips.forEach(chip => { chip.style.translate = bufHidden(chip, 'bottom').translate; chip.style.clipPath = chipClip(chip, false); });
 
+  // 方向四向隨機、每次顯／收重抽（user 2026-11-21 全站四向；原本整組固定由下往上）；成組節奏一致＝同一次觸發整組共用一個方向。
+  // 只動「狀態真的要變」的 chip：keepBack 留著的返回鈕再 show 時不會被拉回藏起態重進。
+  // 過渡還沒跑完就被反向（進到一半被收／收到一半又出）＝沿自己原路倒回、不換方向：兩種裁切中途互換會疊出怪形狀。
+  // 藏好的換新方向要先瞬移到新方向的藏起態（transition:none＋單次 reflow），不然 transition 在兩種藏起態之間補間、中途露一角。
+  // ⚠️ translate 的位移量依當下寬高／角度算（navChipHidden），每次都現算、別快取（title chip 寬會被 snugChipWidth 改）
+  const CHIP_DUR_MS = DUR.medium * 1000;   // ＝hero.css .sticky-chip 的 transition 時長
   function setChipsState(chips, visible, stagger = 0.08) {
-    chips.forEach((chip, i) => {
+    const dir = randomRevealDir();
+    const now = performance.now();
+    const moving = chips.filter(c => !!(/** @type {any} */ (c))._chipVis !== visible);
+    const settled = (/** @type {any} */ c) => now >= (c._chipDoneAt || 0);
+    moving.forEach(c => { if (settled(c)) /** @type {any} */ (c)._chipDir = dir; });
+    const jump = visible ? moving.filter(settled) : [];
+    jump.forEach(c => {
+      c.style.transition = 'none';
+      c.style.clipPath = chipClip(c, false, /** @type {any} */ (c)._chipDir);
+      c.style.translate = bufHidden(c, /** @type {any} */ (c)._chipDir).translate;
+    });
+    if (jump.length) { void jump[0].offsetWidth; jump.forEach(c => { c.style.transition = ''; }); }
+    moving.forEach((chip, i) => {
+      const c = /** @type {any} */ (chip);
+      c._chipVis = visible;
+      c._chipDoneAt = now + i * stagger * 1000 + CHIP_DUR_MS;
       // 返回鈕多一條 transform（hover 轉角）過渡：delay 只給 clip/translate，hover 轉角不延遲
       chip.style.transitionDelay = isBackLike(chip) ? `${i * stagger}s, ${i * stagger}s, 0s` : `${i * stagger}s`;
-      chip.style.clipPath = chipClip(chip, visible);
-      chip.style.translate = visible ? NAV_CHIP_SHOWN.translate : bufHidden(chip, 'bottom').translate;
+      chip.style.clipPath = chipClip(chip, visible, c._chipDir);
+      chip.style.translate = visible ? NAV_CHIP_SHOWN.translate : bufHidden(chip, c._chipDir).translate;
     });
   }
 
   // === Hero → Sticky 銜接動畫 ===
   // 概念：scroll 過 description section 的 pt 邊界時，hero 三 chip 用「進場反向」clip-reveal 收起，
-  //       同時 sticky chip 由上往下 clip-reveal 出現（視覺上像 hero 變成 sticky）
+  //       同時 sticky chip clip-reveal 出現（視覺上像 hero 變成 sticky）
   // 退場：scroll 回 description 上方 → sticky 收起 + hero chip clip-reveal 回原位
   // hero chip clip 由 hero-animation 的 wrapper overflow:hidden 處理，這裡直接動 chip yPercent
   // 不帶 opacity fade — 純粹 yPercent 推出 wrapper 由 overflow 裁出 clip-reveal 視覺

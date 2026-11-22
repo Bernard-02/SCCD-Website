@@ -144,10 +144,10 @@ export function createLightboxVideo(url, accent = SCCDHelpers.ACCENT_COLORS[1], 
   // 由「原地 inset wipe」改成「滑入＋clip-path 遮罩」＝ hero 進場（user 2026-08-23）。
   // rotation 寫在 block 自身 transform（靜止傾角、reveal 期間不變）；動畫量是獨立的 translate 屬性 + clipPath，
   // 兩者共存不打架（見 scroll-animate nav chip 註）。navChipHidden 依 dir + 當前 rotation 算隱藏態（沿旋轉軸位移）。
+  // 兩塊都四向隨機、每次顯示重抽（user 2026-11-21 全站四向；原本中央 bar 限上下＝嫌寬 bar 左右滑距離太遠）
   const ALL_DIRS  = ['top', 'bottom', 'left', 'right'];
-  const VERT_DIRS = ['top', 'bottom'];   // 中央 bar 限上下（寬 bar 從左右飛入距離太遠、不像 hero 揭露）
-  const randDir = dirs => dirs[Math.floor(Math.random() * dirs.length)];
-  // [中央 bar（限上下、±2°）, 全螢幕塊（四向、-4~6°）]
+  const randDir = () => ALL_DIRS[Math.floor(Math.random() * ALL_DIRS.length)];
+  // [中央 bar（±2°）, 全螢幕塊（-4~6°）]
   const uiBlocks = [centerBlock, fsBlock];
 
   let isVisible = false;
@@ -163,7 +163,7 @@ export function createLightboxVideo(url, accent = SCCDHelpers.ACCENT_COLORS[1], 
     isVisible = true;
     const usedRots = [];
     uiBlocks.forEach((block, i) => {
-      const dir = randDir(i === 0 ? VERT_DIRS : ALL_DIRS);
+      const dir = randDir();
       const rot = i === 0 ? randRot(usedRots, -2, 2) : randRot(usedRots);
       usedRots.push(rot);
       block.style.transform = `rotate(${rot}deg)`;   // 靜止傾角；navChipHidden 讀它算沿旋轉軸的位移
