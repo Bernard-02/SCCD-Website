@@ -49,6 +49,29 @@ const FILTER_PREFIXES = {
 // 線端點不要直接插到字上，保留 px 間距
 const LINE_END_GAP = 22;
 
+// 四向 clip-reveal 藏位（user 2026-11-21 全站四向）：每顆各抽一次，x／y 取自同一次抽（分開抽會湊出斜向）。回 GSAP 函式值
+/** @param {Element[]} els */
+function hidden4(els) {
+  const d = new Map(els.map(el => [el, revealHidden()]));
+  return { xPercent: (/** @type {number} */ _, /** @type {Element} */ el) => d.get(el).xPercent,
+    yPercent: (/** @type {number} */ _, /** @type {Element} */ el) => d.get(el).yPercent };
+}
+// 同上、給 navChipHidden 那套（翻頁箭頭：clip-path＋translate、遮罩＝鈕自己）
+/** @param {HTMLElement[]} els */
+function navHidden4(els) {
+  const d = new Map(els.map(el => [el, navChipHidden(el, pickNavDir())]));
+  return { clipPath: (/** @type {number} */ _, /** @type {Element} */ el) => d.get(el).clipPath,
+    translate: (/** @type {number} */ _, /** @type {Element} */ el) => d.get(el).translate };
+}
+// list 退場：欄標題四向、各筆的行維持上下（user 2026-11-04 清單規則）
+/** @param {Element[]} els */
+function listExitHidden(els) {
+  const d = new Map(els.map(el => [el, el.classList.contains('atlas-list-col-title')
+    ? revealHidden() : { xPercent: 0, yPercent: Math.random() < 0.5 ? 110 : -110 }]));
+  return { xPercent: (/** @type {number} */ _, /** @type {Element} */ el) => d.get(el).xPercent,
+    yPercent: (/** @type {number} */ _, /** @type {Element} */ el) => d.get(el).yPercent };
+}
+
 // 節點 clip-reveal 收合的 4 向隱藏終點（往右/左/下/上收）；城市退場（buildMapExitTl）用，per-item 隨機挑向
 // （map filter / countries gate 已改 opacity fade，見 fadeFilterItem）
 const NODE_HIDE_INSETS = [
@@ -295,7 +318,6 @@ export async function initAtlas(options = {}) {
   const hugHint = () => { if (hintShown()) hintParts.forEach(el => hugWidestLine(/** @type {HTMLElement} */ (el))); };
   if (rotateHint) new MutationObserver(hugHint).observe(rotateHint, { childList: true, characterData: true, subtree: true });
   document.fonts?.ready.then(hugHint);
-  const randY = () => Math.random() < 0.5 ? 110 : -110;
   const REVEAL_BEZIER = 'cubic-bezier(0.215, 0.61, 0.355, 1)';   // ≈ power3.out（atlas 分類 tab CSS 進場同一組）
   // 進場走 WAAPI（compositor）：init 接著要 await 資料＋同步建整片星雲，GSAP 每幀靠主線程＝前段掉格、看起來頓一下才跳出
   //（user 2026-11-05「delay 一下再出現、卡卡的」）。曲線＝atlas 分類 tab CSS 進場同一組（≈power3.out）、時長 DUR.reveal、間隔 0.05
@@ -310,7 +332,8 @@ export async function initAtlas(options = {}) {
       el.getAnimations().forEach(a => a.cancel());
       el.style.transform = 'none';
       if (prefersReducedMotion()) return;
-      el.animate([{ transform: `translateY(${randY()}%)` }, { transform: 'none' }],
+      const { xPercent, yPercent } = revealHidden();   // 四向隨機（遮罩＝卡自己的框，width: max-content）
+      el.animate([{ transform: `translate(${xPercent}%, ${yPercent}%)` }, { transform: 'none' }],
         { duration: DUR.reveal * 1000, delay: i * 50, easing: REVEAL_BEZIER, fill: 'backwards' });
     });
   }
@@ -349,7 +372,7 @@ export async function initAtlas(options = {}) {
         gsap.to(li, { ...revealHidden(), duration: DUR.base, ease: EASE.exit, overwrite: true });
       }
       return new Promise(resolve => {
-        gsap.to(hintParts, { yPercent: randY, duration: DUR.slow, ease: EASE.exitSoft, stagger: 0.05, overwrite: true, onComplete: resolve });
+        gsap.to(hintParts, { ...hidden4(hintParts), duration: DUR.slow, ease: EASE.exitSoft, stagger: 0.05, overwrite: true, onComplete: resolve });
       });
     });
   }
@@ -2027,7 +2050,9 @@ export async function initAtlas(options = {}) {
       const z = item.category === 'D' ? 3 : (visualY < cy ? 0 : 2);
       if (item._lastZ !== z) {
         const a = item._anchor;
+        // 被 hover 淡成 0.25 的 chip 不疊複本：兩張半透明疊起來＝0.44、移動中突然變亮（user 2026-11-21）→ 直接換層（淡的時候看不出來）
         if (item.category === 'B' && item._lastZ != null && !viewMorphing && !item._asList && !item._fadingOut
+          && !(content.classList.contains('atlas-dimmed') && !item._span.classList.contains('atlas-highlight'))
           && (a.style.opacity === '' || a.style.opacity === '1') && !a.classList.contains('atlas-filtered-out')) {
           crossfadeZ(item, item._lastZ, z);
         } else {
@@ -2916,7 +2941,7 @@ export async function initAtlas(options = {}) {
       flushZFade(it);
       // 以「藏好的那一態」顯示出來（名字移出名行遮罩，同 hover 國家的 .atlas-gate-out；方向四向隨機、每次重抽）＝anchor 層先 raster 好；
       // 名行先提成合成層＝等會的 transition 不用再為第一格 raster（156 顆同時起跑、少一格就看起來跳出來）。--gate-lead 歸零＝不等線
-      //（線在下一拍 buildMapPreExitTl 才動）；兩個暫掛的 inline 由 switchToList 在 transition 跑完時清掉
+      //（城市線由同一拍的 buildMapPreExitTl 收）；兩個暫掛的 inline 由 switchToList 在 transition 跑完時清掉
       const from = revealHidden();
       a.style.setProperty('--gate-x', `${from.xPercent}%`);
       a.style.setProperty('--gate-y', `${from.yPercent}%`);
@@ -2956,6 +2981,7 @@ export async function initAtlas(options = {}) {
 
   // cardMode 'title'＝說明卡只出國家小卡（桌面 hover 國家；點了才長成整張，見 onDocClick），其餘＝整張
   function showDetail(item, ids, lineSet, cardMode) {
+    items.forEach(flushZFade);   // 換層淡化跑到一半就變淡＝複本跟本體疊成兩倍亮（見 Phase 2.5）→ 先收完
     content.classList.add('atlas-dimmed');
     pinHoverZ(item);
     setCityLineRetract(item.category === 'D' ? item : null);
@@ -3136,7 +3162,7 @@ export async function initAtlas(options = {}) {
   //   「hover 就出整張並留著」撤了）──
   // 點 hover 中的國家＝小卡長成整張（morphCountryCard）＋釘住（pinnedCountry：hover 進出不理、軌道維持停著）。釘著時點任何地方＝收
   // （capture：header／篩選鈕也算，先收卡才輪到鈕自己的動作）；點在別的節點上＝收完換成那顆的 hover 態（是國家就接著釘它）；
-  // 點釘著的那顆自己＝縮回小卡（游標還在它身上＝hover 態）。zoom 後拖曳平移放開也會發 click → 位移超過 4px 不算點
+  // 點釘著的那顆自己＝直接關（游標要離開再進來才重新 hover）。zoom 後拖曳平移放開也會發 click → 位移超過 4px 不算點
   let downX = 0, downY = 0;
   const onDocDown = (e) => { downX = e.clientX; downY = e.clientY; };
   function onDocClick(e) {
@@ -3144,7 +3170,7 @@ export async function initAtlas(options = {}) {
     const span = e.target && e.target.closest && e.target.closest('.atlas-name');
     const item = span ? itemMap.get(span.dataset.itemId) : null;
     if (pinnedCountry) {
-      if (item === pinnedCountry) { pinnedCountry = null; morphCountryCard(item, hoverSetsFor(item).ids, true); return; }
+      if (item === pinnedCountry) { clearDetail(); return; }   // 點開著的那顆＝直接關（user 2026-11-21；原本縮回小卡）
       clearDetail();
       onMouseOver({ target: e.target, relatedTarget: null });   // 釘著時游標下那顆的 mouseover 被略過＝這裡補進 hover 態
     }
@@ -4480,7 +4506,7 @@ export async function initAtlas(options = {}) {
    *  hide: 反向 → 視覺上看到 dash 沿 path 一端往另一端收縮，跟 cityLines 同概念
    *  每次呼叫 random dashoffset → 收縮/展開 anchor 點不同，視覺多樣性
    * @param {boolean} visible */
-  function animateRingEllipse(visible) {
+  function animateRingEllipse(visible, dur = DUR.micro) {
     if (!companyRingEllipse) return;
     // 每次 random dashoffset 0-1 決定 dash 沿 path 的起點，視覺上收/展的「端點」每次不同
     const randomOffset = Math.random();
@@ -4492,7 +4518,7 @@ export async function initAtlas(options = {}) {
     const progress = { value: visible ? 0 : 1 };  // 0 = invisible, 1 = visible
     gsap.to(progress, {
       value: visible ? 1 : 0,
-      duration: DUR.micro,
+      duration: dur,
       ease: visible ? EASE.enterSoft : EASE.exitSoft,
       overwrite: true,
       onUpdate: () => {
@@ -5181,10 +5207,10 @@ export async function initAtlas(options = {}) {
     const titleEls = col.querySelectorAll('.atlas-list-col-title');
     if (titleEls.length) {
       // 標題 chip 進場用 DUR.slow(0.6) 而非 DUR.reveal(1.0)：user 2026-07-16 覺得左上角欄標題 chip 進場偏慢；
-      // item lines / chevron 維持 DUR.reveal（chip 先落定、內容隨後）
+      // item lines / chevron 維持 DUR.reveal（chip 先落定、內容隨後）。方向四向隨機（遮罩＝標題自己的 wrapper）
       gsap.fromTo(titleEls,
-        { yPercent: 110 },
-        { yPercent: 0, duration: DUR.slow, delay, ease: EASE.enter, clearProps: 'transform', overwrite: true }
+        hidden4([...titleEls]),
+        { xPercent: 0, yPercent: 0, duration: DUR.slow, delay, ease: EASE.enter, clearProps: 'transform', overwrite: true }
       );
     }
     // partners 3 行 / 其餘 (faculty/employ/host) 2 行
@@ -5206,9 +5232,9 @@ export async function initAtlas(options = {}) {
         }
       );
     }
-    // 翻頁箭頭進場：hero clip-reveal「位移＋自遮罩」從下滑上（同 switchToList；user 09-01 不要 clip-path 原地擦除）；
+    // 翻頁箭頭進場：hero clip-reveal「位移＋自遮罩」四向隨機（同 switchToList；user 09-01 不要 clip-path 原地擦除、11-21 四向）；
     // 動 btn 本體不動 wrapper。timing 接在最後 item 之後
-    navBtns.forEach(navBtn => gsap.fromTo(navBtn, navChipHidden(navBtn, 'bottom'), {
+    navBtns.forEach(navBtn => gsap.fromTo(navBtn, navChipHidden(navBtn, pickNavDir()), {
       ...NAV_CHIP_SHOWN,
       duration: DUR.reveal,
       delay: delay + numItems * itemStagger,
@@ -5242,13 +5268,9 @@ export async function initAtlas(options = {}) {
       return itemDir.get(key);
     };
     gsap.to(lines, { yPercent: (/** @type {number} */ i, /** @type {HTMLElement} */ el) => dirOf(el), duration: DUR.medium, ease: EASE.exit, overwrite: true });
-    gsap.to(titles, { yPercent: dir, duration: DUR.medium, ease: EASE.exit, overwrite: true });
+    gsap.to(titles, { ...hidden4(titles), duration: DUR.medium, ease: EASE.exit, overwrite: true });
     if (navs.length) {
-      gsap.fromTo(navs, { ...NAV_CHIP_SHOWN }, {
-        clipPath: (/** @type {number} */ i, /** @type {HTMLElement} */ el) => navChipHidden(el, 'bottom').clipPath,
-        translate: (/** @type {number} */ i, /** @type {HTMLElement} */ el) => navChipHidden(el, 'bottom').translate,
-        duration: DUR.medium, ease: EASE.exit, overwrite: true,
-      });
+      gsap.fromTo(navs, { ...NAV_CHIP_SHOWN }, { ...navHidden4(navs), duration: DUR.medium, ease: EASE.exit, overwrite: true });
     }
     gsap.delayedCall(DUR.medium, () => { const f = listTabPending; listTabPending = null; if (f) f(); });
   }
@@ -6005,7 +6027,7 @@ export async function initAtlas(options = {}) {
   const M_LINE_DUR   = 0.35;   // 正向：城市線收完的時長（比方塊短＝線不會比方塊晚收完，10-01 嫌過的那個）
   // ⚠️ 2026-11-17：線、城市方塊、host 色塊（＋全體變黑）**同一刻起跑**（user「item 先出現，綫段、城市還有 chip 的底色一起 run 動畫」；
   // 取代 10-01「先線後點」＝線先收 0.35s 城市才動、11-04 城市併入變黑擦塊窗）。這一拍不在 morphToList 的時間軸裡：
-  // buildMapPreExitTl，排在國家底下那批淡完之後、跑完（M_CITY_DUR）才配對建時間軸 → 下面三個「位移這拍」的起點從 0 算
+  // buildMapPreExitTl，11-21 起跟國家底下那批出現同一刻起跑、兩個都跑完才配對建時間軸 → 下面三個「位移這拍」的起點從 0 算
   const M_FADE_START = 0;      // 非第一頁 chip 靠攏+fade＝Phase C（城市→decolorize→才位移，與 item 同波）
   const M_FADE_DUR   = 0.45;
   const M_FADE_RANGE = 0.25;   // fade 微 stagger 散開
@@ -6286,7 +6308,7 @@ export async function initAtlas(options = {}) {
 
   /** chrome（filter btn ↔ 欄標題）box 恆存三段（user 08-26 定案，取代 淡入/掃開/自然滑入 三案）：
    *  ① src 文字 clip 收掉（box 上只剩純色塊）→ ② 純色塊無痕接手（色塊 vs 無字 chip 像素相同、
-   *  瞬換不可見）飛到 dst 矩形 → ③ 落地瞬換 dst box、文字以新形態 clip reveal 回 box（左→右）。
+   *  瞬換不可見）飛到 dst 矩形 → ③ 落地瞬換 dst box、文字以新形態 clip reveal 回 box（四向隨機）。
    *  DOM 刻意不合併（filter btn 掛 ui_labels data-label-key 與 anchor-nav 結構，合併風險 > 收益）。
    * @param {HTMLElement} srcEl @param {number} srcRot @param {HTMLElement} dstEl @param {number} dstRot
    * @param {number} delay
@@ -6302,10 +6324,12 @@ export async function initAtlas(options = {}) {
       if (destroyed) return;
       const sr = srcEl.getBoundingClientRect();
       const srcTexts = /** @type {HTMLElement[]} */ ([...srcEl.children]);
-      // 文字收攏也改 hero clip-reveal「滑動＋自遮罩」（user 09-01：全程不要 clip-path 原地擦除）＝滑下沉出；
+      // 文字收攏也改 hero clip-reveal「滑動＋自遮罩」（user 09-01：全程不要 clip-path 原地擦除）；
+      // 方向四向隨機、同一顆的各行同向，收與揭各抽一次（user 2026-11-21；原固定往下）
       // fromTo 顯式起點 NAV_CHIP_SHOWN 避免 gsap.to 從 computed none 補間 snap（見 memory）
+      const outDir = pickNavDir();
       if (!opts.skipTextOut && srcTexts.length) srcTexts.forEach(t => gsap.fromTo(t, { ...NAV_CHIP_SHOWN },
-        { ...navChipHidden(t, 'bottom'), duration: CHROME_TEXT_OUT, ease: EASE.exitSoft, overwrite: true }));
+        { ...navChipHidden(t, outDir), duration: CHROME_TEXT_OUT, ease: EASE.exitSoft, overwrite: true }));
       gsap.delayedCall(textOutDur, () => {
         if (destroyed) return;
         const m = spawnMask(getComputedStyle(srcEl).backgroundColor,
@@ -6328,8 +6352,9 @@ export async function initAtlas(options = {}) {
           onComplete: () => {
             const dstTexts = /** @type {HTMLElement[]} */ ([...dstEl.children]);
             // 文字改 hero clip-reveal「滑動＋遮罩」進場（user 09-01：不要 clip-path 原地擦除、要位移揭露）；
-            // 每行各自 navChipHidden 藏在下方（無旋轉→純垂直滑；父欄標題若旋轉、clip 在 local box 會跟著轉）→ 滑上歸位
-            dstTexts.forEach(t => gsap.set(t, { ...navChipHidden(/** @type {HTMLElement} */(t), 'bottom'), overwrite: true }));
+            // 每行各自 navChipHidden 藏在同一邊（四向隨機；父欄標題若旋轉、clip 在 local box 會跟著轉）→ 滑回歸位
+            const inDir = pickNavDir();
+            dstTexts.forEach(t => gsap.set(t, { ...navChipHidden(/** @type {HTMLElement} */(t), inDir), overwrite: true }));
             dstEl.style.visibility = '';
             if (opts.onLand && !destroyed) opts.onLand();
             m.remove();
@@ -6394,17 +6419,19 @@ export async function initAtlas(options = {}) {
     };
   }
 
-  /** 正向 morph 位移前的那一拍（都在星雲上、跟 list 配對無關）：career／主持環收＋城市連線物理 retract（M_LINE_DUR）＋
-   *  城市方塊掃出＋全體文字褪成 theme-fg＋host 色塊擦掉（M_CITY_DUR；變黑要跟擦色塊同時同 ease＝user 08-31）**全部同一刻起跑**
+  /** 正向 morph 位移前的那一拍（都在星雲上、跟 list 配對無關）：career／主持環收＋城市連線物理 retract＋
+   *  城市方塊掃出＋全體文字褪成 theme-fg＋host 色塊擦掉（11-21 起全部 DUR.slow、不再各自隨機起跑；變黑要跟擦色塊同時同 ease＝user 08-31）**全部同一刻起跑**
    *  ——user 2026-11-17「item 先出現，綫段、城市還有 chip 的底色一起 run 動畫」（原本線先收完城市才動）。
-   *  11-17 從 morphToList 的時間軸搬出來：switchToList 排在國家底下那批淡完之後，跑完才配對起飛。
+   *  11-17 從 morphToList 的時間軸搬出來；11-21 起 switchToList 跟國家底下那批出現同一刻起跑，兩個都跑完才配對起飛。
    *  cityLines onUpdate 直呼 updateCityLineEndpoints → float 暫停時線仍會動 */
   function buildMapPreExitTl() {
+    // 這一拍全部同長、同一刻起跑＝同時收完（user 2026-11-21「一起做動畫的 duration 要同步」）：長度跟國家底下那批 clip-reveal 一樣（atlas.css --dur-slow）
+    const PRE = DUR.slow;
     const tl = gsap.timeline();
     tl.call(() => {
       if (destroyed) return;
       if (mapCareerCtrl) mapCareerCtrl.hide();
-      animateRingEllipse(false);
+      animateRingEllipse(false, PRE);
     }, null, 0);
     cityLines.forEach(cl => {
       cl.hoveredEnd = Math.random() < 0.5 ? 'a' : 'b';
@@ -6412,7 +6439,7 @@ export async function initAtlas(options = {}) {
     cityLines.forEach(cl => {
       tl.to(cl, {
         retractT: 1,
-        duration: M_LINE_DUR,
+        duration: PRE,
         ease: EASE.enterSoft,
         // 'auto' 不能改回 true：true 是「建立當下」殺同 target 全部 tween，會把 restore-first
         // （applyCountriesGate）剛排的還原 tween 秒殺在半路（線停在殘值、切 list 時「還沒回復就被收起」）；
@@ -6429,23 +6456,18 @@ export async function initAtlas(options = {}) {
       n.style.clipPath = COVER_SHOWN_M;   // 起點全顯（idle 無 clip）
       tl.to(n, {
         clipPath: NODE_HIDE_INSETS[Math.floor(Math.random() * 4)],
-        duration: M_CITY_DUR, ease: EASE.enterSoft,
+        duration: PRE, ease: EASE.enterSoft,
         onComplete: () => { i._anchor.style.opacity = '0'; n.style.clipPath = ''; },   // 藏住後清 clip（回程 fade in 顯全塊）
-      }, Math.random() * 0.1);
+      }, 0);
     });
-    // 全 map item 文字統一漸變到 theme-fg（黑／inverse 白／mode3 前景）；dur＝M_COLOR_FADE、ease exitSoft 對齊 host 色塊掃除。
+    // 全 map item 文字統一漸變到 theme-fg（黑／inverse 白／mode3 前景）；dur＝PRE、ease exitSoft 對齊 host 色塊掃除。
+    // 不逐幀補 color（user 2026-11-21 嫌卡）：~260 個名字每幀改 color＝每幀重算 ~4000 個元素的樣式＋重畫（實測 34～49ms／幀）→
+    // 改 filter 走合成器（atlas.css .atlas-ink-dark／-light，stage 掛一個 class＝一次樣式寫入；逐顆 animate() 開頭多卡 ~80ms）：
+    // 往黑＝brightness(1→0)、往白＝invert(1) brightness(1→0) invert(1)，跟 sRGB 線性插值是同一條（＝原本補 color 的樣子）；
+    // 到點同一刻寫真 color、摘 class（畫面不變）。fg 不是純黑／白（mode3 調色中）才退回逐幀補 color
     // ⚠️ gsap 不能 interp CSS var 目標 → 先用隱形 probe 把 var(--theme-fg) 解成 concrete 色。
     // 回程各自還原 item.color（paired 靠 flipFlyNode 飛行補色、unpaired A/C 靠 buildMapEnterTl、unpaired B 靠 fade onComplete）
-    tl.call(() => {
-      if (destroyed) return;
-      const probe = document.createElement('span');
-      probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--theme-fg)';
-      document.body.appendChild(probe);
-      const fg = getComputedStyle(probe).color;
-      probe.remove();
-      const fadeSpans = items.filter(i => i._span && i.category !== 'D').map(i => i._span);
-      if (fadeSpans.length) gsap.to(fadeSpans, { color: fg, duration: M_COLOR_FADE, ease: EASE.exitSoft });   // 單一 tween 控全部
-    }, null, 0);
+    const fadeSpans = items.filter(i => i._span && i.category !== 'D').map(i => i._span);
     // host 色塊（不論這頁飛不飛）：底色不溶——anchor 內墊同位 ghost 色塊接手（spawnBChipBgGhost），clip-reveal 隨機四向掃掉
     // （user 09-03：同城市方塊；色塊靜態、clip wipe 不像「先位移才消失」），留裸文字（已轉 theme-fg）在原地等位移那拍
     items.forEach(i => {
@@ -6456,10 +6478,29 @@ export async function initAtlas(options = {}) {
         i._span.classList.add('atlas-b-exit');   // mode3：釋放本體白底黑字 !important＝ghost clip 掉時露白字（見 color.css）
         gsap.to(g, {
           clipPath: NODE_HIDE_INSETS[Math.floor(Math.random() * 4)],
-          duration: M_CITY_DUR, ease: EASE.enterSoft, onComplete: () => g.remove(),
+          duration: PRE, ease: EASE.enterSoft, onComplete: () => g.remove(),
         });
-      }, null, Math.random() * 0.1);
+      }, null, 0);
     });
+    // 排在 host 色塊之後：spawnBChipBgGhost 逐顆讀位置＝每顆強制重算一次，filter 動畫先開跑的話每次都連 260 個名字一起算（開頭那一下 46→250ms）
+    let inkClass = '', inkFg = '';
+    tl.call(() => {
+      if (destroyed || !fadeSpans.length) return;
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;color:var(--theme-fg)';
+      document.body.appendChild(probe);
+      inkFg = getComputedStyle(probe).color;
+      probe.remove();
+      inkClass = inkFg === 'rgb(0, 0, 0)' ? 'atlas-ink-dark' : inkFg === 'rgb(255, 255, 255)' ? 'atlas-ink-light' : '';
+      if (inkClass) stage.classList.add(inkClass);
+      else gsap.to(fadeSpans, { color: inkFg, duration: PRE, ease: EASE.exitSoft });
+    }, null, 0);
+    tl.call(() => {
+      if (!inkClass) return;
+      fadeSpans.forEach(s => { s.style.color = inkFg; });
+      stage.classList.remove(inkClass);
+      inkClass = '';
+    }, null, PRE);
     return tl;
   }
 
@@ -6665,8 +6706,8 @@ export async function initAtlas(options = {}) {
     // ── 重活先做完、等畫面跟上，才開始動（2026-11-17 定案；user 連三輪「stagger／少了 fade／instant 的出現」的結論）──
     // renderList 的預量是一個 0.2～0.5s 的長幀；國家底下那批每顆是合成層、第一次顯示還要 raster（0.1～0.25s 畫不出新的一格）。
     // 補間排在這些上面＝只畫得出兩三格、看起來直接出現。所以順序＝（有篩選／zoom 先還原完）→ 預渲染 list＋把那批隱形地顯示出來
-    // → 幀間隔回穩 → 那批 clip-reveal 出現 → 出完，線・城市方塊・chip 底色（＋全體變黑）一起跑（buildMapPreExitTl）→ 跑完才配對起飛（morphToList）。
-    // 節奏＝user 2026-11-17「item 先出現，綫段、城市還有 chip 的底色一起 run 動畫」。
+    // → 幀間隔回穩 → 那批 clip-reveal 出現＋線・城市方塊・chip 底色（＋全體變黑）同一刻一起跑（buildMapPreExitTl）→ 跑完才配對起飛（morphToList）。
+    // 節奏＝user 2026-11-21「隱藏 item 出現、綫收起、chip 收起及顔色 fade 成黑色同步進行，然後就是飛過去」（11-17 是 item 先出完才跑後面那拍）。
     // 篩選還原在上面已排好（那時還沒放行＝還原只管一般 item）
     deferListNodes = true;
     const proceed = () => {
@@ -6690,8 +6731,9 @@ export async function initAtlas(options = {}) {
             if (nb) nb.style.willChange = '';
           }), null, fade);
         }
-        pre.add(buildMapPreExitTl(), fade);
-        pre.call(() => { if (!destroyed) morphToList(0); }, null, fade + M_CITY_DUR);
+        // 那批出現跟線・城市方塊・chip 底色（＋全體變黑）同一刻起跑，兩個都跑完才起飛（user 2026-11-21：三拍併成兩拍）
+        pre.add(buildMapPreExitTl(), 0);
+        pre.call(() => { if (!destroyed) morphToList(0); }, null, DUR.slow);
         introTween = /** @type {any} */ (pre);   // 離頁/中斷 kill 用（morphToList 會換成它的時間軸）
       });
     };
@@ -6743,16 +6785,23 @@ export async function initAtlas(options = {}) {
     const navItems = /** @type {HTMLElement[]} */ ([...listView.querySelectorAll('.atlas-list-nav-item')]);
     allTitles.forEach(t => { if (pairedTitles.has(t)) t.style.visibility = 'hidden'; });
     const restTitles = allTitles.filter(t => !pairedTitles.has(t));
-    if (restTitles.length) gsap.set(restTitles, { yPercent: 110, overwrite: true });
-    // 右箭頭改 hero clip-reveal「位移＋自遮罩」進場（user 09-01：不要 clip-path 原地擦除）→ 藏「按鈕本體」在下方（navChipHidden 自 clip、無需 wrapper）
-    navItems.forEach(n => n.querySelectorAll('.atlas-list-nav-btn').forEach(btn => gsap.set(btn, { ...navChipHidden(/** @type {HTMLElement} */(btn), 'bottom'), overwrite: true })));
+    const restHidden = hidden4(restTitles);   // 藏與揭共用同一組方向（四向隨機）
+    if (restTitles.length) gsap.set(restTitles, { ...restHidden, overwrite: true });
+    // 右箭頭改 hero clip-reveal「位移＋自遮罩」進場（user 09-01：不要 clip-path 原地擦除）→ 藏「按鈕本體」（navChipHidden 自 clip、無需 wrapper）；
+    // 方向四向隨機、藏與揭共用（navHid）
+    const navHid = new Map();
+    navItems.forEach(n => n.querySelectorAll('.atlas-list-nav-btn').forEach(btn => {
+      const h = navChipHidden(/** @type {HTMLElement} */ (btn), pickNavDir());
+      navHid.set(btn, h);
+      gsap.set(btn, { ...h, overwrite: true });
+    }));
     listView.style.visibility = '';
     // 右箭頭改「跟副標同批次一起揭露」（user 09-04：不再 per-欄落地分波，見下方 SUB_REVEAL_AT）；navShown 去重＝onComplete 補揭露變 no-op
     const navShown = new Set();
     const revealNav = (/** @type {Element|null|undefined} */ nav) => {
       if (!nav || navShown.has(nav)) return;
       navShown.add(nav);
-      nav.querySelectorAll('.atlas-list-nav-btn').forEach(btn => gsap.fromTo(btn, navChipHidden(/** @type {HTMLElement} */ (btn), 'bottom'),
+      nav.querySelectorAll('.atlas-list-nav-btn').forEach(btn => gsap.fromTo(btn, navHid.get(btn) || navChipHidden(/** @type {HTMLElement} */ (btn), pickNavDir()),
         { ...NAV_CHIP_SHOWN, duration: DUR.reveal, ease: EASE.enter, clearProps: 'clipPath,translate', overwrite: true }));
     };
 
@@ -6772,8 +6821,8 @@ export async function initAtlas(options = {}) {
         updateFilterBtnColors();
         // 未配對標題（subchip 收合等少見情境）一般進場
         if (restTitles.length) {
-          gsap.fromTo(restTitles, { yPercent: 110 },
-            { yPercent: 0, duration: DUR.slow, ease: EASE.enter, clearProps: 'transform', overwrite: true });
+          gsap.fromTo(restTitles, restHidden,
+            { xPercent: 0, yPercent: 0, duration: DUR.slow, ease: EASE.enter, clearProps: 'transform', overwrite: true });
         }
         // 右箭頭補揭露 backstop（正常已由 SUB_REVEAL_AT 批次揭露、navShown 去重＝no-op）
         navItems.forEach(revealNav);
@@ -7094,21 +7143,23 @@ export async function initAtlas(options = {}) {
       .filter(el => !pairedTitleEls.has(el));
     if (yTargets.length) {
       gsap.to(yTargets, {
-        yPercent: () => Math.random() < 0.5 ? 110 : -110,   // ±110：貼遮罩邊的 ±100 在斜遮罩上反鋸齒留 1px 細線（user 2026-10-27）
+        ...hidden4(yTargets),   // 四向隨機（user 2026-11-21）；±110：貼遮罩邊的 ±100 在斜遮罩上反鋸齒留 1px 細線（user 2026-10-27）
         duration: DUR.slow, ease: EASE.exitSoft, overwrite: true,
       });
     }
-    // 右箭頭離場改 hero clip-reveal（位移＋自遮罩），與進場（navChipHidden 從下滑上）鏡像＝往下滑出（user 09-01 全站不要 clip-path 原地擦除）
+    // 右箭頭離場改 hero clip-reveal（位移＋自遮罩）四向隨機（user 09-01 全站不要 clip-path 原地擦除、11-21 四向）
     // ⚠️ 動 btn 本體不動 .atlas-list-nav-item wrapper；必用 fromTo 顯式起點 NAV_CHIP_SHOWN（gsap.to 從 computed 補間會 snap，同 maskFlyChrome）
     const navExitBtns = /** @type {HTMLElement[]} */ ([...listView.querySelectorAll('.atlas-list-nav-item .atlas-list-nav-btn')]);
     // 箭頭去程跟副標同批（revealNav DUR.reveal power3.out）→ 回程同副標：同曲線同時長
     navExitBtns.forEach(btn => gsap.fromTo(btn, { ...NAV_CHIP_SHOWN },
-      { ...navChipHidden(btn, 'bottom'), duration: DUR.reveal, ease: EASE.enter, overwrite: true }));
+      { ...navChipHidden(btn, pickNavDir()), duration: DUR.reveal, ease: EASE.enter, overwrite: true }));
     // paired title/subchip 的「文字」clip-reveal 擦除、只留色塊（user 09-04）；色塊留給下方 maskFlyChrome(skipTextOut) 於 R_NAV_START 跟配對 item 一起飛。
     // 時點＝起飛前剛好收完（去程「色塊落地→文字揭露」的倒放）；排在 t=0 會讓色塊空著等完整個副標收場窗
-    const titleTextExitR = /** @type {HTMLElement[]} */ ([...chromePairsR, ...subchipPairsR].flatMap(p => [...p.srcEl.children]));
-    titleTextExitR.forEach(t => gsap.fromTo(t, { ...NAV_CHIP_SHOWN },
-      { ...navChipHidden(t, 'bottom'), duration: CHROME_TEXT_OUT, ease: EASE.exitSoft, delay: R_NAV_START - CHROME_TEXT_OUT, overwrite: true }));
+    [...chromePairsR, ...subchipPairsR].forEach(p => {
+      const dir = pickNavDir();   // 四向隨機、同一顆的各行同向（同 maskFlyChrome）
+      /** @type {HTMLElement[]} */ ([...p.srcEl.children]).forEach(t => gsap.fromTo(t, { ...NAV_CHIP_SHOWN },
+        { ...navChipHidden(t, dir), duration: CHROME_TEXT_OUT, ease: EASE.exitSoft, delay: R_NAV_START - CHROME_TEXT_OUT, overwrite: true }));
+    });
     return;
   }
 
@@ -7240,15 +7291,14 @@ export async function initAtlas(options = {}) {
     const onOne = () => { if (++done >= total) gsap.delayedCall(0.1, finalize); };
     if (exitLines.length > 0) {
       gsap.to(exitLines, {
-        yPercent: () => Math.random() < 0.5 ? 110 : -110,   // ±110：貼遮罩邊的 ±100 在斜遮罩上反鋸齒留 1px 細線（user 2026-10-27）
+        ...listExitHidden(exitLines),   // ±110：貼遮罩邊的 ±100 在斜遮罩上反鋸齒留 1px 細線（user 2026-10-27）
         duration: DUR.slow, ease: EASE.exitSoft, overwrite: true, onComplete: onOne,
       });
     }
     if (exitNavs.length > 0) {
-      // 右箭頭退場＝hero clip-reveal 往下滑出（同 switchToMap 桌面；user 2026-09-29「出場應該是 clip reveal」）
+      // 右箭頭退場＝hero clip-reveal 四向隨機滑出（同 switchToMap 桌面；user 2026-09-29「出場應該是 clip reveal」）
       gsap.fromTo(exitNavs, { ...NAV_CHIP_SHOWN }, {
-        clipPath: (/** @type {number} */ i, /** @type {HTMLElement} */ el) => navChipHidden(el, 'bottom').clipPath,
-        translate: (/** @type {number} */ i, /** @type {HTMLElement} */ el) => navChipHidden(el, 'bottom').translate,
+        ...navHidden4(exitNavs),
         duration: DUR.slow, ease: EASE.exitSoft, overwrite: true, onComplete: onOne,
       });
     }
@@ -7261,7 +7311,7 @@ export async function initAtlas(options = {}) {
     if (typeof gsap !== 'undefined' && hintShown()) {
       freezeHintEnter();
       gsap.to(hintParts, {
-        yPercent: randY, duration: DUR.slow, ease: EASE.exitSoft, stagger: 0.05, overwrite: true,
+        ...hidden4(hintParts), duration: DUR.slow, ease: EASE.exitSoft, stagger: 0.05, overwrite: true,
         onComplete: () => {
           if (currentView !== 'list') return;   // 退場中又切回星雲
           rotateHint.hidden = true;
@@ -7503,15 +7553,14 @@ export async function initAtlas(options = {}) {
       const onOne = () => { if (++done >= total) gsap.delayedCall(0.2, resolve); };
       if (yPercentExitTargets.length > 0) {
         gsap.to(yPercentExitTargets, {
-          yPercent: () => Math.random() < 0.5 ? 110 : -110,   // ±110：貼遮罩邊的 ±100 在斜遮罩上反鋸齒留 1px 細線（user 2026-10-27）
+          ...listExitHidden(yPercentExitTargets),   // ±110：貼遮罩邊的 ±100 在斜遮罩上反鋸齒留 1px 細線（user 2026-10-27）
           duration: DUR.slow, ease: EASE.exitSoft, overwrite: true, onComplete: onOne,
         });
       }
       if (navExitTargets.length > 0) {
-        // 離頁右箭頭＝hero clip-reveal 往下滑出（同 switchToMap；user 2026-09-29「出場應該是 clip reveal」）
+        // 離頁右箭頭＝hero clip-reveal 四向隨機滑出（同 switchToMap；user 2026-09-29「出場應該是 clip reveal」）
         gsap.fromTo(navExitTargets, { ...NAV_CHIP_SHOWN }, {
-          clipPath: (/** @type {number} */ i, /** @type {HTMLElement} */ el) => navChipHidden(el, 'bottom').clipPath,
-          translate: (/** @type {number} */ i, /** @type {HTMLElement} */ el) => navChipHidden(el, 'bottom').translate,
+          ...navHidden4(navExitTargets),
           duration: DUR.slow, ease: EASE.exitSoft, overwrite: true, onComplete: onOne,
         });
       }

@@ -1256,6 +1256,24 @@ body.mode-inverse .atlas-alumni-subchip.subchip-inactive :is(.atlas-alumni-caree
   transition-delay: 0s;
 }
 
+/* 桌面切 list 前全體文字變黑／白（atlas.js buildMapPreExitTl 掛在 stage、到點換成真 color 再摘）：filter 走合成器，
+   不逐幀改 color（~260 個名字＝每幀重算 ~4000 個元素，user 2026-11-21 嫌卡）。brightness 往 0＝跟 sRGB 線性插值往黑同一條，
+   往白＝前後各 invert 一次。曲線 ≈ power2.in（EASE.exitSoft）、時長＝DUR.slow */
+#atlas-stage.atlas-ink-dark .atlas-anchor:not(.atlas-cat-d) .atlas-name {
+  animation: atlas-ink-dark var(--dur-slow) cubic-bezier(0.11, 0, 0.5, 0) forwards;
+}
+#atlas-stage.atlas-ink-light .atlas-anchor:not(.atlas-cat-d) .atlas-name {
+  animation: atlas-ink-light var(--dur-slow) cubic-bezier(0.11, 0, 0.5, 0) forwards;
+}
+@keyframes atlas-ink-dark {
+  from { filter: brightness(1); }
+  to   { filter: brightness(0); }
+}
+@keyframes atlas-ink-light {
+  from { filter: invert(1) brightness(1) invert(1); }
+  to   { filter: invert(1) brightness(0) invert(1); }
+}
+
 /* ── Inverse mode ── */
 /* filter btn：active 白底黑字（蓋 updateFilterBtnColors 的 inline 黑底，否則跟黑 body 融合）；inactive 黑底白字。
    城市 chip / career chip 保留三原色、不在此列 */
@@ -1711,6 +1729,14 @@ body.mode-inverse .atlas-filter-btn.active .anchor-nav-inner {
   #atlas-stage.atlas-dot-mode .atlas-anchor:not(.atlas-as-text):not(.atlas-cat-d):not(.atlas-anchor-co) .atlas-name {
     pointer-events: none;
   }
+  /* mode3 說明卡＝排在鉛筆左邊、底對齊（user 2026-11-22；橫向手機原疊在鉛筆上方、iPad 直拿原吃 ≥768 那條＝間距 md、底 32 比鉛筆高 8）：
+     卡↔鉛筆＝header mode 鈕↔menu 鈕（手機 header 是 sm；同桌面那條的規則）。橫向手機鉛筆往左開（body.mcp-left）→
+     --mcp-footprint-x 含展開寬、卡跟著往左讓；iPad 直拿鉛筆往上開＝卡不動 */
+  body.mode-color #atlas-detail-mask {
+    right: calc(var(--mcp-footprint-x, calc(var(--container-padding) + 44px)) + var(--spacing-sm));
+    bottom: var(--mobile-bottom-anchor);
+    transition: right var(--dur-base) ease;
+  }
   /* ── list view：三顆 tab 進 header 列（logo 右側）、單分類一列三筆往下捲、alumni 左欄子分頁鈕；tab 顯隱由 JS 控 ── */
   #atlas-filter {
     top: 24px;
@@ -1869,15 +1895,13 @@ body.mode-inverse .atlas-filter-btn.active .anchor-nav-inner {
   }
   #atlas-list-view .atlas-sub-country { display: none; }
 
-  /* 說明卡：右緣＝menu 鈕右緣（container padding；<768 那段是 16）、底＝貼底界線；mode3 疊在鉛筆上方（鉛筆往左開、不擋卡）。
+  /* 說明卡：右緣＝menu 鈕右緣（container padding；<768 那段是 16）、底＝貼底界線；mode3 排在鉛筆左邊（上方 gate 段，body.mode-color 特異度較高）。
      卡高上限＝可視高扣 header 帶與卡底（--atlas-detail-bottom 兩處共用） */
-  #atlas-detail-mask,
-  body.mode-color #atlas-detail-mask {
+  #atlas-detail-mask {
     --atlas-detail-bottom: var(--mobile-bottom-anchor);
     right: var(--container-padding);
     bottom: var(--atlas-detail-bottom);
   }
-  body.mode-color #atlas-detail-mask { --atlas-detail-bottom: calc(var(--mobile-bottom-anchor) + 44px + var(--spacing-sm)); }   /* 鉛筆 44＋sm；往左開＝高度不變 */
   /* 卡寬上限 42vw：點國家會置中（atlas.js handleTap）→ 卡片左緣停在畫面中間的國名 chip 右邊、不蓋住它；放不下的名稱照跑 marquee */
   #atlas-detail {
     --atlas-detail-max: min(380px, 42vw);   /* 國家卡的 inline 寬（atlas.js fillDetailContent）吃同一個上限 */
@@ -1885,6 +1909,7 @@ body.mode-inverse .atlas-filter-btn.active .anchor-nav-inner {
     min-width: min(240px, var(--atlas-detail-max));
     max-height: calc(100svh - 92px - var(--atlas-detail-bottom));
   }
+  body.mode-color #atlas-detail { --atlas-detail-max: min(380px, calc(42vw - 44px - var(--spacing-sm))); }   /* 卡往左讓了鉛筆 44＋sm＝左緣上限跟著讓 */
 }
 
 /* ── Idle Standby：idle-standby.js 加 body.idle-standby 並蓋 #idle-standby-overlay 紙（atlas 星雲例外不蓋紙）──
