@@ -190,8 +190,10 @@ export function initMobileMenu() {
     // 上次 reveal onComplete 的 clearProps:'transform' 讓選項停在全顯態 → 若先 .open 再 set hidden，
     // nav 一可見會閃一幀全顯選項才被壓回隱藏。把 hide 提到 .open 之前，這一幀不存在。
     if (typeof gsap !== 'undefined' && menuItems && menuItems.length) {
-      setupClipReveal(menuItems);
-      gsap.set(menuItems, hid);
+      // hide:false＋角度寫在 gsap.set 之前：遮罩剛建、還沒算過樣式就先帶角度。反過來（set 先讀樣式＝遮罩先以 0° 落定）→ 第一次開
+      // 遮罩吃 navigation.css 的 transition 從 0° 轉到新角、邊轉邊揭；iOS Safari 轉動中的 overflow:clip 遮罩裁不到裡面位移的選項
+      //＝第一次開選項從框外飛進來（user 2026-11-21；之後再開角度不變＝沒 transition、正常）
+      setupClipReveal(menuItems, { hide: false });
       // 桌面 btn 旋轉掛在 clip wrapper（遮罩跟著轉 → 滑入不切旋轉凸角，同 header bar 收合做法）；已有角度就沿用
       menuItems.forEach(a => {
         const w = a.parentElement;
@@ -200,6 +202,7 @@ export function initMobileMenu() {
           w.style.transform = overlay ? (w.style.transform || randRot()) : '';
         }
       });
+      gsap.set(menuItems, hid);
     }
     if (overlay) {
       const cur = nav.querySelector('.mobile-nav-link.active')?.getAttribute('href') || '';

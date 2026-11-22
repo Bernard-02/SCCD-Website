@@ -54,12 +54,12 @@ export function releaseSnapHold() {
 // footerShiftPx（signed）：量到的 footer「之後」還會發生的位移。開 item 同時 search bar 收合會把 footer 往上拉
 //   → 傳 −searchInner高 補償；bar 已收 / 無 bar / 不撐開＝傳 0。
 // 不撐開直接呼叫（curriculum slide-in 不推 footer、ref 按鈕 instant 之後才開）＝用收合態 footer、最保守。
-// #site-footer = SPA 各頁容器、#site-footer-static = index；隱藏 footer 的頁(library/atlas/generate)抓不到 → 不 clamp。
+// footer 已不在任何版型的捲動流裡（2026-11-04 起 fixed 覆蓋卡／slide-in）＝「footer 頂」就是頁底（#site-footer 只剩 0 高錨點）→
+// 直接量頁高。別改回量 footer 元素：從首頁 SPA 進來的頁沒有 #site-footer、會抓到首頁的 #site-footer-static＝停在視窗正下方的
+// fixed 殼（top＝視窗高）→ 落點一律夾成 0、deep link 不捲就開卡（user 2026-11-21 curriculum 手機）
 export function clampBelowFooter(targetY, footerShiftPx = 0) {
-  const footer = document.getElementById('site-footer') || document.getElementById('site-footer-static');
-  if (!footer || footer.style.display === 'none') return targetY;
-  const footerTop = footer.getBoundingClientRect().top + window.scrollY + footerShiftPx;
-  return Math.min(targetY, Math.max(0, Math.round(footerTop - window.innerHeight)));
+  const end = document.documentElement.scrollHeight + footerShiftPx - window.innerHeight;
+  return Math.min(targetY, Math.max(0, Math.round(end)));
 }
 
 /**
@@ -163,9 +163,10 @@ export function initAboutMobileSnap({ landscapePhone = false } = {}) {   // abou
       .filter(el => el.getClientRects().length).map(el => /** @type {HTMLElement} */ (el));   // display:none 的段（DSD 沒影片時的影片屏）rect 0＝會把當下位置當落點
     const ys = zones.map(el => el.getBoundingClientRect().top + sy - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0));
     const tabsAt = new Map(zones.flatMap((el, i) => el.dataset.snapTabs ? [[clamp(ys[i]), el.dataset.snapTabs]] : []));
-    const footer = Array.from(document.querySelectorAll('#site-footer-static, #site-footer')).find(f => f.getClientRects().length);
-    if (footer) ys.push(footer.getBoundingClientRect().top + sy - fullH);   // 貼 lvh 底（見 lvhPx）
-    const heads = ys.map(clamp), footerPt = footer ? heads[heads.length - 1] : null;
+    // 頁尾點＝頁底貼 lvh 底（見 lvhPx）。量頁高不量 footer 元素：footer 不在捲動流裡了，從首頁 SPA 進來抓到的是首頁的 fixed 殼
+    //（頂恆＝視窗高）＝落點變成「現在的位置」（同 clampBelowFooter，2026-11-21）
+    ys.push(document.documentElement.scrollHeight - fullH);
+    const heads = ys.map(clamp), footerPt = heads[heads.length - 1];
     // 段有寫 scroll-margin-bottom（curriculum 年級 block＝底下兩條 bar＋間距，user 2026-11-05「每個年級最後一個 item 要離 tab／nav 一段」）：
     // 段尾＝段底＋它貼視窗底；比可視區長＝補段尾落點、段頭～段尾自由捲，放得下＝沒有段尾。這種段不走下面「下一段頭 − 一屏」的推算
     // （那條只保證內容底離視窗底「段距 − 落點」，被底 bar 蓋住）。最後一段照舊交給 footer 點（頁底 padding 已讓 bar）

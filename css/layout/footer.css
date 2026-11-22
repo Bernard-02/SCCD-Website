@@ -387,7 +387,7 @@
     .footer-inner {
       gap: var(--spacing-md);
       padding-top: calc(var(--mobile-bottom-anchor) - 6px + 56px + var(--spacing-md));
-      padding-bottom: calc(var(--container-padding) + 100lvh - 100svh);
+      padding-bottom: calc(var(--mobile-bottom-anchor) + 100lvh - 100svh);   /* copyright 底＝footer 鈕底（貼底界線；user 2026-11-21） */
     }
     /* tab 列／Office Hours／legal／copyright（之後的無障礙標章）固定在畫面上，放不下＝只有各分頁的 item 捲（user 2026-11-04；
        11-16「Office Hours 跟 legal 一樣不動、可以捲的框不包含它」）：卡不捲（檔尾 unlayered 段）、資訊區吃剩餘高也不捲，
