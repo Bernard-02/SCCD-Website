@@ -15,8 +15,8 @@ import { initAnchorNav } from '../navigation/anchor-nav.js';
 import { loadListInto } from './activities-data-loader.js';
 import { initListAccordion } from '../accordions/list-accordion.js';
 import { setupClipReveal, animateCardsClipReveal, playRevealExit, playClipPathExit, revealHidden, randomRevealDir } from '../ui/scroll-animate.js';
+import { exitRows } from '../ui/list-row-reveal.js';
 // library-viewer（45KB）改動態載入（見 initAlumni 內）：靜態 import 會讓全站每頁都揹它
-import { initSectionBannerReveal } from './about/section-banner-reveal.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { DUR, EASE } from '../ui/motion.js';
@@ -56,8 +56,8 @@ function renderVision(data) {
     /** @type {HTMLElement} */ (el).style.background = color;
   });
 
-  // 進場：兩行 vision 文字 clip-reveal（捲到才播；離頁由 playAlumniContentExit 反向退場）
-  animateCardsClipReveal(document.querySelectorAll('#alumni-vision-en, #alumni-vision-zh'), true);
+  // 進場：兩行 vision 文字 clip-reveal（捲到才播；離頁由 playAlumniContentExit 退場）；四向隨機、每行各抽（user 2026-11-21 全站四向）
+  animateCardsClipReveal(document.querySelectorAll('#alumni-vision-en, #alumni-vision-zh'), true, { fourWay: true });
 }
 
 // ── Members（.faculty-card 共用樣式 + clip-reveal 進場） ─────
@@ -108,8 +108,18 @@ function renderMembers(data) {
     const title = card.querySelector('.faculty-card-title');
     const dir = card.getAttribute('data-img-dir') || 'bottom';
     if (imgWrapper) gsap.set(imgWrapper, revealHidden(dir));
-    if (name)  setupClipReveal([name]);
-    if (title) setupClipReveal([title]);
+    // name／title 四向隨機、每張卡每段各抽（user 2026-11-21 全站四向；fourWay＝遮罩兩軸都裁）。
+    // 遮罩縮到字本身的寬（fit-content）：name／title 是 block＝整張卡寬，左右滑會從卡的另一頭飛進來、不是在字自己的框裡揭
+    [name, title].forEach(el => {
+      if (!el) return;
+      setupClipReveal([el], { fourWay: true });
+      const mask = /** @type {HTMLElement | null} */ (el.parentElement);
+      if (!mask?.classList.contains('clip-reveal-wrapper')) return;
+      mask.style.width = 'fit-content';
+      mask.style.maxWidth = '100%';
+      // 上邊距搬到遮罩上（同 faculty-filter）：留在字上＝遮罩多包 8px、從上滑入的字在自己框上方 8px 就露出來
+      if (el.classList.contains('mt-xs')) { mask.classList.add('mt-xs'); el.classList.remove('mt-xs'); }
+    });
   });
   if (typeof ScrollTrigger !== 'undefined') {
     ScrollTrigger.create({
@@ -131,8 +141,8 @@ function playMemberCards(cards) {
     const name  = card.querySelector('.faculty-card-name');
     const title = card.querySelector('.faculty-card-title');
     if (imgWrapper) gsap.to(imgWrapper, { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, delay: t, clearProps: 'transform' });
-    if (name)  gsap.to(name,  { yPercent: 0, duration: DUR.slow, ease: EASE.enter, delay: t + 0.4, clearProps: 'transform' });
-    if (title) gsap.to(title, { yPercent: 0, duration: DUR.slow, ease: EASE.enter, delay: t + 0.5, clearProps: 'transform' });
+    if (name)  gsap.to(name,  { xPercent: 0, yPercent: 0, duration: DUR.slow, ease: EASE.enter, delay: t + 0.4, clearProps: 'transform' });
+    if (title) gsap.to(title, { xPercent: 0, yPercent: 0, duration: DUR.slow, ease: EASE.enter, delay: t + 0.5, clearProps: 'transform' });
   });
 }
 
@@ -392,19 +402,31 @@ function renderContact(data) {
     </div>
   `).join('');
 
-  // 進場：聯絡列 clip-reveal（捲到才播；離頁由 playAlumniContentExit 反向退場）
-  animateCardsClipReveal(container.querySelectorAll('.alumni-contact-row'), true);
+  // 進場：聯絡列 clip-reveal（捲到才播；離頁由 playAlumniContentExit 退場）；四向隨機、每列各抽（user 2026-11-21 全站四向）
+  animateCardsClipReveal(container.querySelectorAll('.alumni-contact-row'), true, { fourWay: true });
 }
 
 // ── Exit Animation ════════════════════════════════════════════
-// 內容離頁退場：list rows / vision / contact 走 reveal 反向（yPercent 沉出 clip-wrapper）；
-// members / sponsors 卡片走 clip-path wipe。helper 內建 viewportOnly → 只動視窗內、換頁不拖慢。
+// 內容離頁退場（user 2026-11-21「退場跟進場對稱」）：
+//   list rows＝list-row-reveal 的 exitRows（CSS transition；沿進場那一邊滑出，data-rr-from）；
+//   vision / contact＝四向隨機重抽（playRevealExit fourWay）；members / sponsors 卡片走 clip-path wipe。
+//   只動視窗內（＋120 緩衝，同 playRevealExit 的 viewportOnly）、換頁不拖慢。
 function playAlumniContentExit() {
-  const rows = document.querySelectorAll(
-    '#alumni-activities-list .list-reveal-row, #alumni-org-list .list-reveal-row, #alumni-gatherings-list .list-reveal-row, #alumni-vision-en, #alumni-vision-zh, .alumni-contact-row'
-  );
+  const vh = window.innerHeight;
+  const rows = /** @type {HTMLElement[]} */ ([...document.querySelectorAll(
+    '#alumni-activities-list .list-reveal-row, #alumni-org-list .list-reveal-row, #alumni-gatherings-list .list-reveal-row'
+  )]).filter(el => {
+    if (el.offsetParent === null) return false;   // 收合中的 list-content（display:none）
+    const r = el.getBoundingClientRect();
+    return r.bottom > -120 && r.top < vh + 120 && r.width > 0 && r.height > 0;
+  });
+  const texts = document.querySelectorAll('#alumni-vision-en, #alumni-vision-zh, .alumni-contact-row');
   const cards = document.querySelectorAll('#alumni-members-list .faculty-card, .alumni-sponsor-card');
-  return Promise.all([playRevealExit(rows), playClipPathExit(cards)]);
+  return Promise.all([
+    exitRows(rows, { stagger: 0.06 }),
+    playRevealExit(texts, { fourWay: true }),
+    playClipPathExit(cards),
+  ]);
 }
 
 // ── Entry ─────────────────────────────────────────────────────
@@ -445,8 +467,7 @@ export async function initAlumni() {
   initListAccordion();
   // PDF viewer 共用 library 那套（DOM auto-create + sccd:open-pdf 事件 listener）— idempotent，多次呼叫安全
   import('./library-viewer.js').then((m) => m.initPdfViewer());
-  // 封鎖綫 reveal：每 section .section-title-strip 由 anchor-nav active 切換觸發 clip-reveal
-  initSectionBannerReveal();
+  // 封鎖綫（section-title-strip）2026-11-21 拿掉（user「可以拿掉了」），各 section 標題留 sr-only h2（alumni.html）
   initAnchorNav({ reveal: true });
 
   if (typeof ScrollTrigger !== 'undefined') {

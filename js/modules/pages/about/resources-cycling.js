@@ -86,7 +86,6 @@ function renderResourcesAccordion(data, container) {
   // carousel 佈局在 accordion.css（手機 block + landscape gate block），
   // JS 只做 clip-reveal 進退場（卡片不開合、不設旋轉 → 舊 initColoredCardAccordion 不再用）。
   const entry = !prefersReducedMotion();
-  const shortLandscape = SCCDHelpers.isLandscapeGate();
   if (SCCDHelpers.isDesktopLayout()) {
     initRotatedAccordion(wrapper, { animateEntry: entry });
     wrapper.querySelectorAll('.res-switcher').forEach(el => {
@@ -114,19 +113,6 @@ function renderResourcesAccordion(data, container) {
         },
       });
       registerPageExit(() => playRevealExit(items, { stagger: 0 }));   // 全部同時出場（user 2026-10-19，同桌面）
-    }
-
-    // 封鎖綫不佔 flow（section 層 z-0 < site-container z-30，色帶從卡片後左右探出）：
-    // 堆疊時代釘「第 1、2 張卡接縫」，carousel 無接縫 → 改釘卡片列上緣、色帶半疊在卡片頂後方
-    const strip = /** @type {HTMLElement | null} */ (document.querySelector('.section-title-strip[data-anchor="resources"]'));
-    const section = document.getElementById('resources');
-    if (strip && section) {
-      const top = wrapper.getBoundingClientRect().top - section.getBoundingClientRect().top;
-      // 直式手機卡片上移貼 anchor strip 後（2026-07-09），原「半疊卡片頂」定位會凸出 section 頂、
-      // 人還在 works 區就先露出 → 下移整條藏到卡片頂下方（+16 留 rotated 上角餘裕仍在 section 內），
-      // 只從卡片左右 bleed 與滑動間隙探出；矮橫向卡片位置沒動、維持半疊。
-      const offset = shortLandscape ? -strip.offsetHeight / 2 : 16;
-      strip.style.top = `${Math.round(top + offset)}px`;
     }
   }
 }

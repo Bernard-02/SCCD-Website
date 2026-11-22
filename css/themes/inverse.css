@@ -73,7 +73,7 @@ body.mode-inverse .theme-invert {
 }
 
 /* ===== Highlighted text 強制保留黑字 ===== */
-/* JS 套的 accent 底（綠/粉/藍）皆淺色 → 字維持黑：about overview/class/works hl、section-title-strip、
+/* JS 套的 accent 底（綠/粉/藍）皆淺色 → 字維持黑：about overview/class/works hl、
    timeline 年份/敘述卡（排除 era 卡 .bg-black） */
 body.mode-inverse [data-overview-hl],
 body.mode-inverse [data-overview-hl] *,
@@ -81,8 +81,6 @@ body.mode-inverse [data-class-hl],
 body.mode-inverse [data-class-hl] *,
 body.mode-inverse [data-works-hl],
 body.mode-inverse [data-works-hl] *,
-body.mode-inverse .section-title-strip,
-body.mode-inverse .section-title-strip *,
 body.mode-inverse .timeline-card-inner:not(.bg-black),
 body.mode-inverse .timeline-card-inner:not(.bg-black) * {
   color: black !important;

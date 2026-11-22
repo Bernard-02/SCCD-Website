@@ -764,11 +764,6 @@
     /* 頂 12 旋轉 clearance；蓋 pt-3xl/md:pt-8xl；左右 container padding（division 列已在底部） */
     padding: 12px var(--container-padding) 0;
   }
-  /* class/works 封鎖線藏：落點貼 header 帶後 strip（top:15vh）會橫在內容正中；resources/history 的 strip 兼頂部 blocker、續留 */
-  .section-title-strip[data-anchor="class"],
-  .section-title-strip[data-anchor="works"] {
-    display: none;
-  }
   /* 6) alumni 巨型標題 clamp(7rem, 20vw, 22rem)（alumni.css）不吃 --font-size-3xl → 另 cap 72px（844 寬原 ~169px）。
      about hero 是 SVG（max-height:60vh 自縮）不需處理。 */
   main .alumni-hero-text {
@@ -1012,7 +1007,10 @@
      原本吃上面橫向用的兩欄＝legal 浮在 tab 列右邊）：資訊區（tab 列＋各 item 的捲動框＋Office Hours）吃剩餘高，
      legal＋copyright 接在下面貼底、靠左。字級維持 s（直向手機 xs） */
   @media (orientation: portrait) {
-    body .footer-inner { display: flex; }   /* 蓋兩欄 grid；flex-direction: column 在本段開頭 */
+    body .footer-inner {
+      display: flex;   /* 蓋兩欄 grid；flex-direction: column 在本段開頭 */
+      padding-bottom: calc(var(--mobile-bottom-anchor) + 100lvh - 100svh);   /* copyright 底＝footer 鈕底（同直向手機） */
+    }
     body .footer-right {
       display: flex;                        /* 蓋 display: contents */
       flex-direction: column;

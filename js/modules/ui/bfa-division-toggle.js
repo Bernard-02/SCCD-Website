@@ -274,20 +274,6 @@ export function initBFADivisionToggle() {
   const BTN_DEFAULT_BG    = 'var(--theme-fg)';
   const BTN_DEFAULT_TEXT  = 'var(--theme-bg)';
 
-  // 讀取「當前 context 對應封鎖綫」的顏色（hex），active tab 取色時排除避免撞色：
-  // works context → 讀 works(作品) strip；否則（info/class）→ 讀 class(學制) strip。
-  // 同一排 sticky btn 同時服務 Programs 與 Works 兩區，各自的封鎖綫要分別避開（user 2026-06-03 works 也要避免）。
-  // 讀 dataset.accentHex 不讀 style.background：瀏覽器把 inline 顏色序列化成 rgb(...) 回吐，
-  // 跟 SCCDHelpers.ACCENT_COLORS hex 比永遠不相等 → exclude 默默失效。寫色那端（section-banner-reveal
-  // replay）會同步把原始 hex 存進 dataset。
-  function getCurrentStripColor() {
-    const anchor = (window.SCCD_classContext || 'info') === 'works' ? 'works' : 'class';
-    const el = /** @type {HTMLElement | null} */ (document.querySelector(`.section-title-strip[data-anchor="${anchor}"] [data-section-title]`));
-    if (!el) return null;
-    const c = (el.dataset.accentHex || '').trim().toLowerCase();
-    return c || null;
-  }
-
   function randomColor(exclude) {
     const pool = exclude
       ? SCCDHelpers.ACCENT_COLORS.filter(c => c.toLowerCase() !== exclude.toLowerCase())
@@ -427,7 +413,7 @@ export function initBFADivisionToggle() {
         label.style.transform = `rotate(${labelRot}deg)`;
         label._pendingRot = labelRot;
       }
-      const color = randomColor(getCurrentStripColor());
+      const color = randomColor();
       target.style.background = color;
       target.style.color = 'var(--color-black)';
       if (label) {
@@ -458,7 +444,7 @@ export function initBFADivisionToggle() {
       if (isWorksAnimating || this.classList.contains('active')) return;
 
       const id    = this.getAttribute('data-division');
-      const color = this._pendingColor || randomColor(getCurrentStripColor());
+      const color = this._pendingColor || randomColor();
       const rot   = this._pendingRot   || randomRotation();
       setActive(id, color, rot);
 
@@ -523,7 +509,7 @@ export function initBFADivisionToggle() {
           const active = document.querySelector('.mobile-division-btn.active');
           const activeId = active?.getAttribute('data-division');
           if (activeId === 'bfa') {
-            setActive('animation', randomColor(getCurrentStripColor()), randomRotation());
+            setActive('animation', randomColor(), randomRotation());
             showContent('animation');
           } else if (activeId) {
             showContent(activeId);   // works ctx 只切 works panel → 回 Programs 把圖文同步成 active（同桌面 syncInfoPanelToActive 但帶動畫：觸發線在 60% 圖文已露出；手機磁吸往上進 Programs／甩過 ctx 線再切 tab 都靠這條）
@@ -616,7 +602,7 @@ export function initBFADivisionToggle() {
   // 第二參數 animate=false 時：works ctx 也用 instant toggle，避免使用者第一次進 works
   // 看到「animation → bfa」的切換動畫（應直接呈現 bfa）。
   window.SCCD_setDivisionActive = function (divisionId, animate = true) {
-    const color = randomColor(getCurrentStripColor());
+    const color = randomColor();
     const rot   = randomRotation();
     setActive(divisionId, color, rot);
     const ctx = window.SCCD_classContext || 'info';
@@ -630,12 +616,11 @@ export function initBFADivisionToggle() {
   };
 
   // class-buttons-sticky.js 在「每次」滑進 works context 時呼叫：保留當前 active division，
-  // 只換色（不動旋轉、不切換內容）。新色避開當前 context 封鎖綫（user 2026-06-03）。
-  // dataset.accentHex 同步寫，維持與封鎖綫的雙向 exclude（見 getActiveDivisionColor）。
+  // 只換色（不動旋轉、不切換內容）。
   window.SCCD_recolorActiveDivision = function () {
     const activeBtn = /** @type {HTMLElement | null} */ (document.querySelector('.class-division-btn.active'));
     if (!activeBtn) return;
-    const color = randomColor(getCurrentStripColor());
+    const color = randomColor();
     activeBtn.style.background = color;
     activeBtn.dataset.accentHex = color;
     const label = activeBtn.previousElementSibling?.classList.contains('class-group-label')
@@ -646,7 +631,9 @@ export function initBFADivisionToggle() {
   // ─── 首次滑進 works 的內容進場（class-buttons-sticky.js 呼叫）────────────────
   // class 區的 slideshow 圖片有 revealActive 進場，works 的字卡/影片原本 instant 顯示（無進場）。
   // user 2026-08-24：works 也要進場。沿用本模組 works 切換的同組常數/機制（手感一致），
-  // hide＝把 active panel 字卡藏進遮罩外＋影片落到下方等待位；reveal＝滑入（同 setWorksPanelState 反向）。
+  // hide＝把 active panel 字卡藏進遮罩外＋影片（含 playlist）藏到遮罩外；reveal＝滑入（同 setWorksPanelState 反向）。
+  // 方向四向隨機、每次重抽（user 2026-11-21；影片原本固定從下）：影片＋playlist 同一個方向（同 cross slide 一組動），
+  // 遮罩＝.works-player-box／.works-playlist-list 自己的 overflow:hidden（兩軸都裁）
   const activeWorksPanel = () => activeWorks;
   window.SCCD_hideWorksActive = function () {
     if (typeof gsap === 'undefined') return;
@@ -656,7 +643,7 @@ export function initBFADivisionToggle() {
     const text  = panel.querySelector('[data-works-hl]');
     const video = worksVideoParts(panel);
     if (text)  { ensureCardMask(text); fitCardToText(text); gsap.set(text, revealHidden()); }
-    if (video) gsap.set(video, { yPercent: 110, xPercent: 0 });
+    if (video) gsap.set(video, revealHidden());
   };
   window.SCCD_revealWorksActive = function () {
     if (typeof gsap === 'undefined') return;
@@ -677,7 +664,7 @@ export function initBFADivisionToggle() {
   requestAnimationFrame(() => {
     initRotations();
     // setActive 一次同步桌面 + 手機 pill（divisionBtns 已含 .mobile-division-btn）
-    setActive('animation', randomColor(getCurrentStripColor()), randomRotation());
+    setActive('animation', randomColor(), randomRotation());
     showContent('animation', false);
   });
 
@@ -724,8 +711,8 @@ export function initBFADivisionToggle() {
     registerPageCleanup(() => { document.removeEventListener('touchstart', onStart); document.removeEventListener('touchend', onEnd); });
   }
 
-  // 離頁退場：works 區 active panel 的說明文字（含 playlist）clip-path 右→左收 + 影片往左滑出。
-  // 沿用本模組 works 切換的同一組常數/方向（手感一致）。works layout 已 init、且區塊在視窗內才跑。
+  // 離頁退場：works 區 active panel 的說明字卡、影片（＋playlist）各自四向隨機滑出遮罩（user 2026-11-21；影片原本固定往左）。
+  // 沿用本模組 works 切換的同一組常數（手感一致）。works layout 已 init、且區塊在視窗內才跑。
   // 手機也跑：grid-stack + clip 切換機制兩寬度共用（initWorksLayoutOnce 不分寬度），退場同理（2026-06-12 解除桌面限定）。
   registerPageExit(() => new Promise(resolve => {
     if (typeof gsap === 'undefined' || !worksLayoutInited) { resolve(); return; }
@@ -739,7 +726,7 @@ export function initBFADivisionToggle() {
     const video = worksVideoParts(activePanel);
     const tweens = [];
     if (text)  { ensureCardMask(text); tweens.push(gsap.to(text, { ...revealHidden(), duration: WORKS_ANIM_DUR, ease: EASE.wipe, overwrite: true })); }
-    if (video && video.length) tweens.push(gsap.to(video, { xPercent: -110, duration: WORKS_ANIM_DUR, ease: WORKS_VIDEO_EASE, overwrite: true }));
+    if (video && video.length) tweens.push(gsap.to(video, { ...revealHidden(), duration: WORKS_ANIM_DUR, ease: WORKS_VIDEO_EASE, overwrite: true }));
     if (!tweens.length) { resolve(); return; }
     let done = 0;
     tweens.forEach(t => t.eventCallback('onComplete', () => { if (++done >= tweens.length) resolve(); }));

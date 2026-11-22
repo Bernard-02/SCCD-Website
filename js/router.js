@@ -314,7 +314,7 @@ async function loadPage(route, search = '', fromUserNav = false) {
     const noSnap = ['generate', 'atlas', 'library', '404'].includes(route.page) || !main.querySelector('.snap-zone');
     document.documentElement.classList.toggle('snap-mandatory', !noSnap);
     document.documentElement.classList.remove('snap-proximity');
-    // about + alumni 用寬封鎖綫（section-title-strip width:calc(50vw+) 會 overflow viewport 右側）
+    // about + alumni：原為寬封鎖綫（width:calc(50vw+) 會 overflow viewport 右側）；封鎖綫 2026-11-21 全拿掉，overflowX 先留著沒拆（其他元素有沒有溢出沒逐項驗）
     // faculty 手機 hero banner width:108vw + rotate(-5°) 兩側溢出 viewport
     // activities 手機 .activities-section-bar negative margin 延伸到 viewport 邊 + active list-item
     //   gallery thumbnail / list-content 某些情況可能溢出 → x 軸偶爾可滑（user 反饋 2026-05-26）

@@ -71,13 +71,7 @@ html {
   #resources, #history { scroll-margin-top: 178px; }
 }
 
-/* about 封鎖綫（.section-title-strip）直向手機不渲染；data-anchor 限定 about 四條（alumni 不受影響）；
-   矮橫向由 landscape.css 各自處理 */
 @media (max-width: 767px) and (orientation: portrait) {
-  .section-title-strip:is([data-anchor="class"], [data-anchor="works"], [data-anchor="resources"], [data-anchor="history"]) {
-    display: none;
-  }
-
   /* 每屏自己負責上下空白（user 2026-10-27「一勞永逸、不用每支手機測」）：
      ① 落點一律貼 section 頂（scroll-margin 0）＝畫面頂看到的是這屏自己，不是上一屏的尾巴；
      ② header 帶的空白由 section 自己的 padding-top 留：值＝原落點（92；resources/history 90）＋原 pt，
@@ -138,10 +132,6 @@ html {
     padding-top: 100px; /* 同上：補回 100px 框景 */
   }
   #class-works-area { padding-bottom: 0; }
-
-  /* 落點 −100 → 0，strip 補 +100px 保持 viewport 位置（!important 蓋 inline top:15vh） */
-  #class .section-title-strip,
-  #works .section-title-strip { top: calc(15vh + 100px) !important; }
 
   #resources { height: 100svh; }
 

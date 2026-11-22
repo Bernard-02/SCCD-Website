@@ -117,7 +117,7 @@ body.page-alumni .list-header.active {
   font-weight: var(--font-weight-bold);
   color: var(--color-black);
   text-decoration: none;
-  /* 每個文字 box 自己白底：擋掉背後 section-title-strip 的彩色斜帶，文字才看得清 */
+  /* 每個文字 box 自己白底：原本是擋背後封鎖綫的彩色斜帶；封鎖綫 2026-11-21 拿掉後照留——字寫死黑，mode2 黑底靠它才看得到 */
   background: var(--color-white);
   padding: var(--card-pad-s);
   width: fit-content;

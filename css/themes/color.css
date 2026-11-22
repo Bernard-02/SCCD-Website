@@ -120,8 +120,7 @@ body.mode-color .lb-video-ink-bg {
 }
 
 /* ===== 三原色 highlight bg → strict B/W ===== */
-/* timeline-card-inner → strict B/W：bg=theme-fg（字見 Typography 段；.bg-black era 卡另有反向規則）。
-   section-title-strip outer 不加 bg（疊色會形成色帶），只讓內層 [data-section-title] chip 翻 B/W */
+/* timeline-card-inner → strict B/W：bg=theme-fg（字見 Typography 段；.bg-black era 卡另有反向規則） */
 body.mode-color .timeline-card-inner {
   background-color: var(--theme-fg) !important;
 }
@@ -202,12 +201,6 @@ body.mode-color [data-works-hl] *,
 body.mode-color [data-hero-hl][data-hero-hl],
 body.mode-color [data-hero-hl][data-hero-hl] * {
   color: var(--theme-fg-inverse) !important;
-}
-
-/* section-title-strip outer 透明 → 字仍用 fg */
-body.mode-color .section-title-strip,
-body.mode-color .section-title-strip * {
-  color: var(--theme-fg) !important;
 }
 
 /* timeline-card-inner 底為 theme-fg → 字翻 fg-inverse */
@@ -938,16 +931,5 @@ body.mode-color #mobile-division-nav .section-nav-btn:not(.active) .anchor-nav-i
 }
 body.mode-color #mobile-division-nav .section-nav-btn.active .anchor-nav-inner {
   background: var(--theme-fg) !important;
-  color: var(--theme-fg-inverse) !important;
-}
-
-/* ===== 封鎖綫 [data-section-title] chip → strict B/W =====
-   JS inline accent（同 [data-*-hl] 處理）；`[data-section-title] *` 後出、蓋過上方 `.section-title-strip *` color=fg */
-body.mode-color [data-section-title] {
-  background: var(--theme-fg) !important;
-}
-
-body.mode-color [data-section-title],
-body.mode-color [data-section-title] * {
   color: var(--theme-fg-inverse) !important;
 }

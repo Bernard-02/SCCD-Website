@@ -290,17 +290,6 @@ export function initAnchorNav({ reveal = false } = {}) {
       }
     });
 
-    // 觸發對應 anchor 的封鎖綫 replay（顏色跟 nav 同步）
-    // 每個 anchor 有自己的 strip（透過 data-anchor="xxx" 對應），不共用
-    // 如果顏色跟上次一樣，則不重跑動畫（避免無意義閃動）
-    const strip = document.querySelector(`.section-title-strip[data-anchor="${id}"]`);
-    if (strip && typeof strip._replayReveal === 'function') {
-      if (strip._lastReplayColor !== color) {
-        strip._lastReplayColor = color;
-        strip._replayReveal(color);
-      }
-    }
-
     // about 浮動多邊形層掛 section 切換 morph（無 strip 的頁面走事件；alumni 等無人監聽時 no-op）
     // click=force：點擊導航（含同顆重點）每次都 morph；scroll-spy 連環 activation 由監聽端 coalesce
     document.dispatchEvent(new CustomEvent('anchornav:active', { detail: { id, click: force } }));

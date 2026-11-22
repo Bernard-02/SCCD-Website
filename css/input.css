@@ -49,14 +49,6 @@
 
 /* 4. Custom Base Styles */
 @layer base {
-  /* 封鎖綫預設隱藏；anchor-nav active 切換時才 reveal（section-banner-reveal.js）
-     will-change: transform 強制永久 layer：JS inline translateZ(0) 是弱 hint，bg-color transition 期間會臨時 promote/demote
-     → sub-pixel re-round 讓封鎖綫偏移幾 px 再回正 */
-  [data-section-title] {
-    clip-path: inset(0 100% 0 0);
-    will-change: transform;
-  }
-
   /* About 浮動 RGB 多邊形層（floating-polygons.js）：mode1 multiply / mode2 screen，交疊處自然混色；
      mode3 XOR 填色：每形實心填 --theme-fg-inverse，交疊處 mask 互減 → 透出背景色
      ⚠️ z-0 背景層：about 各 section 不能有 bg-white（會整片蓋掉此層） */

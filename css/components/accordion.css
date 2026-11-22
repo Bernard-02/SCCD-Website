@@ -186,7 +186,7 @@
     height: 100%;
     overflow: hidden;
   }
-  /* 旋轉卡內圖片邊緣鋸齒：paint 路徑對旋轉祖先內的 overflow 裁切圖不做 AA → 切成永久 layer 交給 compositor edge-AA（同 input.css [data-section-title]）
+  /* 旋轉卡內圖片邊緣鋸齒：paint 路徑對旋轉祖先內的 overflow 裁切圖不做 AA → 切成永久 layer 交給 compositor edge-AA
      桌面限定：手機 carousel 卡不旋轉，省 layer 記憶體 */
   @media (min-width: 768px) {
     .colored-accordion .res-switcher { will-change: transform; }
