@@ -22,20 +22,21 @@ let _formerPromise = null;
 
 // image / placeholder 欄位深取成 { filename_disk }（見下方 fetch 的 fields）→ CloudFront URL（cdnUrl；原檔、不套
 // on-the-fly transform——弱機現場轉檔會 504，webp 靠離線轉檔）。代用 logo 空＝null（下游用 null 判斷）。
-// 老師本人從人名庫選（person M2O）；職稱／職級、現職是「職稱庫或單位庫」的混合清單（M2A，舊資料兩種混填、照順序保留）
-// → 攤回舊 shape（nameEn…／titles[{titleEn,titleZh}]／occupations[{occupationEn,occupationZh,country}]），下游不動。
-// 單位才有國家（現職那筆有國家＝單位，卡片照舊加「（國家）」）。
+// 老師本人從人名庫選（person M2O）。職稱分兩欄（user 2026-11-22）：校內職級（internalTitles）＝手打清單（教授、主任、執行秘書…，
+// 不從職業庫選）→ titles；校外職業/單位（occupationItems）＝「職業庫或單位庫」的混合清單（M2A，照順序）→ occupations。
+// 攤回舊 shape（nameEn…／titles[{titleEn,titleZh}]／occupations[{occupationEn,occupationZh,country}]），下游不動。
+// 單位才有國家（那筆有國家＝單位，卡片加「（國家）」）。
 const MIXED = f => `${f}.sort,${f}.collection,${f}.item:job_titles.nameEn,${f}.item:job_titles.nameZh,${f}.item:organizations.nameEn,${f}.item:organizations.nameZh,${f}.item:organizations.country`;
-const PERSON_FIELDS = `person.nameEn,person.nameZh,person.akaEn,person.akaZh,person.country,${MIXED('titleItems')},${MIXED('occupationItems')}`;
+const PERSON_FIELDS = `internalTitles,person.nameEn,person.nameZh,person.akaEn,person.akaZh,person.country,${MIXED('occupationItems')}`;
 const mixed = rows => (rows || []).filter(r => r?.item && typeof r.item === 'object').sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
   .map(r => ({ en: r.item.nameEn || '', zh: r.item.nameZh || '', country: r.collection === 'organizations' ? r.item.country || '' : '' }));
 function fromPool(r) {
   const p = r.person || {};
   return {
     nameEn: p.nameEn || '', nameZh: p.nameZh || '', akaEn: p.akaEn || '', akaZh: p.akaZh || '', country: p.country || '',
-    titles: mixed(r.titleItems).map(t => ({ titleEn: t.en, titleZh: t.zh })),
+    titles: (r.internalTitles || []).filter(t => t?.titleEn || t?.titleZh).map(t => ({ titleEn: t.titleEn || '', titleZh: t.titleZh || '' })),
     occupations: mixed(r.occupationItems).map(o => ({ occupationEn: o.en, occupationZh: o.zh, country: o.country })),
-    person: undefined, titleItems: undefined, occupationItems: undefined,
+    person: undefined, internalTitles: undefined, occupationItems: undefined,
   };
 }
 
@@ -84,10 +85,10 @@ async function _fetchFormerFacultyData() {
   if (!rows.length) throw new Error('empty');
   return rows.map(raw => {
     const r = { id: raw.id, sort: raw.sort, ...fromPool(raw) };
-    const t = r.titles[0] || {};
+    const o = r.occupations[0] || {};   // 離職的職稱＝校外職業/單位第一筆（校內職級是在職時的，World 不用）
     // akaEn/akaZh：離職教師別名（在職教師不帶進前台，只 atlas 離職者以括號顯示；同 guest aka 規則）
-    // country＝老師本人國家（頂層欄，同在職 row）；titleCountry＝職稱（單位）國家，舊資料還掛在 titles 上
-    return { id: r.id, sort: r.sort, nameEn: r.nameEn || '', nameZh: r.nameZh || '', akaEn: r.akaEn || '', akaZh: r.akaZh || '', titleEn: t.titleEn || '', titleZh: t.titleZh || '', titleCountry: t.country || '', country: r.country || '' };
+    // country＝老師本人國家（頂層欄，同在職 row）；titleCountry＝職稱是單位時的國家
+    return { id: r.id, sort: r.sort, nameEn: r.nameEn || '', nameZh: r.nameZh || '', akaEn: r.akaEn || '', akaZh: r.akaZh || '', titleEn: o.occupationEn || '', titleZh: o.occupationZh || '', titleCountry: o.country || '', country: r.country || '' };
   });
 }
 

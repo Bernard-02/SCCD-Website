@@ -30,6 +30,8 @@ function groupOf(k) {
   if (k === 'about.group.bfa' || k.startsWith('about.program.')) return 'about programs detail';
   if (k.startsWith('about.')) return 'about';
   if (k.startsWith('error.')) return '404';
+  if (k.startsWith('faculty.dept.')) return 'faculty programs';
+  if (k.startsWith('faculty.')) return 'faculty types';
   return k.split('.')[0];
 }
 

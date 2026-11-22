@@ -256,19 +256,17 @@ function applyNaturalAspect(img) {
 
 /**
  * 取得 card 顯示用的 title pair（中英）— 三種 type 共用 titles[] 形狀。
- * 兼任的公司/身份 + 校內職稱（如「兼任講師」）都存在同一個 titles[] repeater 裡（多筆），
- * 順序由後台編輯者在 GUI 拖排（不在前台寫死順序）。
+ * 兼任＝校內職級（多半空）後面接校外職業/單位（user 2026-11-22 兩欄分開），順序由後台編輯者在 GUI 拖排。
  * 兼任卡片外部最多顯示前 2 組（完整清單在 slide-in，讀 data.titles 不經此函式）。
  */
 function pickCardTitles(item) {
   const pairs = (item.titles || []).map(t => ({ en: t.titleEn || '', zh: t.titleZh || '' }));
   if (item.type !== 'parttime') return pairs;
-  // 兼任副標是單位＝後面加（國家），是職業＝不加（user 2026-11-16）。後台沒有「單位／職業」欄，分法同 atlas：
-  // occupations 同名那筆有填國家＝單位。格式全站同一（country-names.js withCountry：只有一種語言＝國碼國名並排）
-  return pairs.slice(0, 2).map(p => {
-    const code = (item.occupations || []).find(o => o.country && (o.occupationEn || '') === p.en && (o.occupationZh || '') === p.zh)?.country;
-    return code ? withCountry(code, p.en, p.zh) : p;
-  });
+  // 單位（有國家）＝後面加（國家），職業＝不加（user 2026-11-16）。格式全站同一（country-names.js withCountry）
+  const occ = (item.occupations || []).map(o => o.country
+    ? withCountry(o.country, o.occupationEn || '', o.occupationZh || '')
+    : { en: o.occupationEn || '', zh: o.occupationZh || '' });
+  return [...pairs, ...occ].slice(0, 2);
 }
 
 // 多職稱 → 每 pair 一組（組間留 xs 間距）；en/zh 各一行，包 marquee inner 供溢出時 hover 跑動。

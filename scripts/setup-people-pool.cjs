@@ -1,4 +1,4 @@
-// 人名庫／單位庫／職稱庫（user 2026-11-17）：後台 people（人名）、organizations（單位）、job_titles（職稱）三個 pool＝
+// 人名庫／單位庫／職業庫（user 2026-11-17）：後台 people（人名）、organizations（單位）、job_titles（職稱）三個 pool＝
 // 全站人名／單位／職稱的唯一來源，其他地方一律從 pool 選（user「只有那三個資料庫的 data 才是選取，剩下的都是 key 的」）。
 // 本腳本把一個 collection 的舊欄位（JSON repeater／打字欄）搬成「從 pool 選」，形狀看 SPEC：
 //   credits＝講者類（人＋這一場的職稱／單位）：<col>.people → <col>_people（item／person／sort／titles／orgs）
@@ -8,10 +8,10 @@
 //   org    ＝一列就是一個單位（world 四張表）：<col>.org（M2O）；給 pool／field＝改指別的庫
 //            （報導的媒體：library_press.media → 媒體庫 media_outlets，user 2026-11-19）
 //   person ＝一列就是一個人（師資）：<col>.person（M2O）
-//   mixed  ＝職稱、單位混在同一個有順序的清單（師資的職稱／職級、現職）：<col>.<alias>（M2A → 職稱庫或單位庫）
-//            → <junction>（parent／collection／item／sort）；職稱庫有的當職稱，其餘當單位
-// 舊 guests 的 orgs 裡混著職稱（Artist／Designer…）：名字跟職稱庫裡某一筆一樣的就當職稱搬，其餘當單位。
-// 先 --dry：「沒有國家的新單位」多半是職稱 → 先在後台職稱庫加上再真的跑。
+//   mixed  ＝職稱、單位混在同一個有順序的清單（師資的職稱／職級、現職）：<col>.<alias>（M2A → 職業庫或單位庫）
+//            → <junction>（parent／collection／item／sort）；職業庫有的當職稱，其餘當單位
+// 舊 guests 的 orgs 裡混著職稱（Artist／Designer…）：名字跟職業庫裡某一筆一樣的就當職稱搬，其餘當單位。
+// 先 --dry：「沒有國家的新單位」多半是職稱 → 先在後台職業庫加上再真的跑。
 // 安全版：表／欄位／關聯／權限已存在就跳過；已搬過的列不重搬；pool 已有同名的直接沿用、不改它。
 // 舊欄位只藏不刪（前台上線新版前舊站還在讀）；確定上線後 --drop-legacy 刪掉（先自動備份成 JSON）。
 //
@@ -46,8 +46,9 @@ const SPEC = {
   atlas_industry: [worldOrg('nameEn', 'nameZh')],
   faculty: [
     { kind: 'person', label: '老師', hide: ['nameEn', 'nameZh', 'akaEn', 'akaZh', 'country'] },
+    // titleItems 已退場（2026-11-22 改手打「校內職級」internalTitles，見 setup-faculty-titles.cjs）：faculty 只剩 --drop-legacy 可跑，重跑會把它建回來
     { kind: 'mixed', src: 'titles', alias: 'titleItems', junction: 'faculty_title_items', label: '職稱／職級', en: 'titleEn', zh: 'titleZh', hide: ['titles'] },
-    { kind: 'mixed', src: 'occupations', alias: 'occupationItems', junction: 'faculty_occupation_items', label: '現職', en: 'occupationEn', zh: 'occupationZh', hide: ['occupations'] },
+    { kind: 'mixed', src: 'occupations', alias: 'occupationItems', junction: 'faculty_occupation_items', label: '校外職業/單位', en: 'occupationEn', zh: 'occupationZh', hide: ['occupations'] },
   ],
 }[COL] || [{ kind: 'credits', src: 'guests', label: '講者／來賓', hide: GUEST_HIDE }];
 
@@ -129,14 +130,14 @@ const asPerson = g => ({ nameEn: norm(g.nameEn), nameZh: norm(g.nameZh), akaEn: 
   const country = { field: 'country', type: 'string', meta: { interface: 'select-dropdown', options: { choices: countryOpts.choices || [], allowNone: true }, display: 'labels', width: 'half', translations: zh('國家') }, schema: {} };
   const poolNote = n => `全站${n}的唯一來源：其他地方都從這裡選，沒有才新增（新增的會自動加進這裡）`;
 
-  console.log('1) 人名庫／單位庫／職稱庫');
+  console.log('1) 人名庫／單位庫／職業庫');
   await ensureCollection('people', { icon: 'person', translations: zh('人名庫'), display_template: '{{nameZh}} {{nameEn}}', note: poolNote('人名') }, [
     text('nameEn', '英文名'), text('nameZh', '中文名'), text('akaEn', 'AKA（英）'), text('akaZh', 'AKA（中）'), country,
     { field: 'isAlumni', type: 'boolean', meta: { interface: 'boolean', width: 'half', translations: zh('系友') }, schema: { default_value: false } }, usedInGroup,
   ]);
   await ensureCollection('organizations', { icon: 'domain', translations: zh('單位庫'), display_template: '{{nameZh}} {{nameEn}}', note: poolNote('單位') }, [text('nameEn', '英文名'), text('nameZh', '中文名'), country, usedInGroup]);
   await ensureCollection('media_outlets', { icon: 'newspaper', translations: zh('媒體庫'), display_template: '{{nameZh}} {{nameEn}}', note: poolNote('媒體') }, [text('nameEn', '英文名'), text('nameZh', '中文名'), country, usedInGroup]);
-  await ensureCollection('job_titles', { icon: 'badge', translations: zh('職稱庫'), display_template: '{{nameZh}} {{nameEn}}', note: poolNote('職稱') }, [text('nameEn', '英文名'), text('nameZh', '中文名')]);
+  await ensureCollection('job_titles', { icon: 'badge', translations: zh('職業庫'), display_template: '{{nameZh}} {{nameEn}}', note: poolNote('職稱') }, [text('nameEn', '英文名'), text('nameZh', '中文名')]);
 
   console.log(`2) ${COL}（${colLabel}）改從 pool 選`);
   const sortOf = async f => (await get(`/fields/${COL}/${f}`))?.meta?.sort;  // 新欄位放在舊欄位的位置
@@ -155,7 +156,7 @@ const asPerson = g => ({ nameEn: norm(g.nameEn), nameZh: norm(g.nameZh), akaEn: 
         for (const [sub, pool, f, label, n] of [['titles', 'job_titles', 'title', '這一場的職稱', 5], ['orgs', 'organizations', 'org', '這一場的單位', 6]]) {
           const JX = `${J}_${sub}`;
           await ensureCollection(JX, { hidden: true, group: COL, icon: 'import_export' }, [fk('credit', '出場紀錄'), fk(f, label), sortField]);
-          await ensureField(J, m2m(sub, label, `{{${f}.nameZh}} {{${f}.nameEn}}`, { sort: n, note: PICK_NOTE(pool === 'job_titles' ? '職稱庫' : '單位庫') }));
+          await ensureField(J, m2m(sub, label, `{{${f}.nameZh}} {{${f}.nameEn}}`, { sort: n, note: PICK_NOTE(pool === 'job_titles' ? '職業庫' : '單位庫') }));
           await ensureRelation({ collection: JX, field: 'credit', related_collection: J, meta: { one_field: sub, junction_field: f, sort_field: 'sort', one_deselect_action: 'delete' }, schema: { on_delete: 'CASCADE' } });
           await ensureRelation({ collection: JX, field: f, related_collection: pool, meta: { one_field: null, junction_field: 'credit', one_deselect_action: 'nullify' }, schema: { on_delete: 'RESTRICT' } });
           publicCols.push(JX);
@@ -188,7 +189,7 @@ const asPerson = g => ({ nameEn: norm(g.nameEn), nameZh: norm(g.nameZh), akaEn: 
       await ensureField('people', reverse(COL, colLabel, 'o2m', '{{person.nameZh}} {{person.nameEn}}'));
       await ensureRelation({ collection: COL, field: 'person', related_collection: 'people', meta: { one_field: COL, one_deselect_action: 'nullify' }, schema: { on_delete: 'RESTRICT' } });
     } else if (s.kind === 'mixed') {
-      // M2A：一個有順序的清單，每一筆是職稱庫或單位庫的一筆（舊資料兩種混填、順序有意義）
+      // M2A：一個有順序的清單，每一筆是職業庫或單位庫的一筆（舊資料兩種混填、順序有意義）
       const pkType = (await get(`/fields/${COL}/id`))?.type || 'uuid';
       await ensureCollection(s.junction, { hidden: true, group: COL, icon: 'import_export' }, [
         { field: 'parent', type: pkType, meta: { hidden: true }, schema: { is_nullable: true } },
@@ -198,7 +199,7 @@ const asPerson = g => ({ nameEn: norm(g.nameEn), nameZh: norm(g.nameZh), akaEn: 
       ]);
       await ensureField(COL, { field: s.alias, type: 'alias', meta: {
         special: ['m2a'], interface: 'list-m2a', sort: await sortOf(s.src), width: 'full', translations: zh(s.label),
-        note: '按「Add Existing」選職稱庫或單位庫再搜尋；找不到才「Create New」（會自動加進那個庫）。可拖曳排順序',
+        note: '按「Add Existing」選職業庫或單位庫再搜尋；找不到才「Create New」（會自動加進那個庫）。可拖曳排順序',
         options: { enableCreate: true, enableSelect: true },
       } });
       await ensureRelation({ collection: s.junction, field: 'item', related_collection: null, meta: { one_allowed_collections: ['job_titles', 'organizations'], one_collection_field: 'collection', junction_field: 'parent' }, schema: null });
@@ -226,7 +227,7 @@ const asPerson = g => ({ nameEn: norm(g.nameEn), nameZh: norm(g.nameZh), akaEn: 
   const outlets = new Map((outletPool || []).map(o => [keyOf(o.nameEn, o.nameZh), { id: o.id, cur: o }]));
   const mapOf = s => s.pool === 'media_outlets' ? outlets : orgs;
   const titles = new Map((titlePool || []).map(t => [keyOf(t.nameEn, t.nameZh), { id: t.id }]));
-  const isTitle = o => titles.has(keyOf(o.en, o.zh));  // 舊資料裡混在單位欄的職稱：只認職稱庫已有的，其餘一律當單位
+  const isTitle = o => titles.has(keyOf(o.en, o.zh));  // 舊資料裡混在單位欄的職稱：只認職業庫已有的，其餘一律當單位
   const conflicts = [];
   const want = (map, key, data, label) => {
     const hit = map.get(key);
@@ -257,11 +258,11 @@ const asPerson = g => ({ nameEn: norm(g.nameEn), nameZh: norm(g.nameZh), akaEn: 
     if (s.kind === 'credits') orgsOf(x).filter(o => !isTitle(o)).forEach(o => wantOrg(o));   // 不直接傳 wantOrg：forEach 的 index 會變成第二個參數
   })));
   const newPeople = [...people.values()].filter(v => v.data), newOrgs = [...orgs.values()].filter(v => v.data), newOutlets = [...outlets.values()].filter(v => v.data);
-  console.log(`  要搬 ${SPEC.map((s, i) => `${s.label} ${work[i].length} 列`).join('、')}；人名庫新增 ${newPeople.length}（已有 ${(pool || []).length}）、單位庫新增 ${newOrgs.length}（已有 ${(orgPool || []).length}）、職稱庫 ${(titlePool || []).length}（只沿用）${newOutlets.length ? `、媒體庫新增 ${newOutlets.length}（已有 ${(outletPool || []).length}）` : ''}`);
+  console.log(`  要搬 ${SPEC.map((s, i) => `${s.label} ${work[i].length} 列`).join('、')}；人名庫新增 ${newPeople.length}（已有 ${(pool || []).length}）、單位庫新增 ${newOrgs.length}（已有 ${(orgPool || []).length}）、職業庫 ${(titlePool || []).length}（只沿用）${newOutlets.length ? `、媒體庫新增 ${newOutlets.length}（已有 ${(outletPool || []).length}）` : ''}`);
   const fills = [[people, 'people'], [orgs, 'organizations'], [outlets, 'media_outlets']].flatMap(([m, c]) => [...m.values()].filter(v => v.fill).map(v => ({ ...v, c })));
   if (fills.length) console.log(`  pool 已有、空欄位補上 ${fills.length} 筆：\n    ${fills.map(v => `${v.cur.nameEn} ${v.cur.nameZh} ${JSON.stringify(v.fill)}`).join('\n    ')}`);
   const noCountry = newOrgs.filter(v => !v.data.country);
-  if (noCountry.length) console.log(`  ⚠️ 沒有國家的新單位（多半是職稱；是的話先在後台職稱庫加上再跑）：\n    ${noCountry.map(v => `${v.data.nameEn} ${v.data.nameZh}`).join('\n    ')}`);
+  if (noCountry.length) console.log(`  ⚠️ 沒有國家的新單位（多半是職稱；是的話先在後台職業庫加上再跑）：\n    ${noCountry.map(v => `${v.data.nameEn} ${v.data.nameZh}`).join('\n    ')}`);
   if (conflicts.length) console.log(`  ⚠️ 同一個人／單位在不同地方寫法不同（pool 只能留一個，用第一次出現的）：\n    ${conflicts.join('\n    ')}`);
   const near = (map, label) => {  // 疑似同一個卻拼法不同（英文同中文不同或反之）＝合併候選
     const byEn = new Map(), byZh = new Map();
