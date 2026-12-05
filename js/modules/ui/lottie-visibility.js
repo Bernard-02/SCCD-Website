@@ -77,7 +77,9 @@ export function runLottieWhenVisible(anim) {
 }
 
 /**
- * logo 交給合成器轉，不讓 Lottie 逐幀畫——**預設關、試用開關**（user 2026-11-12「不影響 pc 的情況下調 iPad 效能」）。
+ * logo 交給合成器轉，不讓 Lottie 逐幀畫（user 2026-11-12「不影響 pc 的情況下調 iPad 效能」）。
+ * **預設：主輸入是觸控的裝置開、滑鼠的桌機關**（2026-12-04 起；手機量測 logo 單獨就佔 about 每幀 12～26ms（4 倍降速），
+ * 背景多邊形改 canvas 之後它是每幀最大的一項）。網址加 ?gpulogo=1 強制開、?gpulogo=0 強制關（同分頁有效）。
  * logo 的動畫只有三個群組各自等速繞中心轉（JSON＝三個 null layer 的 rotation，字母全靜態、掛在它們底下），Lottie 卻是每一幀
  * 在主執行緒改三十幾個 SVG 節點 → 每幀都要重算樣式／排版／重畫；頁面愈大（library 四萬節點）每畫一幀附帶的成本愈高，
  * 而且主執行緒一忙 logo 就跟著頓。開了之後：Lottie 畫好第 0 格 → 依群組把 SVG 拆成幾張疊著的 SVG、各掛 CSS rotate
@@ -86,16 +88,16 @@ export function runLottieWhenVisible(anim) {
  * - 角度由同一個起點時鐘推（animation-delay 負值）＝換 mode／開 lightbox 重載 logo 都接得上，不用再對 frame。
  * - 只認「群組等速繞定點轉、其餘全靜態」的檔；看不懂的結構直接不接手（照舊 Lottie）。
  *   ponytail: 只檢查圖層 transform，沒檢查 shape 內部有沒有動畫——現有四個 logo 檔都沒有，換檔若加了要補。
- * 為什麼先關著：headless Chrome 逐像素比過（靜止完全一樣；轉動中實心版只差邊緣半個像素的柔化，線框版的細線會變淡一點——
- * 合成器是拿點陣圖去轉），但 iOS 的合成器怎麼混色、轉起來多糊，這邊驗不到。網址加 ?gpulogo=1 開（同分頁有效）、?gpulogo=0 關；
- * 實機看過沒問題再把下面的預設改成 SCCDHelpers.isCoarsePointer()。
+ * 驗過的範圍：headless Chrome 逐像素比過（靜止完全一樣；轉動中實心版只差邊緣半個像素的柔化，線框版的細線會變淡一點——
+ * 合成器是拿點陣圖去轉）。iOS 的合成器怎麼混色、轉起來多糊，這邊驗不到＝要實機看；有問題用 ?gpulogo=0 對照、或把下面的預設改回 false。
  */
-let gpuLogo = false;
+let gpuLogo = SCCDHelpers.isCoarsePointer();
 try {
   const q = new URLSearchParams(location.search).get('gpulogo');
   if (q !== null) sessionStorage.setItem('sccd-gpulogo', q);
-  gpuLogo = sessionStorage.getItem('sccd-gpulogo') === '1';
-} catch (e) { /* 讀不到 storage＝維持關 */ }
+  const forced = sessionStorage.getItem('sccd-gpulogo');
+  if (forced !== null) gpuLogo = forced === '1';
+} catch (e) { /* 讀不到 storage＝照預設 */ }
 
 let spinEpoch = 0;
 const TRANSFORM_KEYS = ['p', 'a', 's', 'r', 'o'];

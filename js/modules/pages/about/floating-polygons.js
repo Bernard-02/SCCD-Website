@@ -5,44 +5,43 @@ import { DUR, EASE } from '../../ui/motion.js';
 /**
  * About 浮動 RGB 多邊形層（取代舊封鎖綫）
  *
- * - 三個形狀一色一個（綠/粉/藍），滿版 fixed SVG 疊層；形狀=3~8 邊多邊形或圓（1/4 機率）
- * - mode1 multiply / mode2 screen：交疊處自然混色（pathfinder 觀感）——blend 規則在 input.css
+ * - 三個形狀一色一個（綠/粉/藍），畫在一張滿版 fixed 的 WebGL canvas 上；形狀=3~8 邊多邊形或圓（1/4 機率）
+ * - mode1 multiply / mode2 screen：交疊處自然混色（pathfinder 觀感）
  * - mode3 XOR 填色（2026-08-11 由 stroke 線框改）：每形實心填 --theme-fg-inverse（與內文反色，突出主色元件），
- *   mask 減去另外兩形 → 交疊區透明、透出背景色；分開即還原
+ *   只畫「恰好一形蓋到」的地方 → 交疊區透明、透出背景色；分開即還原
  * - 漂浮：heading 隨 sin 緩慢轉向 → 曲線路徑
  * - 反彈：形狀「中點」碰到視窗邊界就反射 heading 彈回（不 wrap、不從對側進來）
  * - section / division tab 切換（anchornav:active）→ 邊數/大小 morph + 移動方向隨機重擲
+ *
+ * 為什麼畫在 canvas（2026-12-04 手機效能量測；原本是三張滿版 SVG＋mix-blend-mode）：SVG 版每一幀改 <path> 的 transform 屬性
+ * ＝整頁的樣式→排版→繪製紀錄→合成層整理每幀重跑一次（4 倍降速每幀多 5～12ms、Vision 區主執行緒直接滿載）。canvas 每幀只有
+ * 幾十個 GL 呼叫、不碰 DOM＝每幀多 1～2ms。試過「每形一張小 SVG、CSS transform 搬」：Chrome 照樣每幀整理合成層（多 2.5～6ms），
+ * 三形之間的混色還得靠合成器的 mix-blend-mode（各家實作不一）→ 混色乾脆在 canvas 裡自己算
  */
 
-// 幾何用 <path> 8 段三次貝茲（不是 polygon）：圓＝標準 kappa 弧＝**真圓**（user 2026-08-10
-// 打回 24 邊形近似圓）；多邊形＝直線段（控制點取弦上 1/3、2/3 共線）。段數固定 → d 字串
-// 數字個數恆定（2+8×6=50），GSAP attr tween 才能圓↔多邊形互 morph
+// 幾何＝8 段三次貝茲的控制點（不是多邊形頂點）：圓＝標準 kappa 弧＝**真圓**（user 2026-08-10
+// 打回 24 邊形近似圓）；多邊形＝直線段（控制點取弦上 1/3、2/3 共線）。段數固定＝每個形狀都是 48 個數字，
+// 圓↔多邊形才能逐個數字內插 morph。畫的時候每段再切 STEPS 段直線（共 192 邊：3 倍螢幕上半徑 600px 的圓，弦離弧不到 0.1px。
+// 64 邊試過＝0.7px，圓看得出一段一段）
 const SEGS = 8;
 const KAPPA = (4 / 3) * Math.tan(Math.PI / (2 * SEGS)); // 45° 弧控制點距 ≈ 0.2652R
-const NS = 'http://www.w3.org/2000/svg';
+const STEPS = 24;
+const FAN = 2 + SEGS * STEPS;   // 一個形狀的 TRIANGLE_FAN 頂點數：扇心＋起點＋192
 
-function el(name, attrs = {}) {
-  const n = document.createElementNS(NS, name);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
-  return n;
-}
-
-const f = (n) => n.toFixed(1);
-
-// sides 邊形（中心 0,0；角度/半徑抖動讓形狀不規則）；sides=0 代表真圓。回傳 8 段貝茲的 d 字串
-function genShapeD(sides, R) {
-  /** @type {{p:[number,number], c1:[number,number], c2:[number,number]}[]} 每段的終點與兩控制點（起點=上一段終點） */
-  const segs = [];
+// sides 邊形（中心 0,0；角度/半徑抖動讓形狀不規則）；sides=0 代表真圓。
+// 回傳 8 段貝茲：每段 [c1x, c1y, c2x, c2y, px, py]（兩個控制點＋終點；起點=上一段終點）
+function genShape(sides, R) {
+  const out = new Float32Array(SEGS * 6);
+  const put = (i, c1, c2, p) => out.set([c1[0], c1[1], c2[0], c2[1], p[0], p[1]], i * 6);
   if (!sides) {
     const r = R * 0.92;
     for (let i = 0; i < SEGS; i++) {
       const a0 = (i / SEGS) * Math.PI * 2;
       const a1 = ((i + 1) / SEGS) * Math.PI * 2;
-      segs.push({
-        c1: [Math.cos(a0) * r - Math.sin(a0) * KAPPA * r, Math.sin(a0) * r + Math.cos(a0) * KAPPA * r],
-        c2: [Math.cos(a1) * r + Math.sin(a1) * KAPPA * r, Math.sin(a1) * r - Math.cos(a1) * KAPPA * r],
-        p:  [Math.cos(a1) * r, Math.sin(a1) * r],
-      });
+      put(i,
+        [Math.cos(a0) * r - Math.sin(a0) * KAPPA * r, Math.sin(a0) * r + Math.cos(a0) * KAPPA * r],
+        [Math.cos(a1) * r + Math.sin(a1) * KAPPA * r, Math.sin(a1) * r - Math.cos(a1) * KAPPA * r],
+        [Math.cos(a1) * r, Math.sin(a1) * r]);
     }
   } else {
     const verts = [];
@@ -54,16 +53,161 @@ function genShapeD(sides, R) {
     const at = (i) => verts[Math.floor((i * sides) / SEGS) % sides];
     for (let i = 0; i < SEGS; i++) {
       const a = at(i), b = at(i + 1);
-      segs.push({
-        c1: [a[0] + (b[0] - a[0]) / 3, a[1] + (b[1] - a[1]) / 3],
-        c2: [a[0] + (b[0] - a[0]) * 2 / 3, a[1] + (b[1] - a[1]) * 2 / 3],
-        p:  b,
-      });
+      put(i,
+        [a[0] + (b[0] - a[0]) / 3, a[1] + (b[1] - a[1]) / 3],
+        [a[0] + (b[0] - a[0]) * 2 / 3, a[1] + (b[1] - a[1]) * 2 / 3],
+        b);
     }
   }
-  const start = segs[SEGS - 1].p;
-  return `M ${f(start[0])} ${f(start[1])} ` +
-    segs.map(s => `C ${f(s.c1[0])} ${f(s.c1[1])} ${f(s.c2[0])} ${f(s.c2[1])} ${f(s.p[0])} ${f(s.p[1])}`).join(' ') + ' Z';
+  return out;
+}
+
+// 貝茲 → 扇形頂點（扇心＝形狀中心：頂點本來就繞中心排一圈，三角不會互疊）。out 長度 FAN*2
+function tessellate(seg, out) {
+  out[0] = 0; out[1] = 0;
+  let x0 = seg[(SEGS - 1) * 6 + 4], y0 = seg[(SEGS - 1) * 6 + 5];
+  out[2] = x0; out[3] = y0;
+  let o = 4;
+  for (let i = 0; i < SEGS; i++) {
+    const k = i * 6, x1 = seg[k + 4], y1 = seg[k + 5];
+    for (let j = 1; j <= STEPS; j++) {
+      const t = j / STEPS, u = 1 - t, w0 = u * u * u, w1 = 3 * u * u * t, w2 = 3 * u * t * t, w3 = t * t * t;
+      out[o++] = w0 * x0 + w1 * seg[k] + w2 * seg[k + 2] + w3 * x1;
+      out[o++] = w0 * y0 + w1 * seg[k + 1] + w2 * seg[k + 3] + w3 * y1;
+    }
+    x0 = x1; y0 = y1;
+  }
+}
+
+// 一張 canvas＋最小的 WebGL：三個扇形先各自在 stencil 記一個 bit，再用全屏 quad 依 mode 上色。
+// 拿不到 WebGL（極少數）＝ok false，呼叫端整層不畫
+function createRenderer(host) {
+  const canvas = document.createElement('canvas');
+  // 高用 100lvh 不用 100%：手機瀏覽器工具列收放會改 fixed 層的高，跟著重配畫布（整張 3 倍解析度的 buffer）太貴；
+  // 固定成工具列收起時的高，展開時多出來的那截藏在工具列後面
+  canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100vh;height:100lvh';
+  host.appendChild(canvas);
+  const colors = SCCDHelpers.ACCENT_COLORS.map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255));
+  const fans = new Float32Array(3 * FAN * 2);
+  const m3 = new Float32Array(9);
+  const IDENT = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  /** @type {WebGLRenderingContext|null} */
+  let gl = null;
+  let uM = null, uCol = null, W = 1, H = 1;
+  let blank = true;   // 上一幀是空的（三形都收著＝hero 上）：不用再清再畫
+
+  function resize() {
+    W = canvas.clientWidth || 1; H = canvas.clientHeight || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const w = Math.round(W * dpr), h = Math.round(H * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; blank = true; }
+    if (gl) gl.viewport(0, 0, w, h);
+  }
+  function setup() {
+    gl = /** @type {WebGLRenderingContext|null} */ (canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, stencil: true, depth: false, powerPreference: 'low-power' }));
+    if (!gl) return;
+    const g = gl;
+    const shader = (type, src) => { const o = g.createShader(type); g.shaderSource(o, src); g.compileShader(o); return o; };
+    const prog = g.createProgram();
+    g.attachShader(prog, shader(g.VERTEX_SHADER, 'attribute vec2 p; uniform mat3 m; void main() { gl_Position = vec4((m * vec3(p, 1.0)).xy, 0.0, 1.0); }'));
+    g.attachShader(prog, shader(g.FRAGMENT_SHADER, 'precision mediump float; uniform vec4 col; void main() { gl_FragColor = col; }'));
+    g.linkProgram(prog);
+    g.useProgram(prog);
+    uM = g.getUniformLocation(prog, 'm');
+    uCol = g.getUniformLocation(prog, 'col');
+    // 一個 buffer：三個扇形，最後 4 點是全屏 quad
+    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+    g.bufferData(g.ARRAY_BUFFER, (3 * FAN + 4) * 8, g.DYNAMIC_DRAW);
+    g.bufferSubData(g.ARRAY_BUFFER, 0, fans);
+    g.bufferSubData(g.ARRAY_BUFFER, 3 * FAN * 8, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]));
+    const loc = g.getAttribLocation(prog, 'p');
+    g.enableVertexAttribArray(loc);
+    g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
+    g.enable(g.STENCIL_TEST);
+    blank = true;
+    resize();
+  }
+  // 形狀座標 → clip space：同原本 SVG 的 translate(x y) rotate(rot) translate(a) scale(k) translate(-a)
+  //（縮放錨在形狀的一個角 a），再把畫面 px 換成 -1～1（y 朝下）
+  function matrix(s) {
+    const k = s.scale * s.gate, r = s.rot * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r);
+    const ox = s.ax * (1 - k), oy = s.ay * (1 - k);
+    const tx = ox * c - oy * sn + s.x, ty = ox * sn + oy * c + s.y;
+    m3[0] = 2 * k * c / W;   m3[1] = -2 * k * sn / H; m3[2] = 0;
+    m3[3] = -2 * k * sn / W; m3[4] = -2 * k * c / H;  m3[5] = 0;
+    m3[6] = 2 * tx / W - 1;  m3[7] = 1 - 2 * ty / H;  m3[8] = 1;
+    return m3;
+  }
+  function draw(shapes) {
+    if (!gl) return;
+    const g = gl;
+    const any = shapes.some(s => s.scale * s.gate > 0.001);
+    if (!any && blank) return;
+    blank = !any;
+    shapes.forEach((s, i) => {
+      if (!s.dirty) return;   // 形狀有變（出生／morph 中）才重切、重傳
+      s.dirty = false;
+      const sub = fans.subarray(i * FAN * 2, (i + 1) * FAN * 2);
+      tessellate(s.cur, sub);
+      g.bufferSubData(g.ARRAY_BUFFER, i * FAN * 8, sub);
+    });
+    g.stencilMask(0xff);
+    g.clearColor(0, 0, 0, 0);
+    g.clear(g.COLOR_BUFFER_BIT | g.STENCIL_BUFFER_BIT);
+    if (!any) return;
+    // ① 每形把自己蓋到的地方在 stencil 翻一個 bit（INVERT＝奇偶：morph 途中形狀凹進去、三角疊到也只算一次）
+    g.disable(g.BLEND);
+    g.colorMask(false, false, false, false);
+    g.stencilFunc(g.ALWAYS, 0, 0xff);
+    g.stencilOp(g.KEEP, g.KEEP, g.INVERT);
+    shapes.forEach((s, i) => {
+      g.stencilMask(1 << i);
+      g.uniformMatrix3fv(uM, false, matrix(s));
+      g.drawArrays(g.TRIANGLE_FAN, i * FAN, FAN);
+    });
+    // ② 全屏 quad 上色，只落在 stencil 對得上的地方
+    g.colorMask(true, true, true, true);
+    g.stencilMask(0);
+    g.stencilOp(g.KEEP, g.KEEP, g.KEEP);
+    g.uniformMatrix3fv(uM, false, IDENT);
+    const quad = () => g.drawArrays(g.TRIANGLE_STRIP, 3 * FAN, 4);
+    const mode = document.body.classList;
+    if (mode.contains('mode-color')) {
+      // XOR：只有「恰好這一形」蓋到的地方上色（另外兩個 bit 都是 0）。色＝--theme-fg-inverse：theme-toggle 每幀寫在 <html> 的
+      // inline（灰階 hex、跨亮暗門檻時 0.4 秒淡過去），直接讀 inline 不走 getComputedStyle＝不逼整頁重算樣式
+      const v = parseInt(document.documentElement.style.getPropertyValue('--theme-fg-inverse').trim().slice(1, 3), 16) / 255 || 0;
+      g.uniform4f(uCol, v, v, v, 1);
+      for (let i = 0; i < shapes.length; i++) { g.stencilFunc(g.EQUAL, 1 << i, 7); quad(); }
+      return;
+    }
+    const screen = mode.contains('mode-inverse');
+    g.enable(g.BLEND);
+    shapes.forEach((_, i) => {
+      g.stencilFunc(g.EQUAL, 1 << i, 1 << i);
+      g.uniform4f(uCol, colors[i][0], colors[i][1], colors[i][2], 1);
+      if (screen) {
+        g.blendFuncSeparate(g.ONE, g.ONE_MINUS_SRC_COLOR, g.ONE, g.ONE_MINUS_SRC_ALPHA);
+        quad();
+      } else {
+        // multiply 分兩筆：底下已經有別形的地方相乘、還空著的地方直接填（透明底拿去乘會變黑）
+        g.blendFuncSeparate(g.DST_COLOR, g.ZERO, g.ZERO, g.ONE);
+        quad();
+        g.blendFuncSeparate(g.ONE_MINUS_DST_ALPHA, g.ONE, g.ONE_MINUS_DST_ALPHA, g.ONE);
+        quad();
+      }
+    });
+  }
+  // 分頁丟到背景太久，瀏覽器會收走 GL context：回來時重建（頂點資料還在 fans 裡）
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); gl = null; });
+  canvas.addEventListener('webglcontextrestored', setup);
+  setup();
+  return {
+    ok: !!gl,
+    draw,
+    resize,
+    canvas,
+    destroy() { gl?.getExtension('WEBGL_lose_context')?.loseContext(); },   // 換頁就還：不等 GC，免得來回幾次撞到 context 數上限
+  };
 }
 
 // 每輪各自隨機抽 {圓,3~8邊}：允許兩個同形，只擋「三個全同」（user 2026-08-10 四調放寬）
@@ -79,45 +223,25 @@ export function initAboutPolygons() {
   const host = document.getElementById('about-polys');
   if (!host || typeof gsap === 'undefined') return;
 
-  // --- DOM：svg0 放共用 defs（幾何 + mask）與 mode3 XOR 層，三個 svg 各放一個 fill（各自成 blend 層）---
-  const svgs = SCCDHelpers.ACCENT_COLORS.map(() => el('svg'));
-  const defs = el('defs');
-  svgs[0].appendChild(defs);
-  const polys = SCCDHelpers.ACCENT_COLORS.map((_, i) => el('path', { id: `about-pg${i}` }));
-  polys.forEach(p => defs.appendChild(p));
-  SCCDHelpers.ACCENT_COLORS.forEach((_, i) => {
-    // mask = 全白 - 另外兩形：mode3 XOR 填色用——交疊處被雙方互減 → 透明透出背景
-    const mask = el('mask', { id: `about-pm${i}`, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: '100%', height: '100%' });
-    mask.appendChild(el('rect', { width: '100%', height: '100%', fill: '#fff' }));
-    SCCDHelpers.ACCENT_COLORS.forEach((_, j) => {
-      if (j === i) return;
-      mask.appendChild(el('use', { href: `#about-pg${j}`, fill: '#000' }));
-    });
-    defs.appendChild(mask);
-  });
-  SCCDHelpers.ACCENT_COLORS.forEach((color, i) => {
-    svgs[i].appendChild(el('use', { href: `#about-pg${i}`, class: 'poly-fill', fill: color }));
-  });
-  // mode3 XOR 層：每形實心填 --theme-fg、mask 挖掉與他形重疊處 → 交疊區透明透出背景色
-  const xor = el('g', { class: 'poly-xor' });
-  SCCDHelpers.ACCENT_COLORS.forEach((_, i) => {
-    xor.appendChild(el('use', { href: `#about-pg${i}`, mask: `url(#about-pm${i})` }));
-  });
-  svgs[0].appendChild(xor);
-  svgs.forEach(s => host.appendChild(s));
+  const renderer = createRenderer(host);
+  if (!renderer.ok) { renderer.canvas.remove(); return; }   // ponytail: 沒有 WebGL＝這層不畫（不留 SVG 版當備援）
 
   // --- 狀態：出生點聚在畫面中央附近，確保初始就互相疊加 ---
   // baseR 0.43×短邊（頂點半徑 0.72~1.0R）：三形合計約占畫面七成（user 2026-08-10 二調「到 70%」）
   const baseR = Math.min(window.innerWidth, window.innerHeight) * 0.43;
   const initSides = drawShapes();
-  const shapes = polys.map((polyEl, i) => {
+  const shapes = initSides.map((sides) => {
     const R = baseR * (0.85 + Math.random() * 0.35);
-    polyEl.setAttribute('d', genShapeD(initSides[i], R));
+    const cur = genShape(sides, R);
     const a0 = Math.random() * Math.PI * 2;
     return {
-      el: polyEl,
+      cur,            // 現在畫的形狀（8 段貝茲）；morph 中＝from→to 依 m 內插
+      from: cur,
+      to: cur,
+      m: 1,
+      dirty: true,    // cur 變了＝renderer 要重切、重傳頂點
       R,
-      sides: initSides[i],
+      sides,
       ax: Math.cos(a0) * R * 0.85, // 縮放錨點（形狀的「一個角」）：gate 收展與換形都從這個角縮/長
       ay: Math.sin(a0) * R * 0.85,
       x: window.innerWidth / 2 + (Math.random() - 0.5) * R * 1.6,
@@ -257,17 +381,24 @@ export function initAboutPolygons() {
       else if (s.x > W) { s.x = W; s.heading = Math.PI - s.heading; }
       if (s.y < 0)      { s.y = 0; s.heading = -s.heading; }
       else if (s.y > H) { s.y = H; s.heading = -s.heading; }
-      // 縮放錨在 (ax,ay)＝形狀的一個角：收合/長出/換形都從那個角縮放（k=1 時錨點無感）
-      const k = s.scale * s.gate;
-      s.el.setAttribute('transform',
-        `translate(${s.x.toFixed(1)} ${s.y.toFixed(1)}) rotate(${s.rot.toFixed(2)})` +
-        ` translate(${s.ax.toFixed(1)} ${s.ay.toFixed(1)}) scale(${k.toFixed(3)}) translate(${(-s.ax).toFixed(1)} ${(-s.ay).toFixed(1)})`);
     });
+    renderer.draw(shapes);   // 位移／旋轉／縮放（錨在形狀的一個角 ax,ay；k=1 時錨點無感）都在 renderer 的矩陣裡
   };
   // prioritize＝排在 GSAP tween 之前跑：updateGate 的位置讀取落在本幀所有寫入之前＝不強制 layout
   // （原本排在 tween 後，morph／形狀位移每幀都已 dirty → getClientRects 每幀逼一次 layout ~2.5ms，2026-11-01 量到）
   gsap.ticker.add(tick, false, true);
-  registerPageCleanup(() => gsap.ticker.remove(tick));
+  // 換 mode：切換動畫（View Transition）期間 tick 是凍住的，新 mode 的畫面要趕在新快照之前畫好 → theme:changed 一來就補畫一幀
+  const redraw = () => renderer.draw(shapes);
+  window.addEventListener('theme:changed', redraw);
+  // 視窗大小變（桌面拉視窗；手機工具列收放不會動到，見 createRenderer）＝重配畫布、當下補畫
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => { renderer.resize(); redraw(); }) : null;
+  ro?.observe(renderer.canvas);
+  registerPageCleanup(() => {
+    gsap.ticker.remove(tick);
+    window.removeEventListener('theme:changed', redraw);
+    ro?.disconnect();
+    renderer.destroy();
+  });
 
   // --- section / division tab 切換 morph：換形（含真圓）+ 縮放 + 移動方向隨機重擲 ---
   const initTs = performance.now();
@@ -289,14 +420,22 @@ export function initAboutPolygons() {
     lastMorphTs = now;
     morphShapes();
   };
-  // 換形＝直接 d 漸變（1.0s；user：不要縮小再放大）。純多邊形間的線性漸變全程保直邊
+  // 換形＝控制點直接漸變（1.0s；user：不要縮小再放大）。純多邊形間的線性漸變全程保直邊
   // （直邊控制點是端點的仿射組合，lerp 後仍在弦上）；只有圓參與的過渡會出現弧線——
   // 那是「正在變成圓」本身。大小同步單向 tween 到新目標，無縮放低谷
+  const blend = (s) => {
+    for (let j = 0; j < s.cur.length; j++) s.cur[j] = s.from[j] + (s.to[j] - s.from[j]) * s.m;
+    s.dirty = true;
+  };
   function morphShapes() {
     const nextSides = drawShapes();
     shapes.forEach((s, i) => {
       s.sides = nextSides[i];
-      gsap.to(s.el, { attr: { d: genShapeD(nextSides[i], s.R) }, duration: DUR.reveal, ease: EASE.move, overwrite: 'auto' });
+      s.from = s.cur.slice();   // 從當下的樣子接著變（變到一半又觸發也不跳）
+      s.to = genShape(nextSides[i], s.R);
+      s.cur = s.from.slice();
+      s.m = 0;
+      gsap.to(s, { m: 1, duration: DUR.reveal, ease: EASE.move, overwrite: 'auto', onUpdate: () => blend(s) });
       gsap.to(s, { scale: 0.7 + Math.random() * 0.7, duration: DUR.reveal, ease: EASE.move, overwrite: 'auto' });
       s.heading = Math.random() * Math.PI * 2; // 方向隨機重擲（user 2026-08-10）
       s.speed = 18 + Math.random() * 14;

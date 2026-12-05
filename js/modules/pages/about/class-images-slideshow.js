@@ -184,6 +184,7 @@ export function createClassImagesSlideshow(container, pool, opts = {}) {
   let timer = null;
   let isShifting = false; // 移動中：禁用 hover、避免重複觸發
   let running = false;    // start()/stop() 的意圖狀態；hover 暫停不改它 → 未 reveal / 切 panel 停用中不被 resume 誤啟動
+  let onScreen = true;    // 視窗閘（setOnScreen）：about 的區塊捲出畫面就不換圖；沒人呼叫的（degree-show）恆 true
 
   // adaptive 位置（px）：寬度未知（還沒載入）的那張不補差
   function adaptiveLefts(list) {
@@ -257,9 +258,10 @@ export function createClassImagesSlideshow(container, pool, opts = {}) {
   // 離開後（無任何 slot 被 hover）恢復；running gate 避免 resume 誤啟動已 stop 的實例。
   function pauseAutoplay() { if (timer) { clearInterval(timer); timer = null; } }
   function resumeAutoplay() {
-    if (!running || timer || pool.length <= 1) return;
+    if (!running || timer || pool.length <= 1 || !onScreen) return;
     timer = setInterval(() => tick(), INTERVAL);
   }
+  function setOnScreen(v) { onScreen = v; if (v) resumeAutoplay(); else pauseAutoplay(); }
 
   // 點擊任一張（含 slot 0）：觸發一次 shift-left，整列往左移（2026-08-17 對齊 degree-show gallery）。
   // hover：暫停自動輪播 + 旋轉歸 0°（預設 slot 0 不做旋轉但仍暫停；hoverAll 含 slot 0）；leave 換新角、無 slot 被 hover 才恢復。
@@ -438,6 +440,7 @@ export function createClassImagesSlideshow(container, pool, opts = {}) {
     running = true;
     if (timer) return;
     if (pool.length <= 1) return; // 單張圖免輪播（單 slot 下 tick 會原地閃同一張）
+    if (!onScreen) return;        // 不在畫面上：回來時 setOnScreen 才起跑
     timer = setInterval(() => tick(), INTERVAL);
   }
   function stop() {
@@ -490,7 +493,7 @@ export function createClassImagesSlideshow(container, pool, opts = {}) {
     start();
   }
 
-  return { renderFresh, start, stop, hideAll, showAll, reset, tick, fitText: fitTextCard, relayout };
+  return { renderFresh, start, stop, hideAll, showAll, reset, tick, fitText: fitTextCard, relayout, setOnScreen };
 }
 
 // ── Module 全域：多個 division container 協調切換 ─────────────────────────────
@@ -617,6 +620,14 @@ export async function initClassImagesSlideshow() {
 
     // SPA 離開 about 時停掉所有 slideshow interval（避免對 detached DOM 跑 gsap、每訪累積）
     registerPageCleanup(() => slideshowsByDivision.forEach(api => api.stop()));
+
+    // 視窗閘：Programs 不在畫面上就不換圖（原本捲到別區了還每 3 秒補間 left＋建新圖、解碼）；回來接著輪
+    const infoArea = document.getElementById('class-info-area');
+    if (infoArea && typeof IntersectionObserver !== 'undefined') {
+      const viewIO = new IntersectionObserver(([e]) => slideshowsByDivision.forEach(api => api.setOnScreen(e.isIntersecting)));
+      viewIO.observe(infoArea);
+      registerPageCleanup(() => viewIO.disconnect());
+    }
 
     // 暴露給 bfa-division-toggle.js 和 class-buttons-sticky.js 呼叫
     window.SCCD_classSlideshow = { switchTo, revealActive };

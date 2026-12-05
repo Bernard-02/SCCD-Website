@@ -31,6 +31,7 @@
 @import './components/icon.css';
 @import './components/cursor.css';
 @import './components/legal.css';
+@import './components/links.css';
 @import './components/mode-color-panel.css';
 
 /* Themes */
@@ -49,16 +50,10 @@
 
 /* 4. Custom Base Styles */
 @layer base {
-  /* About 浮動 RGB 多邊形層（floating-polygons.js）：mode1 multiply / mode2 screen，交疊處自然混色；
-     mode3 XOR 填色：每形實心填 --theme-fg-inverse，交疊處 mask 互減 → 透出背景色
+  /* About 浮動 RGB 多邊形層（floating-polygons.js）：裡面是一張 WebGL canvas（尺寸由 JS 給），三形的混色
+     （mode1 multiply／mode2 screen／mode3 XOR）都在 canvas 裡算，這裡只管這層放哪
      ⚠️ z-0 背景層：about 各 section 不能有 bg-white（會整片蓋掉此層） */
   .about-polys { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
-  .about-polys svg { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: multiply; }
-  body.mode-inverse .about-polys svg { mix-blend-mode: screen; }
-  body.mode-color .about-polys svg { mix-blend-mode: normal; }
-  .about-polys .poly-xor { fill: var(--theme-fg-inverse); }
-  body:not(.mode-color) .about-polys .poly-xor { display: none; }
-  body.mode-color .about-polys .poly-fill { display: none; }
 
 }
 

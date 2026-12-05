@@ -46,8 +46,9 @@ function renderResourcesAccordion(data, container) {
 
     // 圖片來源：多圖 images[]（後台可多張）優先，無則 fallback 單張 image；每次進頁重洗順序（user 2026-11-05，同 Programs）
     const imgs = SCCDHelpers.shuffle((item.images && item.images.length) ? [...item.images] : (item.image ? [item.image] : []));
+    // src／alt 先記在 data-*：Resources 快進畫面才載（loadSlidesWhenNear）。沒 src 的 <img> 帶 alt 會直接把替代文字畫出來 → 一起晚點給
     const slides = imgs.map((url, i) =>
-      `<img src="${url}" alt="${item.title}" class="res-slide"${i === 0 ? '' : ' style="z-index:0"'} onerror="this.style.display='none'">`
+      `<img data-src="${url}" data-alt="${item.title}" alt="" class="res-slide"${i === 0 ? '' : ' style="z-index:0"'} onerror="this.style.display='none'">`
     ).join('');
 
     // 版面（user 2026-09-11 二版）：圖在上(6)、文字在下(4)；中英「上下堆疊在同一個可捲 box」、靠左、max-width 80%。
@@ -79,6 +80,7 @@ function renderResourcesAccordion(data, container) {
 
   wrapper.innerHTML = html;
   container.appendChild(wrapper);
+  loadSlidesWhenNear(wrapper);
   initResourceSwitchers(wrapper);
 
   // 桌面＝旋轉堆疊手風琴；手機與矮橫向＝水平 carousel（user 2026-07-06：取消堆疊 accordion 與旋轉，
@@ -115,6 +117,22 @@ function renderResourcesAccordion(data, container) {
       registerPageExit(() => playRevealExit(items, { stagger: 0 }));   // 全部同時出場（user 2026-10-19，同桌面）
     }
   }
+}
+
+// 圖等 Resources 快進畫面（前後各一屏）才載：全部卡的全部圖一進頁就抓＝還沒捲到這裡先下載 4.7MB（2026-12-04 手機量測）
+function loadSlidesWhenNear(wrapper) {
+  const load = () => wrapper.querySelectorAll('img.res-slide[data-src]').forEach(el => {
+    const img = /** @type {HTMLImageElement} */ (el);
+    img.alt = img.dataset.alt || '';
+    img.src = img.dataset.src || '';
+    delete img.dataset.src;
+  });
+  if (typeof IntersectionObserver === 'undefined') { load(); return; }
+  const io = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting)) { io.disconnect(); load(); }
+  }, { rootMargin: '100% 0px' });
+  io.observe(wrapper);
+  registerPageCleanup(() => io.disconnect());
 }
 
 // 多圖自動輪播（user 2026-09-11「用 works 的切換方式、自動輪播」）：下一張從隨機一側（上下左右四向，user 2026-09-28

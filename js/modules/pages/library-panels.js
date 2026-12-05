@@ -624,13 +624,31 @@ const MQ_CV_HOST = '.press-item, .album-panel-item, .files-card-info';
 const MQ_CV_OPTS = { viewIO: false };   // 畫面外的列瀏覽器本來就不畫、動畫不跑 → 不必再逐行掛離屏暫停的 observer
 // ⚠️ 要探列的「子元素」：c-v auto 掛在列自身，列的 box 永遠算可見（同 applyAwardMarquees）
 const cvLive = (/** @type {Element} */ host) => (host.firstElementChild || host).checkVisibility({ contentVisibilityAuto: true });
+// press／album 的縮圖自己管載入：出生只帶 data-src，列進渲染範圍（mqCvState）或進場（playAwardItem）才給 src。
+// 原生 loading="lazy" 一張圖＝瀏覽器內部一個 observer 目標、藏著的分頁也算：557 張讓每畫一幀多 ~4ms（手機 4 倍降速，2026-12-04）。
+// 沒有 c-v 事件的舊瀏覽器沒有「列進渲染範圍」這個訊號＝照舊原生 lazy
+const SELF_LAZY = typeof document !== 'undefined' && 'oncontentvisibilityautostatechange' in document.documentElement
+  && typeof document.documentElement.checkVisibility === 'function';
+const lazySrcAttr = (/** @type {string} */ src) => (SELF_LAZY ? ` data-src="${src}"` : ` src="${src}" loading="lazy"`);
+// 順手載後面幾列：WebKit 的渲染範圍貼著畫面，等列自己進來才載＝捲到時看得到空框。
+// ponytail: 不跨年份組（下一組第一列等它自己進範圍）；要更早就把 THUMB_AHEAD 調大
+const THUMB_AHEAD = 4;
+function loadThumbs(/** @type {Element|null} */ row) {
+  for (let i = 0; row && i <= THUMB_AHEAD; i++, row = row.nextElementSibling) {
+    row.querySelectorAll('img[data-src]').forEach(n => {
+      const img = /** @type {HTMLImageElement} */ (n);
+      img.src = /** @type {string} */ (img.dataset.src);
+      delete img.dataset.src;
+    });
+  }
+}
 // 觸控桌面排版的「在畫面中才捲」閘門（bindTouchMarqueeGate）：列有畫才掛、被跳過就卸，由下面的分流通知
 let _touchGate = /** @type {{ on: (host: Element) => void, off: (host: Element) => void, prune: () => void } | null} */ (null);
 const _mqCv = new WeakMap();   // 清單容器 → { jobs: 行 selector→inner selector, done: 量過的列, queue, raf, enqueue }
 function mqCvState(/** @type {HTMLElement} */ containerEl) {
   let st = _mqCv.get(containerEl);
   if (st) return st;
-  st = { jobs: new Map(), done: new WeakSet(), queue: new Set(), raf: 0, enqueue: (/** @type {Element[]} */ _hosts) => {} };
+  st = { jobs: new Map(), done: new WeakSet(), queue: new Set(), raf: 0, kick: 0, enqueue: (/** @type {Element[]} */ _hosts) => {}, sweep: () => {} };
   _mqCv.set(containerEl, st);
   const flush = () => {
     st.raf = 0;
@@ -649,26 +667,34 @@ function mqCvState(/** @type {HTMLElement} */ containerEl) {
   const onCv = (/** @type {any} */ e) => {
     const host = e.target;
     if (!(host instanceof Element) || !host.matches(MQ_CV_HOST)) return;
-    if (e.skipped) _touchGate?.off(host);
-    else if (st.done.has(host)) _touchGate?.on(host);
+    if (e.skipped) { _touchGate?.off(host); return; }
+    loadThumbs(host);
+    if (st.done.has(host)) _touchGate?.on(host);
     else st.enqueue([host]);
   };
+  // 分頁沒開＝一次判斷就走。看 panel 的 inline display（showLibPanel 切的就是它）、不問 getClientRects：那會強制排版——
+  // 捲 awards 時另外三份清單每 120ms 各逼一次＝捲動中白做 ~900ms 排版（手機 4 倍降速，2026-12-04）
+  const panel = /** @type {HTMLElement|null} */ (containerEl.closest('[id^="lib-panel-"]'));
   const sweep = () => {
     _touchGate?.prune();
-    if (document.hidden || !containerEl.getClientRects().length) return;   // 分頁沒開＝一次查詢就走
+    if (document.hidden || panel?.style.display === 'none') return;
     const live = [...containerEl.querySelectorAll(MQ_CV_HOST)].filter(cvLive);
-    live.forEach(h => _touchGate?.on(h));
+    live.forEach(h => { _touchGate?.on(h); loadThumbs(h); });
     st.enqueue(live.filter(h => !st.done.has(h)));
   };
+  st.sweep = sweep;
   let sweepT = 0;
-  const onScroll = () => { if (!sweepT) sweepT = setTimeout(() => { sweepT = 0; sweep(); }, 120); };
+  // 只理自己這份清單所在的捲動框（scroll 不冒泡、capture 收得到全站的）
+  const onScroll = (/** @type {Event} */ e) => {
+    if (!sweepT && e.target instanceof Node && e.target.contains(containerEl)) sweepT = setTimeout(() => { sweepT = 0; sweep(); }, 120);
+  };
   containerEl.addEventListener('contentvisibilityautostatechange', onCv, true);   // capture：WebKit 這個事件不冒泡
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });   // 清單在內捲框裡，scroll 不冒泡
   const tick = setInterval(sweep, 1000);
   registerPageCleanup(() => {
     containerEl.removeEventListener('contentvisibilityautostatechange', onCv, true);
     document.removeEventListener('scroll', onScroll, true);
-    clearInterval(tick); clearTimeout(sweepT); cancelAnimationFrame(st.raf);
+    clearInterval(tick); clearTimeout(sweepT); clearTimeout(st.kick); cancelAnimationFrame(st.raf);
   });
   return st;
 }
@@ -688,8 +714,11 @@ function runMarqueeOverflow(containerEl, rowSelector, innerSelector, hoverItemSe
     const st = mqCvState(containerEl);
     st.jobs.set(rowSelector, innerSelector);
     const live = hosts.filter(h => { const on = cvLive(h); if (on) st.done.add(h); else st.done.delete(h); return on; });
-    live.forEach(h => _touchGate?.on(h));
+    live.forEach(h => { _touchGate?.on(h); loadThumbs(h); });
     if (live.length) applyMarqueeOverflow(live, rowSelector, innerSelector, MQ_CV_OPTS);
+    // 分頁剛打開那一幀列還沒被判定要畫（WebKit 之後也不發事件）＝別等每秒那次巡才量字、載圖
+    clearTimeout(st.kick);
+    st.kick = setTimeout(st.sweep, 150);
   }
   // 桌面 hover 放開平滑回彈（user 2026-08-19 B）：每個 list item 綁 bindMarqueeReturn（手機由 helper 自我 gate 跳過）；
   // 跟 bindListItemHover（換底色）共存於同一 hover 目標、互不干擾。
@@ -706,14 +735,14 @@ function runMarqueeOverflow(containerEl, rowSelector, innerSelector, hoverItemSe
 // 的量測寫法（clone + --marquee-offset），只是換個掃描範圍（award ref row 而非 list-header/list-content）。
 // 這裡量測 + 設 is-overflow/變數（clone 給手機 CSS seamless loop 用）；桌面 hover 放開平滑回彈改由
 // bindAwardRefTitleReturn（GSAP）接手（見下），library.css 的 .award-ref-row:hover keyframe 退為 gsap-undefined fallback。
-function initAwardRefTitleMarquees(scope) {
+function initAwardRefTitleMarquees(/** @type {HTMLElement[]} */ scopes) {
   // 讀寫分離（2026-09-15 search 卡頓戰役，同 applyWinnersHMarquee）：舊版逐 wrap「讀溢出→寫 clone/padding→
   // 讀 offsetWidth」交錯＝逐 wrap forced reflow；改 ①全讀判溢出 ②全寫 clone/class ③全讀量 offset ④全寫 vars。
   const jobs = [];
-  scope.querySelectorAll('.award-ref-row .list-title-marquee').forEach(wrap => {
+  scopes.forEach(s => s.querySelectorAll('.award-ref-row .list-title-marquee').forEach(wrap => {
     const p = /** @type {HTMLElement|null} */ (wrap.querySelector('p'));
     if (p) jobs.push({ wrap, p, over: false, offset: 0 });
-  });
+  }));
   // ① 全讀：判溢出
   jobs.forEach(j => { j.over = j.p.scrollWidth > j.wrap.clientWidth + 1; });
   // ② 全寫：套/摘 is-overflow + 建 clone（clone 給手機 CSS seamless loop 用）
@@ -738,7 +767,7 @@ function initAwardRefTitleMarquees(scope) {
     wrap.style.setProperty('--marquee-duration', `${Math.max(3, offset / marqueeSpeed())}s`);
   });
   // 桌面 hover 放開平滑回彈（user 2026-08-25，對齊 activities list 標題 GSAP；手機不綁＝維持 CSS seamless loop）
-  scope.querySelectorAll('.award-ref-row').forEach(row => registerPageCleanup(bindAwardRefTitleReturn(row)));
+  scopes.forEach(s => s.querySelectorAll('.award-ref-row').forEach(row => registerPageCleanup(bindAwardRefTitleReturn(row))));
 }
 
 // award ref 展開列標題 hover 放開平滑回彈：對齊 activities-data-loader.js reconcileChunk（.list-title-marquee 共用結構）——
@@ -1271,7 +1300,7 @@ async function initAwardsPanel(onEntranceDoneCallback) {
     // 滾動距離 = pairW × pairs.length（=複製前 track 寬），複製一份接合 seamless loop
     // 手機（< 768）：pair 不 viewport-wide（會異常慢），改自然寬度排列 + 純 CSS marquee
     //                CSS marquee keyframe = translateX(-50%) 配合複製一份 seamless；duration 依名字數線性放大
-    function applyWinnersHMarquee(scope) {
+    function applyWinnersHMarquee(/** @type {HTMLElement[]} */ scopes) {
       // 矮橫向欄寬同手機一樣窄 → 走手機分支（直排 + 個別 marquee，不整位橫排）；觸控桌面排版同（收合列模板，portraitDetail）
       const isMobile = SCCDHelpers.isMobileLayout() || SCCDHelpers.isCoarsePointer();
       const SECONDS_PER_WINNER = isMobile ? 3 : 2.5;
@@ -1282,7 +1311,7 @@ async function initAwardsPanel(onEntranceDoneCallback) {
       // 附帶好處：②段量測時所有 view 都已還原乾淨單份，「跨 cell 舊 inline 寬互相撐歪」在單次呼叫內不再發生
       // （resize 多輪 spaced 重量照舊保留，見 remeasureAwardMarquees 註解——跨呼叫的 fr 欄寬鬆弛仍需要）。
       const views = [];
-      scope.querySelectorAll('.award-winners').forEach(viewport => {
+      scopes.forEach(s => s.querySelectorAll('.award-winners').forEach(viewport => {
         const view = /** @type {HTMLElement} */ (viewport);
         // 得獎人欄 2026-09-13 改「全員從上到下直排、列高自然撐高」（user）：不再整位橫捲。
         // 長名字由 applyAwardMarquees 的 :not(.is-hmarquee) 行級 hover marquee 接手；
@@ -1291,7 +1320,7 @@ async function initAwardsPanel(onEntranceDoneCallback) {
         if (view.classList.contains('award-winners-col')) return;
         const track = /** @type {HTMLElement | null} */ (view.querySelector('.award-winners-track'));
         if (track) views.push({ view, track });
-      });
+      }));
       if (!views.length) return;
 
       // ① 全寫：reset——idempotent：本函式可被 showLibPanel 重跑（_awardsMarqueeInit）。
@@ -1666,8 +1695,8 @@ async function initAwardsPanel(onEntranceDoneCallback) {
         if (!listEl.isConnected) { mqDeferred = []; return; }
         const wait = scrollBusyRemaining();
         if (wait > 0) { mqTimer = setTimeout(drain, wait + 100); return; }
-        const scopes = mqDeferred; mqDeferred = [];
-        scopes.forEach(s => { if (s.isConnected) applyAwardMarquees(s); });
+        const scopes = mqDeferred.filter(s => s.isConnected); mqDeferred = [];
+        if (scopes.length) applyAwardMarquees(scopes, true);   // 排進來的都是「新建的／剛進渲染範圍的」＝只補還沒量過的列
       };
       clearTimeout(mqTimer);
       mqTimer = setTimeout(drain, 300);
@@ -1677,23 +1706,26 @@ async function initAwardsPanel(onEntranceDoneCallback) {
     // marquee 量測統一入口（bindAwardScope 逐批＋showLibPanel 重量＋buildAllRemaining 收尾共用）。
     // content-visibility:auto 配套（見 library.css .award-record-item 註解）：量測讀子樹幾何會把「跳過中」的列強制
     // 渲染 → 全表量測（pump finale／fonts.ready／resize／panel show）從 ~70ms 變 1.2s 單任務（headless 實測）。
-    // 改逐 year-block 分流：整組列都在跳過態（或整個 panel 隱藏、checkVisibility 同樣 false）→ 掛
-    // contentvisibilityautostatechange 等第一次進渲染範圍再量（仍走 queueScopeMarquees 對捲動讓路）；有列已渲染
-    // 的組直接量（讀寫分離維持在組內）。不支援 checkVisibility 的瀏覽器＝c-v 也不支援＝原路全量。
+    // 改逐列分流（2026-12-04；原本逐 year-block：組裡有一列在畫就整組量＝其餘二三十列當場補排版，手機捲停那一下
+    // 600～700ms 的長任務就是它）：有畫的列現在量、併成一批；跳過中的（或整個 panel 隱藏、checkVisibility 同樣 false）
+    // 等它進渲染範圍再量（contentvisibilityautostatechange → queueUnmeasured，仍走 queueScopeMarquees 對捲動讓路）。
+    // 不支援 checkVisibility 的瀏覽器＝c-v 也不支援＝原路全量。
     const CV_OPTS = { contentVisibilityAuto: true };
-    // 量過 marquee 的列。沒量過＝整組還沒畫就被要求量的、量的當下被篩選藏著的（display:none 量到 0 寬被跳過）
-    //   → 之後看得到時補量它那一組（queueUnmeasured）
+    // 量過 marquee 的列。沒量過＝還沒畫就被要求量的、量的當下被篩選藏著的（display:none 量到 0 寬被跳過）
+    //   → 之後看得到時補量（queueUnmeasured）
     const mqDone = new WeakSet();
-    function applyAwardMarquees(scope) {
-      const blocks = scope.matches('.year-block') ? [scope] : [...scope.querySelectorAll('.year-block')];
-      if (!blocks.length) { applyAwardMarqueesNow(scope); return; }
-      blocks.forEach(block => {
-        const rows = [...block.querySelectorAll('.award-record-item')];
+    // scope 可以給陣列（drain 一次收好幾組）。onlyNew＝只補沒量過的列（補量用）；預設＝有畫的全部重量（寬度／字型變了）
+    function applyAwardMarquees(scope, onlyNew = false) {
+      const scopes = /** @type {HTMLElement[]} */ (Array.isArray(scope) ? scope : [scope]);
+      const rows = scopes.flatMap(s => (s.matches('.award-record-item') ? [s] : /** @type {HTMLElement[]} */ ([...s.querySelectorAll('.award-record-item')])));
+      if (!rows.length || typeof rows[0].checkVisibility !== 'function') { applyAwardMarqueesNow(scopes); return; }
+      const todo = /** @type {HTMLElement[]} */ ([]);
+      rows.forEach(r => {
         // ⚠️ 要探列的「子元素」：c-v auto 掛在列自身，列的 box 永遠算可見（checkVisibility 只看祖先是否跳過內容）
-        const skipped = rows.length > 0 && typeof rows[0].checkVisibility === 'function' && !rows.some(r => (r.firstElementChild || r).checkVisibility(CV_OPTS));
-        if (skipped) rows.forEach(r => mqDone.delete(r));   // 整組都沒畫：標成沒量過，看得到時再量（寬度變了要重量的也走這條）
-        else applyAwardMarqueesNow(block);
+        if ((r.firstElementChild || r).checkVisibility(CV_OPTS)) { if (!onlyNew || !mqDone.has(r)) todo.push(r); }
+        else if (!onlyNew) mqDone.delete(r);   // 沒畫：標成沒量過，看得到時再量（寬度變了要重量的也走這條）
       });
+      if (todo.length) applyAwardMarqueesNow(todo);
     }
     // 補量：列還沒量過、現在看得到了 → 排它那一組（queueScopeMarquees：300ms debounce＋對捲動讓路、同一組只排一次）。兩個來源：
     //   ① 列進渲染範圍（捲到）＝c-v 事件。capture：WebKit 這個事件不冒泡
@@ -1709,28 +1741,37 @@ async function initAwardsPanel(onEntranceDoneCallback) {
       if (!e.skipped && e.target instanceof HTMLElement && e.target.matches('.award-record-item')) queueUnmeasured(e.target);
     }, true);
     _awardsRowRevealed = queueUnmeasured;
-    function applyAwardMarqueesNow(scope) {
+    // scopes＝要量的範圍（列、年份組、整份清單都行），併成同一批量＝讀寫的輪數跟範圍幾個無關
+    function applyAwardMarqueesNow(/** @type {HTMLElement[]} */ scopes) {
       // 多獲獎者水平 marquee（桌面 hover 才捲；量測需 panel 可見、隱藏時 offsetWidth=0 自動略過）
-      applyWinnersHMarquee(scope);
+      applyWinnersHMarquee(scopes);
+      // award 列裡沒有 MQ_CV_HOST（那是 press／album／documents 的列）＝runMarqueeOverflow 的分流用不上，直接量這批；
+      // hover 放開回彈照它的做法逐 hover 單元綁（bindMarqueeReturn 自己擋手機、擋重複）
+      const mq = (/** @type {string} */ rowSel, /** @type {string} */ innerSel, /** @type {string} */ hoverSel = '') => {
+        applyMarqueeOverflow(scopes, rowSel, innerSel);
+        if (hoverSel) scopes.forEach(s => s.querySelectorAll(hoverSel).forEach(item => {
+          registerPageCleanup(bindMarqueeReturn(/** @type {HTMLElement} */ (item), innerSel, rowSel));
+        }));
+      };
       if (portraitDetail) {
         // 手機／矮橫向／觸控桌面排版照舊：溢出自動循環（applyMarqueeOverflow 自帶 reset——轉向殘留的兩份 copy 自癒）
-        runMarqueeOverflow(scope, '.award-winner-en, .award-winner-zh', '.award-marquee-inner');
-        runMarqueeOverflow(scope, '.award-cell-line', '.award-cell-inner');
+        mq('.award-winner-en, .award-winner-zh', '.award-marquee-inner');
+        mq('.award-cell-line', '.award-cell-inner');
         // 直向手機得獎人橫排：整排超過欄寬才捲（行級上面那條量不到——每位自然寬、行不溢出）
-        if (portraitDetail) runMarqueeOverflow(scope, '.award-mid .award-winners', '.award-winners-track');
+        mq('.award-mid .award-winners', '.award-winners-track');
       } else {
         // 桌面（user 2026-09-13）：col 內容溢出 → hover 才捲＋放開平滑回彈（全站慣例 B、hover 單元＝各 cell）。
         // :not(.is-hmarquee) 排除多得獎人橫捲 track（那套自有 hover 行為）→ 必在 applyWinnersHMarquee 之後掃。
-        runMarqueeOverflow(scope, '.award-mid .award-cell-line', '.award-cell-inner', '.award-cell-hover');
-        runMarqueeOverflow(scope, '.award-winners:not(.is-hmarquee) .award-winner-en, .award-winners:not(.is-hmarquee) .award-winner-zh', '.award-marquee-inner', '.award-winners:not(.is-hmarquee)');
+        mq('.award-mid .award-cell-line', '.award-cell-inner', '.award-cell-hover');
+        mq('.award-winners:not(.is-hmarquee) .award-winner-en, .award-winners:not(.is-hmarquee) .award-winner-zh', '.award-marquee-inner', '.award-winners:not(.is-hmarquee)');
       }
       // ref 展開列標題過長 → marquee（桌面 hover 才跑、手機沿用全站 .list-title-marquee 自動跑慣例；量測見上）
-      initAwardRefTitleMarquees(scope);
+      initAwardRefTitleMarquees(scopes);
       // 記下這次真的量到的列＝顯示中的。篩選藏著的列（display:none）量到 0 寬被跳過、上面的 reset 還會把它原本的結果清掉
       //   → 標回沒量過，等篩選把它放出來再補量（queueUnmeasured）
-      scope.querySelectorAll('.award-record-item').forEach(r => {
+      scopes.forEach(s => (s.matches('.award-record-item') ? [s] : s.querySelectorAll('.award-record-item')).forEach(r => {
         if (/** @type {HTMLElement} */ (r).style.display === 'none') mqDone.delete(r); else mqDone.add(r);
-      });
+      }));
     }
 
     function renderItems(data) {
@@ -1809,7 +1850,7 @@ async function initAwardsPanel(onEntranceDoneCallback) {
         if (!lazyQueue.length) disarmLazySentinel();
         const el = targetInDom();
         const block = el && el.closest('.year-block');
-        if (block) applyAwardMarqueesNow(block);  // 目標組馬上要捲到、反正會渲染：直接量（不走 c-v 待命）
+        if (block) applyAwardMarqueesNow([/** @type {HTMLElement} */ (block)]);  // 目標組馬上要捲到、反正會渲染：直接量（不走 c-v 待命）
         const finishMeasure = () => {
           if (!listEl.isConnected) return;
           if (lazyCoversHeld()) { setTimeout(finishMeasure, 300); return; }
@@ -2215,7 +2256,7 @@ async function initPressPanel() {
             thumbHtml = `
               <div class="press-item-thumb-wrap">
                 <div class="press-item-thumb thumb-reveal-pending" data-init-deg="${deg}" style="transform: rotate(${deg}deg);"${lazyAttr}>
-                  <img class="press-thumb-img"${readySrc ? ` src="${attr(readySrc)}" loading="lazy"` : ''} alt="">
+                  <img class="press-thumb-img"${readySrc ? lazySrcAttr(attr(readySrc)) : ''} alt="">
                   <div class="album-thumb-overlay" style="background: ${accent};"></div>
                   ${isVid ? '<div class="album-thumb-play"></div>' : ''}
                 </div>
@@ -2429,6 +2470,7 @@ function slideCoverIn(card) {
     const done = (e) => {
       // 終點不是就位＝滑到一半被退場接手（playPanelBodyExit）：別清，清了封面會在退場尾巴彈回來
       if (e.propertyName !== 'transform' || cover.style.transform !== COVER_REST) return;
+      if (e.elapsedTime + 0.05 < (seqAt ? CARD_SEQ.IMG_DUR : DUR.medium)) return;   // 起跑即 end 不算（見 playAwardItem clearTxt）
       cover.removeEventListener('transitionend', done);
       cover.style.transition = ''; cover.style.transform = '';
     };
@@ -3050,7 +3092,7 @@ async function initAlbumPanel() {
             const src = m.thumb || m.src;
             return `
               <div class="album-thumb" data-thumb-index="${ti}" data-init-deg="${finalDeg}" style="transform: rotate(${finalDeg}deg);">
-                <img src="${src}" alt="" loading="lazy">
+                <img${lazySrcAttr(src)} alt="">
                 <div class="album-thumb-overlay" style="background: ${accentColor};"></div>
                 ${m.type === 'video' ? '<div class="album-thumb-play"></div>' : ''}
               </div>`;
@@ -3134,6 +3176,7 @@ async function initAlbumPanel() {
                 if (!u || !img.isConnected) return; // sort 重 render 後的舊 img 略過
                 m.thumb = u;
                 img.addEventListener('load', onThumbLoad, { once: true });
+                delete img.dataset.src;   // 還沒輪到載的海報不用載了（之後 loadThumbs 也不會把它蓋回來）
                 img.src = u;
               });
             }
@@ -3456,6 +3499,8 @@ function revealFilesCards(cards, seq = false) {
   const full = CARD_SEQ.TEXT_OFFSET + 2 * CARD_SEQ.TEXT_STEP + CARD_SEQ.TEXT_DUR;
   const labelAt = new Map();   // 全新年份塊 → 塊內最早輪到的那張卡的秒數（標籤跟它同拍）
   const together = [];         // 整批版：兩幀後一起播的文字組
+  const allGroups = /** @type {HTMLElement[]} */ ([]);                          // 這批全部的文字組（先藏好）
+  const seqTweens = /** @type {{ g: HTMLElement, delay: number }[]} */ ([]);   // 逐卡版：各組輪到的秒數
   cards.forEach(card => {
     const at = starts ? starts.get(card) || 0 : 0;
     const block = card.closest('[class$="year-block"]');
@@ -3470,23 +3515,32 @@ function revealFilesCards(cards, seq = false) {
     // guard 原意是防捲動/lazy-load 重滑；這裡是刻意的 filter/sort 重播，要跟 album 整卡進場一致（user 2026-08-25）。
     // 只影響 revealFilesCards 收到的近視窗卡片；lazy-load onReady 那條路仍走 guard、不受影響。
     card.dataset.coverSlid = '';
-    maybeSlideCover(card);  // 圖 ready 才滑（沒 ready 留白、等 onReady 補滑）；輪到的時間由 _seqAt 帶進 slideCoverIn
     if (!hasGsap) return;
     const groups = /** @type {HTMLElement[]} */ ([
       card.querySelector('.files-item-titles-text'),
       card.querySelector('.files-item-subtitle-lines'),
       card.dataset.hideCatTag !== '1' ? card.querySelector('.files-item-subtitle-wrap') : null,
     ].filter(Boolean));
-    gsap.killTweensOf(groups);   // 重播（篩選／搜尋）撞上還在排隊的舊序列
     const cardY = Math.random() < 0.5 ? '-110' : '110';
     groups.forEach((g, i) => {
       ensureGroupClip(g);        // 各組獨立遮罩（見 ensureGroupClip 註解）
       g.dataset.textY = starts ? (Math.random() < 0.5 ? '-110' : '110') : cardY;
-      gsap.set(g, { yPercent: +g.dataset.textY });
-      if (starts) gsap.to(g, { yPercent: 0, duration: CARD_SEQ.TEXT_DUR, ease: EASE.enter, delay: at + CARD_SEQ.TEXT_OFFSET + i * CARD_SEQ.TEXT_STEP, clearProps: 'transform' });
+      allGroups.push(g);
+      if (starts) seqTweens.push({ g, delay: at + CARD_SEQ.TEXT_OFFSET + i * CARD_SEQ.TEXT_STEP });
       else together.push(g);
     });
   });
+  // 讀寫分離（2026-12-04）：上面整輪只寫（摘旗標、包遮罩），到這裡才讀。原本逐卡「包遮罩 → gsap.set（沒碰過的元素要先讀
+  //   computed）→ 讀卡片位置」交錯＝一張卡兩次強制重算，手機切到 Documents 那一下 20 次
+  // 封面：圖 ready 且卡在框內才滑（沒 ready 留白、等 onReady 補滑；同 maybeSlideCover，預藏旗標上面已摘）；輪到的時間由 _seqAt 帶進 slideCoverIn
+  const slideNow = cards.filter(card => card.dataset.coverReady && coverCardVisible(card));
+  if (allGroups.length) {
+    gsap.killTweensOf(allGroups);   // 重播（篩選／搜尋）撞上還在排隊的舊序列
+    // 整批一次 set＝GSAP 先把每一組讀完才開始寫
+    gsap.set(allGroups, { yPercent: (/** @type {number} */ _i, /** @type {HTMLElement} */ g) => Number(g.dataset.textY) });
+    seqTweens.forEach(({ g, delay }) => gsap.to(g, { yPercent: 0, duration: CARD_SEQ.TEXT_DUR, ease: EASE.enter, delay, clearProps: 'transform' }));
+  }
+  slideNow.forEach(slideCoverIn);
   // 標籤走 CSS transition：藏定位要先上畫面一次才補得出動畫 → 隔兩幀再播（§37 req2）；整批版的文字同拍
   requestAnimationFrame(() => requestAnimationFrame(() => {
     labelAt.forEach((at, b) => playYearLabel(b, DUR.medium, at));
@@ -3566,7 +3620,7 @@ function slideInOwnBox(box) {
   requestAnimationFrame(() => requestAnimationFrame(() => {
     parts.forEach(p => { p.style.transition = `transform ${DUR.medium}s ease-out`; p.style.transform = 'translate(0%, 0%)'; });
     const done = (e) => {
-      if (e.target !== img || e.propertyName !== 'transform') return;
+      if (e.target !== img || e.propertyName !== 'transform' || e.elapsedTime + 0.05 < DUR.medium) return;   // 起跑即 end 不算（見 playAwardItem clearTxt）
       parts.forEach(p => { p.style.transition = ''; p.style.transform = ''; });
       box.style.overflow = ''; box.style.background = '';
       img.removeEventListener('transitionend', done);
@@ -3601,6 +3655,9 @@ function hideAwardItem(el) {
   const dir = Math.random() < 0.5 ? -110 : 110;
   el.dataset.libFrom = dir < 0 ? 'top' : 'bottom';   // 退場沿進來那一邊回去（exitRows；user 2026-11-21「跟進場對稱」）
   coverZebra(el, dir < 0);
+  // 退場殘留的位移也清（coverZebra 只清 clip）：還沒揭過的列切走時在框底緩衝帶裡被 exitRows 推走一列高，切回來不清＝
+  //   它頂著位移被當成「已經在框內」提早揭出來、疊在上一列上面，自己的位置留一格空白（2026-12-04 回歸測試抓到）
+  el.style.translate = '';
   const isAward = el.classList.contains('award-record-item');
   // ⭐標題/副標各包「貼身」clip 遮罩（ensureGroupClip，同 documents revealFilesCards）→ translateY(100%) 才「完全藏住」。
   //   原本靠 .files-item-titles/.press-item-titles 容器 overflow 當遮罩，但容器比標題高（還含副標）→ 平移一個標題高度藏不乾淨、
@@ -3621,6 +3678,7 @@ function hideAwardItem(el) {
 // content-visibility 還原 auto 放在「最後收尾」的那段（副標晚於標題）：太早切回，還在滑的可能被跳過渲染。
 function playAwardItem(el, dur, delay) {
   el.dataset.libRevealed = '1';   // one-shot 旗標（A-2）：entrance 路徑（oneShot）之後不重播；filter/sort/search wipe 不看此旗標、照重播
+  if (!el.classList.contains('award-record-item')) loadThumbs(el);   // 保底：列都要進場了縮圖還沒給 src（列進渲染範圍那條路沒趕上）
   const texts = awardTextEls(el);
   const sub = awardSubtitleEl(el);
   const subDelay = sub ? delay + SUBTITLE_REVEAL_STAGGER : delay;
@@ -3635,6 +3693,9 @@ function playAwardItem(el, dur, delay) {
     //   不會 fire，所以不能指定某一欄當訊號
     const clearTxt = (e) => {
       if (e.propertyName !== 'transform' || !texts.includes(/** @type {HTMLElement} */ (e.target))) return;
+      // 只認跑滿的 end（同 list-row-reveal.js）：Chrome 偶爾在起跑那一拍就先發一個 elapsed 0 的 transitionend、下一幀才真的開始跑。
+      //   照它收尾＝inline transition／transform 當場被清掉、文字直接跳到定位＝「pop 出來」（捲進來的列約一半中，user 2026-12-05）
+      if (e.elapsedTime + 0.05 < dur) return;
       texts.forEach(t => { t.style.transition = ''; t.style.transform = ''; });
       el.classList.remove('award-cell-clip');
       if (!sub) shown();
@@ -3646,7 +3707,7 @@ function playAwardItem(el, dur, delay) {
     sub.style.transition = `transform ${dur}s ease-out ${subDelay}s`;
     sub.style.transform = 'translateY(0)';
     const clearSub = (e) => {
-      if (e.target !== sub || e.propertyName !== 'transform') return;
+      if (e.target !== sub || e.propertyName !== 'transform' || e.elapsedTime + 0.05 < dur) return;   // 起跑即 end 不算（見 clearTxt）
       sub.style.transition = ''; sub.style.transform = '';
       shown();
       sub.removeEventListener('transitionend', clearSub);
@@ -3690,7 +3751,7 @@ function playYearLabel(block, dur, delay) {
   p.text.style.translate = '0 0';
   p.text.style.clipPath = 'inset(0% 0% 0% 0%)';
   const clear = (e) => {
-    if (e.propertyName !== 'translate') return;
+    if (e.propertyName !== 'translate' || e.elapsedTime + 0.05 < dur) return;   // 起跑即 end 不算（見 playAwardItem clearTxt）
     p.text.style.transition = ''; p.text.style.translate = ''; p.text.style.clipPath = '';
     p.text.removeEventListener('transitionend', clear);
   };
@@ -3738,8 +3799,11 @@ function revealAwardItems(items, dur = DUR.medium, { skipInitial = false, oneSho
     if (block && !hiddenLabels.has(block) && !preShown.has(block)) hiddenLabels.add(block);
   });
   hideYearLabels([...hiddenLabels]);
-  items.forEach(el => hideAwardItem(el));
   const s = revealStateOf(scroller);
+  // 還在等捲入的列（上一輪藏好、一直沒輪到揭）已經是藏好的樣子＝不用再藏一次：每次切回分頁都把畫面下方幾百列
+  // 重寫一遍（awards 六百多列 × 每列六七個欄位），手機上就是切分頁那一下的一大塊（2026-12-04）。
+  // 例外：帶著退場殘值的（切走時剛好在框底緩衝帶裡、被 exitRows 掃到）照樣重藏一次把殘值清掉
+  items.forEach(el => { if (!s.pending.has(el) || el.style.translate || el.style.clipPath) hideAwardItem(el); });
   s.dur = dur;
   preShown.forEach(b => s.shownLabels.add(b));
   hiddenLabels.forEach(b => s.shownLabels.delete(b));   // 剛藏的標籤＝該組第一列揭時重播
@@ -3831,7 +3895,7 @@ function flushReveal(s, sequential, snap = false, startDelay = 0, lead = !sequen
         const p = yearLabelParts(block);
         if (p) { p.text.style.transition = 'none'; p.text.style.translate = ''; p.text.style.clipPath = ''; snapClear.push(p.text); }
       }
-      el.dataset.libRevealed = '1';
+      el.dataset.libRevealed = '1';   // 飛過去的列不載縮圖（落點那幾列由 mqCvState 捲停那次巡補）
       clearZebraCover(el);
       const sub = awardSubtitleEl(el);
       awardTextEls(el).forEach(t => { t.style.transition = 'none'; t.style.transform = ''; snapClear.push(t); });
@@ -4512,8 +4576,10 @@ const PANEL_PIECE_SELS = [
   '[id$="-scroll"]',
 ];
 // querySelectorAll：chevron 不只一組（年份欄＋桌面分類框各一組，分類框在前＝querySelector 會只抓到分類的）
+// 七條併成一份選擇器清單＝整個 panel 只掃一遍（awards 兩萬多個節點；原本一條掃一遍、切分頁進出各叫一次）
+const PANEL_PIECE_SEL = PANEL_PIECE_SELS.map(s => ':scope ' + s).join(', ');
 function panelPieces(panelEl) {
-  return PANEL_PIECE_SELS.flatMap(s => /** @type {HTMLElement[]} */ ([...panelEl.querySelectorAll(':scope ' + s)]));
+  return /** @type {HTMLElement[]} */ ([...panelEl.querySelectorAll(PANEL_PIECE_SEL)]);
 }
 // 桌面左欄逐顆退場的件（playPanelBodyExit；殘值由 playPanelReveal 開頭清）。工具列的 icon 另走 toolIconOut（四向、窗＝icon）。
 //   下一批 chevron／reset 動 icon 自己的框、不動整顆鈕（鈕帶上 padding＝遮罩比 icon 大，user 2026-10-26）
@@ -4529,6 +4595,7 @@ const DESK_COL_EXIT_SELS = '[id$="year-picker"] > button[data-year], .lib-cat-gr
 export function playPanelBodyExit(panelEl, dur = 0.35, pieceDur) {
   if (!panelEl) return;
   const PIECE = pieceDur ?? Math.min(0.22, dur * 0.6);
+  const rows = rowsInView(panelEl);   // 先讀：下面一路都在寫，留到最後才量＝再多一輪強制排版
   // 桌面左欄（分類選項／年份／上下 chevron／reset）＋右下工具列（search／sort）：逐顆 clip reveal 退場＝進場反向（同拍抽一個上下方向）、
   //   全部同時（user 2026-10-19：分類選項先做、同日擴到整欄＋工具列，撤 §38 這幾件「直接消失」）。
   //   捲動框裡捲出框外的看不到、不動畫（cull）；display:none（沒選取的 reset、放得下時的分類 chevron）也跳過
@@ -4566,16 +4633,23 @@ export function playPanelBodyExit(panelEl, dur = 0.35, pieceDur) {
     /** @type {HTMLElement} */ (l).style.transition = 'none'; /** @type {HTMLElement} */ (l).style.clipPath = 'inset(0 0 100% 0)';
   });
   // 時長預算：收在 dur 窗內（窗後 panel 會被 display:none 硬切）；§47 全同時＝無尾列 delay 要留
-  exitRows(rowsInView(panelEl), PIECE);
+  exitRows(rows, PIECE);
 }
 
 // rows：只動畫視窗內的（scroller 視框 + 少量 buffer）；display:none（篩掉的）offsetParent=null 排除。root＝panel 或清單
 function rowsInView(root) {
   const scroller = /** @type {HTMLElement|null} */ (root.querySelector('[id$="-scroll"]') || root.closest('[id$="-scroll"]'));
   const cut = scroller ? scroller.getBoundingClientRect().bottom + 20 : window.innerHeight;
-  return /** @type {HTMLElement[]} */ ([...root.querySelectorAll('.award-record-item, .press-item, .album-panel-item, .files-item-card')])
-    .filter(el => el.offsetParent !== null)
-    .filter(el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < cut; });
+  const out = /** @type {HTMLElement[]} */ ([]);
+  // 列是 DOM 序＝由上往下：過了框底就不用再讀（awards 六百多列，切分頁每次都叫）
+  for (const n of root.querySelectorAll('.award-record-item, .press-item, .album-panel-item, .files-item-card')) {
+    const el = /** @type {HTMLElement} */ (n);
+    if (el.offsetParent === null) continue;
+    const r = el.getBoundingClientRect();
+    if (r.top >= cut) break;
+    if (r.bottom > 0) out.push(el);
+  }
+  return out;
 }
 
 // 清單列退場，全部同時（切分頁 playPanelBodyExit＋篩選／sort 的 filterWithExit 共用）。殘值由 clearRowExit 清

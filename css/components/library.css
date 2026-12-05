@@ -414,7 +414,7 @@ main#page-content:where(:has(> section > #library-card-main)) { display: flow-ro
 }
 /* 無縮圖列：文字 cap 到與有縮圖列同寬（100% − slot 5rem − 欄距 xl） */
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
-  .press-item-row:not(:has(.press-item-thumb-wrap)) .press-item-titles {
+  .press-item-row > .press-item-titles:only-child {
     max-width: calc(100% - 5rem - var(--spacing-xl));
   }
 }
@@ -430,12 +430,14 @@ main#page-content:where(:has(> section > #library-card-main)) { display: flow-ro
   line-height: 0;            /* 去 inline img 底部空隙 */
 }
 /* 封面/抓幀載入前（img 無 src）的灰塊佔位尺寸；載入後容器貼齊圖片實寬（免窄封面露灰底） */
-.press-item-thumb:not(:has(.press-thumb-img[src])) {
+/* :has 只寫「subject 位置＋子選擇器」（> img）；要選子孫改用兄弟選擇器、列裡有沒有縮圖改 :only-child——
+   原本三條都是子孫引數／非 subject，全站任何節點插入都要多算一輪（2026-12-04 量到，見 navigation.css 首頁那條） */
+.press-item-thumb:not(:has(> .press-thumb-img[src])) {
   min-width: 3.4rem;
   height: 4.5rem;
 }
 /* img 無 src 時不出 play 三角（疊在空色塊上像壞圖）；grabHlsFrame 回寫 src 後才顯示 */
-.press-item-thumb:not(:has(.press-thumb-img[src])) .album-thumb-play {
+.press-thumb-img:not([src]) ~ .album-thumb-play {
   display: none;
 }
 .press-item-thumb img {
@@ -450,7 +452,7 @@ main#page-content:where(:has(> section > #library-card-main)) { display: flow-ro
    16:9 影片幀仍受 max-width 5rem 限制（高 ~45px），上下照舊留比較多 */
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
   .press-item-thumb-wrap { min-height: 5.5rem; }
-  .press-item-thumb:not(:has(.press-thumb-img[src])) { min-width: 4.15rem; height: 5.5rem; }
+  .press-item-thumb:not(:has(> .press-thumb-img[src])) { min-width: 4.15rem; height: 5.5rem; }
   .press-item-thumb img { max-height: 5.5rem; }
 }
 
@@ -1436,6 +1438,12 @@ body.mode-color .award-spawn-icon { background-color: var(--theme-fg-inverse); }
     animation: press-marquee var(--marquee-duration, 8s) linear infinite !important;
   }
 }
+/* 收合著的展開區（.award-ref-wrap 高 0）裡的跑馬燈不跑：看不到，卻每一幀都要主執行緒算——畫不出來的動畫上不了合成器
+   （2026-12-04 手機量到 17 條常駐、清單放著不動主執行緒就滿載）。data-ref-open＝點開那刻掛、收合動畫播完才摘（library-panels.js）
+   ＝開著與收合途中照跑。不包 media：觸控桌面排版也有 .award-detail；選擇器要比上面那條 !important 更具體才蓋得過 */
+#library-awards-list .award-record-item:not([data-ref-open]) .award-ref-wrap :is(.award-marquee-inner, .marquee-copy, .list-title-marquee p) {
+  animation: none !important;
+}
 
 /* 手機（含 gate）：得獎人名字換行完整呈現、不跑逐人 marquee（檔尾手機段 .award-mid／.award-detail 的 nowrap 特異度較高 → 那裡改整排 marquee）。
    inner 改 inline 後 scrollWidth=0 → applyMarqueeOverflow 判不溢出、自動不跑 */
@@ -1715,7 +1723,7 @@ body.mode-color .award-spawn-icon { background-color: var(--theme-fg-inverse); }
   }
   /* 縮圖 slot／尺寸手機同全域（5rem slot＋max 等比）：縮的是欄分配寬、不是縮圖本身 */
   /* 無縮圖列：文字 cap 到與有縮圖列同寬（100% − 5rem − 欄距 sm） */
-  .press-item-row:not(:has(.press-item-thumb-wrap)) .press-item-titles {
+  .press-item-row > .press-item-titles:only-child {
     max-width: calc(100% - 5rem - var(--spacing-sm)) !important;
   }
   .press-item-titles {

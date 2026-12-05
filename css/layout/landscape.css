@@ -624,9 +624,9 @@
 
   /* 5i) about：① 桌面 #anchor-nav 藏，section nav＝直向同款畫面底 bar（variables.css union 段 .mobile-anchor-strip-wrap；user 2026-10-30）。
      ② vision 文字對齊手機版：h5→p1、[data-overview-hl] 內捲；兩欄文字重分全寬。 */
-  body:has(#about-content-wrapper) #anchor-nav { display: none; }
+  body:has(> * > #about-content-wrapper) #anchor-nav { display: none; }   /* > * >＝只看 main 的直接子層（寫成子孫會每次插入節點都掃整份文件，見 navigation.css 首頁那條） */
   /* alumni 同一顆 #anchor-nav 在流內（直向同款：橫排折行、不做底 bar）；蓋 md:flex-col／md:sticky */
-  body:has(#alumni-content-section) #anchor-nav {
+  body:has(> * > #alumni-content-section) #anchor-nav {
     position: static;
     flex-direction: row;
     flex-wrap: wrap;
@@ -1097,7 +1097,7 @@
     .courses-program-bar .courses-bfa-label, .courses-program-bar .courses-program-btn .anchor-nav-inner,
     .activities-section-btn .anchor-nav-inner) { visibility: hidden; }
   /* about 桌面 #anchor-nav：上方 gate 段藏（iPad 用底 bar）→ 這裡翻回顯示、進 header 帶 */
-  body:has(#about-content-wrapper) #anchor-nav { display: flex; }
+  body:has(> * > #about-content-wrapper) #anchor-nav { display: flex; }
   /* <768 窄橫向（667×375）：#anchor-nav 的 track 是 hidden md:block、strip 是 md:hidden sticky（top 88 掛在 header 帶下）
      → 翻成 ≥768 同款：track 顯、strip 藏，nav 走下方 body #anchor-nav 的 header 帶規則（user 2026-10-30「nav btn 要放在 header 的空間」） */
   @media (max-width: 767px) {
@@ -1105,7 +1105,7 @@
     #about-content-wrapper > .mobile-anchor-strip-wrap { display: none; }
   }
   /* alumni #anchor-nav 回 header 帶（同 about，下方 body #anchor-nav 規則）；上方 gate 段的流內橫排（特異度 2,0,1）要同權重翻回 */
-  body:has(#alumni-content-section) #anchor-nav {
+  body:has(> * > #alumni-content-section) #anchor-nav {
     position: fixed;
     flex-wrap: nowrap;
     gap: var(--spacing-lg);

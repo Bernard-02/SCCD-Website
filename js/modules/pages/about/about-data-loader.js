@@ -135,9 +135,73 @@ function playlistToEmbed(url) {
   const list = url.match(/[?&]list=([^&]+)/)?.[1];
   if (!list) return '';
   const vid = url.match(/[?&]v=([^&]+)/)?.[1] || url.match(/youtu\.be\/([^&?/]+)/)?.[1];
-  return vid
-    ? `https://www.youtube.com/embed/${vid}?list=${list}`
-    : `https://www.youtube.com/embed/videoseries?list=${list}`;
+  // enablejsapi=1 一開始就帶：捲走／換 tab 的暫停靠 postMessage（pause-offscreen-video.js），事後才補＝播放器整支重載一次
+  return `https://www.youtube.com/embed/${vid || 'videoseries'}?list=${list}&enablejsapi=1`;
+}
+
+// Works 區快進畫面（前後各一屏）才做的事：載播放器、補播放清單縮圖。一顆 observer、一個目標；每次進頁重來（fillWorks 歸零）
+let worksNear = null;
+function whenWorksNear() {
+  if (worksNear) return worksNear;
+  worksNear = new Promise(resolve => {
+    const el = document.getElementById('works');
+    if (!el || typeof IntersectionObserver === 'undefined') { resolve(); return; }
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) { io.disconnect(); resolve(); }
+    }, { rootMargin: '100% 0px' });
+    io.observe(el);
+    registerPageCleanup(() => io.disconnect());
+  });
+  return worksNear;
+}
+
+// 播放器等 Works 快進畫面才載、每支只載一次（原本 HTML 寫死 src → 後台資料再設 → 補 enablejsapi 又設＝進頁就導覽 13 次、
+// 約 12MB，2026-12-04 量測）。播放器開機很重，四支一起開會拖到正在捲的頁（量到手指→畫面延遲翻倍）→ 分三段：
+//   ① 快到了、而且捲動停了 0.6 秒：只載眼前會先看到的那支  ② 切到哪個學制就補哪支  ③ 其餘等人停在 Works 上才每 2 秒補一支、捲走就停
+function loadPlayers() {
+  const pending = () => /** @type {HTMLIFrameElement[]} */ ([...document.querySelectorAll('iframe.works-video-iframe[data-src]')]);
+  const byDivision = (/** @type {string|undefined} */ d) => pending().find(f => f.dataset.division === d);
+  const load = (/** @type {HTMLIFrameElement|undefined} */ f) => {
+    if (!f || !f.isConnected || f.dataset.src === undefined) return;   // 已載／使用者已經點清單換片
+    const url = f.dataset.src;
+    delete f.dataset.src;
+    if (url) f.src = url;   // 空＝這個學制沒有清單
+  };
+  const inWorks = () => /** @type {any} */ (window).SCCD_classContext === 'works';
+  // ① 已經在 Works＝當下那個學制；還沒到＝第一次進 Works 會自動切到 Design Fundamental（bfa-division-toggle／class-buttons-sticky）
+  let idleTimer = 0;
+  const loadFirst = () => {
+    window.removeEventListener('scroll', armFirst);
+    const activeBtn = /** @type {HTMLElement|null} */ (document.querySelector('.mobile-division-btn.active, .class-division-btn.active'));
+    load(byDivision(inWorks() && activeBtn ? activeBtn.dataset.division : 'bfa') || pending().find(f => f.dataset.src));
+  };
+  const armFirst = () => { clearTimeout(idleTimer); idleTimer = window.setTimeout(loadFirst, 600); };
+  window.addEventListener('scroll', armFirst, { passive: true });
+  armFirst();
+  // ② 學制一切換（setActive 派 anchornav:active，id＝division:<學制>）就補那支；Programs 區切圖文不算
+  const onActive = (/** @type {Event} */ e) => {
+    const id = String(/** @type {CustomEvent} */ (e).detail?.id || '');
+    if (id.startsWith('division:') && inWorks()) load(byDivision(id.slice(9)));
+  };
+  document.addEventListener('anchornav:active', onActive);
+  // ③ Works 蓋到畫面中線＝人停在這一區
+  let timer = 0;
+  const works = document.getElementById('works');
+  const io = works && typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(([e]) => {
+    clearInterval(timer);
+    if (!e.isIntersecting) return;
+    timer = window.setInterval(() => {
+      const next = pending().find(f => f.dataset.src);
+      if (next) load(next);
+      else { clearInterval(timer); io?.disconnect(); }   // 都載完了
+    }, 2000);
+  }, { rootMargin: '-45% 0px' }) : null;
+  if (io && works) io.observe(works);
+  registerPageCleanup(() => {
+    window.removeEventListener('scroll', armFirst);
+    document.removeEventListener('anchornav:active', onActive);
+    clearTimeout(idleTimer); clearInterval(timer); io?.disconnect();
+  });
 }
 
 // ── YouTube 清單：playlistId → [{id,title}]（single-flight + sessionStorage LKG，省 quota；失敗退上次成功）──
@@ -196,14 +260,34 @@ function renderPlaylist(box, iframe, listId, vids) {
     b.style.setProperty('--pl-rot', `${SCCDHelpers.getRandomRotation()}deg`);
     if (spinOn) b.addEventListener('mouseleave', () =>
       b.style.setProperty('--pl-rot', `${SCCDHelpers.rerollAngle(SCCDHelpers.getRandomRotation, b.style.getPropertyValue('--pl-rot'))}deg`));
-    const img = document.createElement('img');
-    img.src = `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;   // 320×180 真 16:9（hqdefault 是 4:3 帶黑邊）
-    img.alt = v.title;
-    img.loading = 'lazy';     // 清單長、視窗外的省流量；此處無 data-pending-reveal gate、lazy 安全
-    img.decoding = 'async';
-    b.appendChild(img);
+    b.setAttribute('aria-label', v.title);   // 縮圖晚點才補（fillThumbs），鈕先有名字
     inner.appendChild(b);
   });
+  // 縮圖分批補、不用原生 loading="lazy"：那會讓瀏覽器每畫一幀就把每張還沒載的圖檢查一遍（三個清單共 469 張＝about 全頁
+  // 每幀多 6～11ms，2026-12-04 手機量測；出生就 lazy 的圖事後改 eager／移出 DOM 都救不回）。自己管＝Works 快進畫面才補第一批、
+  // 之後清單捲到哪補到哪；只聽這條清單自己的 scroll，不逐張掛 observer
+  const PL_BATCH = 12;
+  const thumbBtns = /** @type {HTMLElement[]} */ ([...inner.children]);
+  let filled = 0, near = false;
+  const fillThumbs = () => {
+    if (!near || filled >= thumbBtns.length) return;
+    const box = inner.getBoundingClientRect();
+    if (!box.width || !box.height) return;   // 面板還沒顯示：顯示時 ResizeObserver 會再叫
+    while (filled < thumbBtns.length) {
+      if (filled) {   // 補到的最後一張已經排到清單可視範圍一倍以外＝夠了
+        const r = thumbBtns[filled - 1].getBoundingClientRect();
+        if (r.left > box.right + box.width || r.top > box.bottom + box.height) break;
+      }
+      for (const end = Math.min(thumbBtns.length, filled + PL_BATCH); filled < end; filled++) {
+        const img = document.createElement('img');
+        img.decoding = 'async';
+        img.alt = '';
+        img.src = `https://i.ytimg.com/vi/${thumbBtns[filled].dataset.vid}/mqdefault.jpg`;   // 320×180 真 16:9（hqdefault 是 4:3 帶黑邊）
+        thumbBtns[filled].appendChild(img);
+      }
+    }
+  };
+  whenWorksNear().then(() => { near = true; fillThumbs(); });
   // 手機橫捲列左右 chevron（user 2026-10-29，同 activities gallery）：一次捲 0.6 列寬、到端點半透明；
   // 不用捲就不出（.has-chev，CSS 只在手機顯示）；手指滑照常
   const chev = (dir) => {
@@ -223,10 +307,10 @@ function renderPlaylist(box, iframe, listId, vids) {
     prevChev.classList.toggle('is-end', inner.scrollLeft <= 1);
     nextChev.classList.toggle('is-end', inner.scrollLeft >= max - 1);
   };
-  inner.addEventListener('scroll', syncChev, { passive: true });
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncChev).observe(inner);
+  inner.addEventListener('scroll', () => { syncChev(); fillThumbs(); }, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { syncChev(); fillThumbs(); }).observe(inner);
   // 出生就框住當前播放那支（user 2026-10-26）：watch URL 帶 v= 的那支，videoseries 沒初始影片＝第一支
-  const curVid = iframe.src.match(/\/embed\/([^?]+)/)?.[1];
+  const curVid = (iframe.dataset.src || iframe.src).match(/\/embed\/([^?]+)/)?.[1];
   (inner.querySelector(`[data-vid="${curVid}"]`) || inner.firstElementChild)?.classList.add('is-active');
   // 換片＝同切 tab 的 cross slide（user 2026-11-16）：新影片先在遮罩外另開一支 iframe 預載（.works-iframe-pending，
   // bfa-division-toggle 不搬它），load 後新舊同方向推移、舊的移除。iframe 載完前畫不出東西，所以舊片留在原位等，
@@ -241,6 +325,8 @@ function renderPlaylist(box, iframe, listId, vids) {
     // enablejsapi=1 必帶：換片重設 src 會丟掉 pauseVideosOffscreen 補的參數 → 之後捲走/換 tab 的 pauseVideo postMessage 全失效
     const src = `https://www.youtube.com/embed/${btn.dataset.vid}?list=${listId}&autoplay=1&enablejsapi=1`;
     scroll.querySelectorAll('.works-playlist-item').forEach(x => x.classList.toggle('is-active', x === btn));
+    // 播放器還沒輪到載（loadPlayers 排隊中）就點清單＝直接載點的那支，沒有舊片可以推
+    if (iframe.dataset.src !== undefined) { delete iframe.dataset.src; iframe.src = src; return; }
     if (typeof gsap === 'undefined' || prefersReducedMotion()) { iframe.src = src; return; }
     const seq = ++plSeq;
     const next = pending || iframe.cloneNode(false);
@@ -286,6 +372,7 @@ function renderPlaylist(box, iframe, listId, vids) {
 // ── Works（作品）：依 divisionKey 填說明段落（保留 .works-playlist-list）+ iframe src ──
 function fillWorks(list) {
   if (!Array.isArray(list)) return;
+  worksNear = null;   // 新的一次進頁（DOM 是新的）
 
   list.forEach(item => {
     const key = item.divisionKey;
@@ -311,9 +398,9 @@ function fillWorks(list) {
       box.appendChild(frag);   // playlist 已移出文字盒（改在播放器旁），純段落直接 append
     }
 
-    // iframe：youtubePlaylist 空（如 MDES）→ src 留空
-    const iframe = panel.querySelector('iframe.works-video-iframe');
-    if (iframe) iframe.setAttribute('src', playlistToEmbed(item.youtubePlaylist));
+    // iframe：網址先記在 data-src，Works 快進畫面才真的載（loadPlayers）；youtubePlaylist 空（如 MDES）→ 不載
+    const iframe = /** @type {HTMLIFrameElement|null} */ (panel.querySelector('iframe.works-video-iframe'));
+    if (iframe) iframe.dataset.src = playlistToEmbed(item.youtubePlaylist);
 
     // 自己那份可點清單：抽 URL 裡的 list ID → API 抓 titles → 渲染（編輯不變，照舊只貼 URL）
     const listId = item.youtubePlaylist?.match(/[?&]list=([^&]+)/)?.[1];
@@ -322,6 +409,7 @@ function fillWorks(list) {
       fetchPlaylist(listId).then(vids => renderPlaylist(listBox, iframe, listId, vids));
     }
   });
+  whenWorksNear().then(loadPlayers);
 }
 
 export async function loadAboutContent() {
