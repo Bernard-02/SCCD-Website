@@ -634,8 +634,10 @@
     justify-content: center;
     width: 100%;
     height: 100%;
-    background: var(--color-black);
+    background: var(--theme-fg, var(--color-black));   /* 同 .tl-icon-btn-inner：mode2＝白底黑 icon；mode3 在 color.css 另翻 */
   }
+  /* icon 帶 text-white utility → 指名 .icon 才蓋得掉 */
+  .slide-in-back-square-inner .icon { color: var(--theme-bg, var(--color-white)); }
   /* hover 隨機三原色（全站黑方塊 icon 鈕同款，見 lists.css .tl-icon-btn-inner）：faculty-slide-in.js／courses-map.js
      呼 bindNavBtnHover 掛 data-nav-hover + --nav-hover。無 active 態。mode3 翻反色。 */
   @media (hover: hover) and (min-width: 768px) {
