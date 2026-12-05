@@ -363,12 +363,12 @@ body.mode-color #atlas-detail-mask {
     transition: right var(--dur-base) ease, bottom var(--dur-base) ease;
   }
 }
-/* 真桌面：卡底 48＝左下當前頁卡（navigation.css #page-indicator bottom:48）同一條底線（user 2026-10-04）；
-   mode3 鉛筆改圓鈕也是底 48（mode-color-panel.css .mcp-cap-mask）→ 三 mode 一致 */
+/* 真桌面：卡底＝左下當前頁卡（navigation.css #page-indicator）同一條底線 --desk-bottom-anchor（user 2026-10-04）；
+   mode3 鉛筆改圓鈕也是同一條（mode-color-panel.css .mcp-cap-mask）→ 三 mode 一致 */
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
   #atlas-detail-mask,
   body.mode-color #atlas-detail-mask {
-    bottom: 48px;
+    bottom: var(--desk-bottom-anchor);
   }
 }
 
@@ -455,7 +455,7 @@ body.mode-color #atlas-detail-mask {
   padding-top: 1px;
 }
 .atlas-detail-row-cat .cat-zh { display: block; }
-/* 同一家同時是就職＋合作單位：一列標兩個分類（atlas.js detailCats），第二個分類另起一段、比列距（xs）小一半＝讀作同一列 */
+/* 同一家同時是就職＋合作單位：一列標兩個分類（atlas.js detailCats），每個分類各自一組遮罩；第二組另起一段、比列距（xs）小一半＝讀作同一列 */
 .atlas-detail-row-cat .cat-more { display: block; margin-top: calc(var(--spacing-xs) / 2); }
 /* ZH 只在有中文時 render → 用 margin-top、不留尾距 */
 .atlas-detail-row-zh,
@@ -686,18 +686,18 @@ body.mode-inverse .atlas-alumni-subchip.subchip-inactive :is(.atlas-alumni-caree
   user-select: none;
 }
 
-/* 真桌面：切換膠囊視窗底部置中、底 48 同左下當前頁卡底（user 2026-10-19）。
+/* 真桌面：切換膠囊視窗底部置中、底＝左下當前頁卡底 --desk-bottom-anchor（user 2026-10-19）。
    list 左右由 atlas.js layoutListBox 寫（logo 右緣 → mode 鈕左緣）；
-   list 底＝切換鈕頂（底 48＋鈕高 48）再上 md＝固定距離（user 2026-10-20，原「頁卡頂＋16」矮螢幕會壓到鈕；calcListPageSize 讀 list 底）。
+   list 底＝切換鈕頂（底界線＋鈕高 48）再上 md＝固定距離（user 2026-10-20，原「頁卡頂＋16」矮螢幕會壓到鈕；calcListPageSize 讀 list 底）。
    grid 列鎖在 list 高內：auto 列會被欄內容的最小高撐出 list 底（1440×600 實測欄底標題蓋到切換鈕） */
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
   #atlas-layout-btn {
     left: 50%;
     translate: -50% 0;
-    bottom: 48px;
+    bottom: var(--desk-bottom-anchor);
   }
   #atlas-list-view {
-    bottom: calc(48px + 48px + var(--spacing-md));
+    bottom: calc(var(--desk-bottom-anchor) + 48px + var(--spacing-md));
     grid-template-rows: minmax(0, 1fr);
   }
   /* 真桌面一律單列模式（atlas.js layoutListBox 掛 .atlas-list-single；2026-11-16 起寬螢幕不再拆兩子欄）：

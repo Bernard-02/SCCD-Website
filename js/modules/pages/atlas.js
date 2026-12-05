@@ -678,6 +678,9 @@ export async function initAtlas(options = {}) {
   //    手機 null＝各自原本的算法。桌面 stage 吃滿視窗＝stage 座標就是螢幕座標
   // ② 國家底下的 item（C）：離中線的 x 乘 SIDE_SHRINK（要再收／放回去改這一個數）
   const SIDE_REACH = isMobileAtlas ? null : Math.max(240, W / 2 - (60 + SCCDHelpers.headerGeom().logoSm + 32)) / defaultScaleAtlas;
+  // 上下同理（user 2026-12-04「上 padding 對齊 menu btn 的中綫，以這個去鏡像底部」）：國家方塊的上下邊界＝menu 鈕中線、下面鏡像；
+  //   VERT_REACH＝畫面中線到那條線的距離（佈局座標）。原本是離畫面邊 18（960 高時方塊最高到 ~46、伸進 header 帶）。手機 null＝照舊
+  const VERT_REACH = isMobileAtlas ? null : (H / 2 - SCCDHelpers.headerGeom().mid) / defaultScaleAtlas;
   const SIDE_SHRINK = isMobileAtlas ? 1 : 0.88;
 
   // 人名收成圓：桌面＋橫向手機（user 2026-11-17「跟 pc 一樣、中間是一個圓」）；直向手機／iPad 直拿照舊鋪滿。
@@ -894,9 +897,10 @@ export async function initAtlas(options = {}) {
   //   W 放到 1.24×half（螢幕 ~0.97）吃左右大空帶；H 1.16×half（螢幕 ~0.90）留頂/底 chip 邊距
   // 再夾到城市能到的範圍（＝下面 _cityReach 同式，18＝CITY_SCREEN_MARGIN）：1.24／1.16 是靠桌面 ×0.78 才落在邊界內，
   // 手機 scale 1 會超出 24%／16% → 國家整排貼在上下緣被夾住、又被左右鄰居推＝每幀互推互夾在抖（user 2026-11-17
-  // 「跟 pc 不一樣」）。桌面兩個值都不變（高 ≥380 時 1.16 較小）
+  // 「跟 pc 不一樣」）。桌面寬走 SIDE_REACH、高走 VERT_REACH（12-04 起＝menu 鈕中線），不吃這兩個係數
   const ORBIT_BBOX_W_MAX = SIDE_REACH || Math.min(halfW * 1.24, (halfW - 18) / defaultScaleAtlas);   // 桌面＝左右邊界（SIDE_REACH）
-  const ORBIT_BBOX_H_MAX = Math.min(halfH * 1.16, (halfH - 18) / defaultScaleAtlas);
+  // 桌面上下＝VERT_REACH 再讓半顆方塊（同下面 _cityReachY）：軌道本身就不碰夾制、不會貼線卡住
+  const ORBIT_BBOX_H_MAX = VERT_REACH ? VERT_REACH - 13 : Math.min(halfH * 1.16, (halfH - 18) / defaultScaleAtlas);
 
   // 旋轉後橢圓 bbox 半寬/半高 → 縮放到 viewport 內
   function fitTiltedEllipse(rx, ry, tilt) {
@@ -921,9 +925,9 @@ export async function initAtlas(options = {}) {
   //   困在螢幕 ~0.72 半（實測）＝空掉外圈 22% scale 邊、城市反在 item 內側（user 2026-09-02 報「還有很多空間沒用」）。
   //   改成「畫面邊往內留 chip 邊距 → 映射回邏輯座標」的上下限，城市才能貼到近畫面邊、用掉空邊。手機 scale 1.0 時退化＝一般邊夾。
   const CITY_SCREEN_MARGIN = 18;   // 螢幕 px：chip 半寬 + 呼吸（不出界，user：不要移動到畫面以外）
-  // 桌面左右＝SIDE_REACH 再讓半顆方塊（20 的方塊轉 35° 半對角 ~13）：方塊的邊不超過邊界
+  // 桌面左右＝SIDE_REACH、上下＝VERT_REACH，各再讓半顆方塊（20 的方塊轉 35° 半對角 ~13）：方塊的邊不超過邊界
   const _cityReachX = SIDE_REACH ? SIDE_REACH - 13 : (W / 2 - CITY_SCREEN_MARGIN) / defaultScaleAtlas;
-  const _cityReachY = (H / 2 - CITY_SCREEN_MARGIN) / defaultScaleAtlas;
+  const _cityReachY = VERT_REACH ? VERT_REACH - 13 : (H / 2 - CITY_SCREEN_MARGIN) / defaultScaleAtlas;
   const CITY_MIN_X = W / 2 - _cityReachX, CITY_MAX_X = W / 2 + _cityReachX;
   const CITY_MIN_Y = H / 2 - _cityReachY, CITY_MAX_Y = H / 2 + _cityReachY;
 
@@ -2258,18 +2262,18 @@ export async function initAtlas(options = {}) {
     row.appendChild(main);
     const cat = document.createElement('div');
     cat.className = 'atlas-detail-row-cat';
-    // cat 英中兩行包進 clip>cell 當一個 cell 一起滑（遮罩貼 label 寬 → 水平平移 contained）
-    const catClip = document.createElement('span');
-    catClip.className = 'atlas-detail-cat-clip';
-    const catCell = document.createElement('span');
-    catCell.className = 'atlas-detail-cell';
+    // 每個分類的英中兩行各包一組 clip>cell、各自滑（遮罩貼 label 寬 → 平移 contained 在自己那個分類的框內）。
+    // 一家標兩個分類（detailCats）＝兩組遮罩分開進出，不是兩個分類疊成一塊一起滑（user 2026-12-04）
     detailCats(rel).forEach((rl, i) => {
-      const lead = i > 0;   // 第二個分類另起一段（.cat-more）
-      if (rl.en) { const e = document.createElement('span'); if (lead) e.className = 'cat-more'; e.textContent = rl.en; catCell.appendChild(e); }
-      if (rl.zh) { const z = document.createElement('span'); z.className = lead && !rl.en ? 'cat-zh cat-more' : 'cat-zh'; z.textContent = rl.zh; catCell.appendChild(z); }
+      const catClip = document.createElement('span');
+      catClip.className = i > 0 ? 'atlas-detail-cat-clip cat-more' : 'atlas-detail-cat-clip';   // 第二個分類另起一段
+      const catCell = document.createElement('span');
+      catCell.className = 'atlas-detail-cell';
+      if (rl.en) { const e = document.createElement('span'); e.textContent = rl.en; catCell.appendChild(e); }
+      if (rl.zh) { const z = document.createElement('span'); z.className = 'cat-zh'; z.textContent = rl.zh; catCell.appendChild(z); }
+      catClip.appendChild(catCell);
+      cat.appendChild(catClip);
     });
-    catClip.appendChild(catCell);
-    cat.appendChild(catClip);
     row.appendChild(cat);
     clip.appendChild(row);
     return clip;
@@ -2294,7 +2298,7 @@ export async function initAtlas(options = {}) {
   function stopDetailBatchCycle() {
     if (detailBatchTimer) { clearInterval(detailBatchTimer); detailBatchTimer = null; }
     if (descClipTween) { descClipTween.kill(); descClipTween = null; }
-    if (typeof gsap !== 'undefined') { gsap.killTweensOf(detail, '--atlas-detail-w'); if (descEl) gsap.killTweensOf(descEl, 'minHeight'); }   // 換批寬高補間
+    if (descEl) descEl.style.height = '';   // 換批寬高補間（在 descClipTween 裡）中途停＝放掉鎖高
   }
 
   /** @param {any[]} related @param {(batch: any[]) => {w:number, cat:number}} sizeOf 每批的卡寬（px）與 cat 欄寬 */
@@ -2313,7 +2317,7 @@ export async function initAtlas(options = {}) {
     // 每批自己的寬高（user 2026-11-19；取代 09-28「換批不縮高＝鎖最高批」）：寬＝sizeOf(batch)，高＝該批列高——
     //   全部列一次塞進 desc、單次 reflow，每批高＝該批末列底 − 首列頂（含列距；逐批塞＋量＝每批一次 reflow，
     //   多批城市實測 ~30ms 卡 hover 首幀）。用 offsetTop 差不用逐列 offsetHeight 相加：後者取整誤差逐列累加會少算幾 px。
-    //   第 0 批直接套；換批＝寬（--atlas-detail-w）與 desc min-height 一起補間到下一批（DUR.medium），列同時四向進出
+    //   第 0 批直接套；換批＝舊批退完 → 盒子空著補間寬（--atlas-detail-w）高到下一批（DUR.medium）→ 新批進場
     const sizes = detailBatches.map(sizeOf);
     /** @type {number[]|null} */
     let heights = null;
@@ -2331,28 +2335,20 @@ export async function initAtlas(options = {}) {
         return h;
       });
     }
-    const applySize = (/** @type {number} */ idx, /** @type {boolean} */ animate) => {
+    const applySize = (/** @type {number} */ idx) => {
       const sz = sizes[idx];
       detail.style.setProperty('--atlas-cat-col', `${sz.cat}px`);
-      if (!animate || typeof gsap === 'undefined') {
-        detail.style.setProperty('--atlas-detail-w', `${sz.w}px`);
-        if (descEl && heights) descEl.style.minHeight = `${heights[idx]}px`;
-        return;
-      }
-      gsap.to(detail, { '--atlas-detail-w': `${sz.w}px`, duration: DUR.medium, ease: EASE.move, overwrite: 'auto' });
-      if (descEl && heights) gsap.to(descEl, { minHeight: heights[idx], duration: DUR.medium, ease: EASE.move, overwrite: 'auto' });
+      detail.style.setProperty('--atlas-detail-w', `${sz.w}px`);
+      if (descEl && heights) descEl.style.minHeight = `${heights[idx]}px`;
     };
-    applySize(0, false);
+    applySize(0);
     renderDetailBatch(0);
     if (detailBatches.length <= 1) return;  // 只有一批 → 不輪播
     detailBatchTimer = setInterval(() => {
       const next = (detailBatchIdx + 1) % detailBatches.length;
       const swap = () => { detailBatchIdx = next; renderDetailBatch(next); };
-      if (typeof gsap === 'undefined') { applySize(next, false); swap(); return; }
+      if (typeof gsap === 'undefined') { applySize(next); swap(); return; }
       if (descClipTween) descClipTween.kill();
-      // 舊批一開始退場就往下一批的寬高補間（DUR.medium ≈ 退場 0.25＋逐列 stagger）＝新批滑進來時盒子已經是它的大小
-      //（user 2026-11-19「內容開始出現時就要調整好，現在比較晚」；原本等退完 swap 才開始補間＝新內容進場中盒子還在變）
-      applySize(next, true);
       // 切批四向 clip-reveal：per-cell fit-content 遮罩。gsap 動每列的 .atlas-detail-cell（block、寬＝其外 span 的
       //   fit-content 貼文字寬）→ xPercent/yPercent ±110% 平移「只滑自己文字寬/行高」，並在 span / cat-clip 的
       //   overflow:hidden 邊被裁 → 四向皆 contained 在「該 item 自己的 box」內（user 2026-09-02 重啟四向需求，
@@ -2377,7 +2373,20 @@ export async function initAtlas(options = {}) {
         });
         descClipTween = inTl;
       };
-      const outTl = gsap.timeline({ onComplete: () => { swap(); slideIn(); } });
+      // 三段依序：舊批退完 → 盒子空著補間到下一批的寬高 → 新批進場（user 2026-12-04「寬度改變了，但還殘留一下上一個群組的文字」：
+      // 11-19 起退場同拍就補間＝舊字還在、盒子已在變，被擠被裁；更早是 swap 後才補間＝新字進場中盒子還在變，11-19 嫌晚）。
+      // 舊列退完仍在 DOM（藏在各自遮罩外）撐著自然高 → min-height 縮不下去，補間期間改鎖 height、到位再換回 min-height
+      const resizeThenIn = () => {
+        const cur = sizes[detailBatchIdx];
+        if (!descEl || !heights || (cur.w === sizes[next].w && cur.cat === sizes[next].cat && heights[detailBatchIdx] === heights[next])) { swap(); slideIn(); return; }
+        descEl.style.height = `${descEl.offsetHeight}px`;
+        descEl.style.minHeight = '';
+        detail.style.setProperty('--atlas-cat-col', `${sizes[next].cat}px`);
+        descClipTween = gsap.timeline({ onComplete: () => { applySize(next); descEl.style.height = ''; swap(); slideIn(); } })
+          .to(detail, { '--atlas-detail-w': `${sizes[next].w}px`, duration: DUR.medium, ease: EASE.move }, 0)
+          .to(descEl, { height: heights[next], duration: DUR.medium, ease: EASE.move }, 0);
+      };
+      const outTl = gsap.timeline({ onComplete: resizeThenIn });
       rowCells().forEach((cells, ri) => {
         const d = pickDir();   // 出/入方向各自獨立隨機（沿用今日行為）
         outTl.to(cells, {
