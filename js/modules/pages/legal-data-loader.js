@@ -79,8 +79,9 @@ function zebraRow(entry, idx) {
     + `<div class="list-header cursor-pointer group flex items-stretch justify-between gap-sm px-sm py-sm">`
     +   `<div class="legal-zebra-titlecol">`
     +     row(
-            `<h3 class="legal-zebra-title-en">${esc(entry.titleEn)}</h3>`
-            + (entry.titleZh ? `<h3 class="legal-zebra-title-zh" lang="zh-Hant">${esc(entry.titleZh)}</h3>` : '')
+            // 英中各一行不折行（user 2026-12-04「不能換行，chevron 就是要在右邊」）：過長＝同 reg 列 marquee（mountZebra 量）
+            `<h3 class="legal-zebra-title-en legal-reg-line"><span class="legal-reg-mq-inner">${esc(entry.titleEn)}</span></h3>`
+            + (entry.titleZh ? `<h3 class="legal-zebra-title-zh legal-reg-line" lang="zh-Hant"><span class="legal-reg-mq-inner">${esc(entry.titleZh)}</span></h3>` : '')
           )
     +     (sub ? row(sub) : '')
     +   `</div>`
@@ -123,14 +124,12 @@ function mountZebra(contentEl, html) {
   requestAnimationFrame(() => setRegCatStickyTop(contentEl));
   // reg 列 marquee：量寬＋dual-copy（收合態 height 0 但寬已排版、量得到；fonts swap 後寬會變 → ready 再重量，
   // helper 自帶 reset 可重跑）；桌面逐 hover 單元（.legal-reg-item）綁放開回彈，只綁一次（重量不重綁）。
-  const measureRegMarquee = () => {
-    const table = contentEl.querySelector('.legal-reg-table');
-    if (table) applyMarqueeOverflow(table, '.legal-reg-line', '.legal-reg-mq-inner');
-  };
+  // 列標題（英中各一行）也走同一套
+  const measureRegMarquee = () => applyMarqueeOverflow(contentEl, '.legal-reg-line', '.legal-reg-mq-inner');
   requestAnimationFrame(() => {
     measureRegMarquee();
-    // hover 單元＝逐欄（name/unit 各自），hover 誰只捲誰（user 2026-09-15；同 marquee 單元粒度慣例）
-    contentEl.querySelectorAll('.legal-reg-name, .legal-reg-unit').forEach((cellEl) => {
+    // hover 單元＝逐欄（name/unit 各自），hover 誰只捲誰（user 2026-09-15；同 marquee 單元粒度慣例）；列標題＝hover 整條標題列
+    contentEl.querySelectorAll('.legal-reg-name, .legal-reg-unit, .list-header').forEach((cellEl) => {
       registerPageCleanup(bindMarqueeReturn(/** @type {HTMLElement} */ (cellEl), '.legal-reg-mq-inner', '.legal-reg-line'));
     });
   });
@@ -150,13 +149,11 @@ function mountZebra(contentEl, html) {
     ro.observe(pageDesc);
     registerPageCleanup(() => ro.disconnect());
   }
-  // 欄寬依內容隨視窗變（legal.css .legal-reg-table）→ resize 後重量，否則縮小被切的字沒標 is-overflow、hover 不捲（user 2026-10-03）
-  if (contentEl.querySelector('.legal-reg-table')) {
-    let rzTimer = 0;
-    const onResize = () => { clearTimeout(rzTimer); rzTimer = setTimeout(measureRegMarquee, 150); };
-    window.addEventListener('resize', onResize);
-    registerPageCleanup(() => { clearTimeout(rzTimer); window.removeEventListener('resize', onResize); });
-  }
+  // 欄寬依內容隨視窗變（legal.css .legal-reg-table）、列標題寬隨視窗 → resize 後重量，否則縮小被切的字沒標 is-overflow、不捲（user 2026-10-03）
+  let rzTimer = 0;
+  const onResize = () => { clearTimeout(rzTimer); rzTimer = setTimeout(measureRegMarquee, 150); };
+  window.addEventListener('resize', onResize);
+  registerPageCleanup(() => { clearTimeout(rzTimer); window.removeEventListener('resize', onResize); });
   const items = Array.from(contentEl.querySelectorAll('.list-item'));
   const rows = Array.from(contentEl.querySelectorAll('.list-reveal-row'));
   // per-item 交替方向（比照 admission-data-loader）：整筆一致——半數 title+副標由上滑入（translateY -110%）＋
