@@ -28,7 +28,7 @@ export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb,
   // ≥1200（同 desktop menu / 當前頁卡 gate）桌面版面（user 2026-09-27）：灰卡頂在 header 鈕半高、底對齊左下當前頁卡底、不置中——
   //   deskTopGap()＝header 鈕垂直中線（SCCDHelpers.headerGeom().mid）− section 頂（＝header 高）：next 鈕中心釘灰卡右上角＝跟 mode/漢堡同高
   //   （灰卡頂伸進 header 列；header 放行點擊見 library.css）；
-  //   DESK_BOTTOM_GAP 48＝當前頁卡底（navigation.css bottom 48）＝上下 padding 一致（上＝header 列 pt 48）；色卡底界也用它；
+  //   deskBottomGap()＝當前頁卡底（navigation.css --desk-bottom-anchor＝menu 鈕離頂）＝上下 padding 一致；色卡底界也用它；
   //   deskRight()＝next 鈕中心離視窗右緣：container padding 60＋漢堡 48＋gap＋mode 48＋gap＋半顆 next 24，gap＝mode↔漢堡間距
   //   （header.html ml-md）＝三顆等距；一般螢幕 228（next 右緣 sw−204、mode 左緣 sw−180）；
   //   deskLeft()＝deskRight()（user 2026-11-18「左邊 padding 調成跟右邊一樣、灰卡更窄」；09-27～11-17 是 logo 右緣＋32＝192，
@@ -44,7 +44,8 @@ export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb,
     const gap = (parseFloat(cs.getPropertyValue('--spacing-md')) || 1.5) * parseFloat(cs.fontSize);   // --spacing-md 是 rem
     return 60 + 48 + gap + 48 + gap + 24;
   };
-  const DESK_BOTTOM_GAP = 48, DESK_COLOR_PAD_X = 60;
+  const deskBottomGap = () => SCCDHelpers.headerGeom().btnTop;
+  const DESK_COLOR_PAD_X = 60;
   const deskLeft = () => deskRight();
   const DESK_MIN_OVERLAP = 48; // 色塊至少伸進灰卡底下幾 px（見 genColorConfig minW）
   const isDesk = () => window.matchMedia('(orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover)').matches;
@@ -57,7 +58,7 @@ export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb,
     // 在手機出現 1px 透線（user 2026-11-19「年份上面有 1px 縫、有圖的分頁明顯」；視窗高奇數的手機才會、headless 844 高重現不了）
     const even = (/** @type {number} */ v) => Math.round(v / 2) * 2;
     MAIN_W = even(desk ? sw - deskLeft() - deskRight() : sw * 0.84);
-    MAIN_H = even(Math.max(240, sh - TOP_GAP - (desk ? DESK_BOTTOM_GAP : BOTTOM_GAP)));
+    MAIN_H = even(Math.max(240, sh - TOP_GAP - (desk ? deskBottomGap() : BOTTOM_GAP)));
   }
   const grayCx = (sw) => (isDesk() ? deskLeft() + MAIN_W / 2 : sw / 2); // 灰卡水平中心（≥1200 不置中）
   const centerY = () => TOP_GAP + MAIN_H / 2;
@@ -70,9 +71,9 @@ export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb,
     const right = document.getElementById('page-indicator')?.getBoundingClientRect().right || 200;
     return { r: right + 16, t: sh - top - 16 };
   }
-  // 右下 mode3 鉛筆（library 沒 footer＝鉛筆回角落：右 container padding 60、底 48、鈕 48，mode-color-panel.css）同理避開、含 16 呼吸
+  // 右下 mode3 鉛筆（library 沒 footer＝鉛筆回角落：右 container padding 60、底＝界線、鈕 48，mode-color-panel.css）同理避開、含 16 呼吸
   //（user 2026-11-04）；不分 mode 都避＝切到 mode3 不用重排。只算收起的圓鈕，展開的 capsule 是暫時的
-  const pencilZone = (sw, sh) => ({ l: sw - DESK_COLOR_PAD_X - 48 - 16, t: sh - DESK_BOTTOM_GAP - 48 - 16 });
+  const pencilZone = (sw, sh) => ({ l: sw - DESK_COLOR_PAD_X - 48 - 16, t: sh - deskBottomGap() - 48 - 16 });
   let activeEl = null;
   const tabOf   = new Map();
   const colorOf = new Map();
@@ -187,7 +188,7 @@ export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb,
     // bias 中心＝灰卡中心（≥1200 不置中＝grayCx）
     const desk = isDesk();
     const padX = desk ? DESK_COLOR_PAD_X : pad;  // ≥1200 左右到 container padding（user 2026-09-27）
-    const padB = desk ? DESK_BOTTOM_GAP : pad;   // ≥1200 底界＝上下 padding 一致的 48（同灰卡底）
+    const padB = desk ? deskBottomGap() : pad;   // ≥1200 底界＝上下 padding 一致的界線（同灰卡底）
     const rootCs = desk ? getComputedStyle(document.documentElement) : null;
     const topY = rootCs
       ? (parseFloat(rootCs.getPropertyValue('--nav-line')) || 184) - (parseFloat(rootCs.getPropertyValue('--header-height')) || 96)

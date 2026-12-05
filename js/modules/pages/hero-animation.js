@@ -68,11 +68,11 @@ function getPoolKey(grid) {
 // 每次套用 layout（cache hit 的 applyLayoutSnapshot / live build 的 randomizeHeroLayout 結尾、含 pool
 // build 期＝壞 snapshot 在入池前就被矯正）都強制夾回 section 內＝「文字在界外看不見」結構上不可能持續。
 // 文字 TOP_PAD 100：正常 placement 下限 140，被夾到 100 頂多貼近 header 但看得見（rescue 優先於美觀）。
-// 桌面 hero 四邊 padding（字卡＋圖共用，user 2026-10-03）：左右 container-padding 60、下 48（左下頁卡底）、
+// 桌面 hero 四邊 padding（字卡＋圖共用，user 2026-10-03）：左右 container-padding 60、下＝貼底界線（左下頁卡底，--desk-bottom-anchor＝menu 鈕離頂）、
 // 上＝大 logo 中線（logo 頂＋大 logo/2；logo 頂與大小＝SCCDHelpers.headerGeom，大小依視窗高）。圖可疊到 logo 下方；
 // 字卡另避 logo／header 鈕（randomizeHeroLayout chromeZones）。
-// 圖的上界另計＝48（與下 48 對稱；上界用 logo 中線時圖太小，user 2026-10-03）。
-const DESK_HERO_PAD = { get top() { const g = SCCDHelpers.headerGeom(); return g.logoTop + g.logoLg / 2; }, side: 60, bottom: 48, bannerTop: 48 };
+// 圖的上界另計＝同一條界線（與下對稱＝menu 鈕頂；上界用 logo 中線時圖太小，user 2026-10-03）。
+const DESK_HERO_PAD = { get top() { const g = SCCDHelpers.headerGeom(); return g.logoTop + g.logoLg / 2; }, side: 60, get bottom() { return SCCDHelpers.headerGeom().btnTop; }, get bannerTop() { return SCCDHelpers.headerGeom().btnTop; } };
 // 圖的邊界：桌面＝DESK_HERO_PAD；矮橫向／iPad 同一套 fit 算法（user 2026-11-05「比例跟 pc 一樣大、不超過下面的 padding」），
 // 邊界換手機 chrome：左右＝container padding 24、下＝貼底界線（＝footer 鈕底）、上同下（同桌面上下對稱）
 // ponytail: 24 寫死＝gate 的 --container-padding（1.5rem，同 index-marquee MOBILE_PADDING_X）

@@ -237,6 +237,10 @@
     /* menu 打開時 menu 鈕底到第一個選項（About）頂的距離＝鈕底與 nav line 的中點（視窗高 960＝31）。
        右下 footer 鈕到 footer 卡、卡頂到 menu 鈕／logo 也是這個 gap（user 2026-11-16；footer-scatter.js menuGap() 同式） */
     --menu-gap: calc((var(--nav-line) - var(--header-btn-top) - 48px) / 2);
+    /* 桌面貼底界線＝鏡像 menu 鈕離頂（user 2026-12-04「比照 header 的 menu btn padding」；原各自寫死 48、首頁 news 70）：
+       footer 鈕、左下當前頁卡、mode3 鉛筆、首頁 news、World 說明卡／切換鈕、lightbox 底列、hero 圖與 library 灰卡底界都落在這條線。
+       視窗高 960＝62，矮視窗跟 logo 一起縮。JS 同值＝SCCDHelpers.headerGeom().btnTop */
+    --desk-bottom-anchor: var(--header-btn-top);
     /* 縮小態 logo 中線：一屏區塊「上下同錨」框（about resources／program、legal、lists inner box、DSD 影片高）上下都對齊此線 */
     --header-logo-mid: calc(var(--header-logo-top) + var(--logo-sm) / 2);
   }

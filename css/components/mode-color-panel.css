@@ -32,7 +32,7 @@ body.footer-card-open #mode-color-panel { z-index: 9996; }
   pointer-events: none;
 }
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
-  .mcp-cap-mask { --mcp-h: 48px; bottom: 48px; }
+  .mcp-cap-mask { --mcp-h: 48px; bottom: var(--desk-bottom-anchor); }
   /* 右下角讓給 footer 鈕（footer.css .footer-btn-mask，user 2026-11-04 對調）：鉛筆排在它左邊、間距 md 24（＝header mode↔menu）；
      capsule 從這裡往左長、不推 footer 鈕。沒 footer 的頁（router 掛 body.no-footer）回角落。掛 body＝--mcp-footprint-x 也吃得到 */
   body:not(.no-footer) { --mcp-right: calc(var(--container-padding) + 48px + var(--spacing-md)); }

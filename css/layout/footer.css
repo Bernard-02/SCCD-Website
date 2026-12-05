@@ -588,10 +588,10 @@
       /* --card-ext：矮螢幕縮卡時 footer-scatter.js fitCardWidth 把版面寬往兩側放大，縮完視覺寬仍貼 container padding */
       left: calc(var(--container-padding) - var(--card-ext, 0px));
       right: calc(var(--container-padding) - var(--card-ext, 0px));
-      /* 卡底在右下 footer 鈕上方：鈕底 48＋鈕 48＋ --menu-gap（user 2026-11-04「卡片到 footer btn 要有一定的 gap，用 menu 到 about btn
+      /* 卡底在右下 footer 鈕上方：鈕底（--desk-bottom-anchor）＋鈕 48＋ --menu-gap（user 2026-11-04「卡片到 footer btn 要有一定的 gap，用 menu 到 about btn
          那個 gap」＝menu 打開時 menu 鈕到第一個選項 About 的距離，2026-11-16 釐清；原誤用成 menu 鈕底到 nav line＝兩倍）。
          footer-scatter.js cardBottom() 同式 */
-      --footer-card-bottom: calc(96px + var(--menu-gap));
+      --footer-card-bottom: calc(var(--desk-bottom-anchor) + 48px + var(--menu-gap));
       bottom: var(--footer-card-bottom);
       /* 矮螢幕不設上限、不長高：卡的版面高＝max(框, 內容 540+)，放不進「logo 底＋gap → 卡底」時由
          footer-scatter.js applyCardScale 整張等比縮（下限 0.75），空間夠＝1:1 不動（user 2026-10-20「縮卡，空間夠就不調」） */
@@ -659,7 +659,7 @@
 
   /* ===== footer 開卡鈕＋卡外墊：全站（user 2026-11-04 全站統一）；手機／iPad／矮橫向尺寸位置見下一段 ===== */
   @media all {
-    /* 開卡鈕（footer-scatter.js ensureFooterBtn）：右下角、底 48（同頁卡）；mode3 鉛筆讓出角落、排在它左邊（user 2026-11-04 對調，
+    /* 開卡鈕（footer-scatter.js ensureFooterBtn）：右下角、底＝桌面貼底界線（同頁卡；variables.css --desk-bottom-anchor）；mode3 鉛筆讓出角落、排在它左邊（user 2026-11-04 對調，
        見 mode-color-panel.css --mcp-right）。遮罩＝鈕形狀＋旋轉載體（hover 抽角轉遮罩、鈕在裡面四向 clip-reveal）。
        z 全站最高（user 2026-11-04：首頁展開的 news 海報會切到）：10002 > 海報飛行 clone 10001（index-marquee／video-player，晚插 body＝同 z 會贏）
        > 海報／intro 10000（intro 期間鈕藏在遮罩外、收掉才進場）> header 9999 > 卡 9998 > backdrop 9997（開卡中點鈕＝關）；只低於待機紙 10003 */
@@ -667,7 +667,7 @@
       display: block;
       position: fixed;
       right: var(--container-padding);
-      bottom: 48px;
+      bottom: var(--desk-bottom-anchor, 48px);
       width: 48px;
       height: 48px;
       overflow: hidden;
@@ -736,7 +736,8 @@
     }
   }
   /* 手機／iPad／矮橫向鈕＝44／icon 28、底＝全站貼底界線（同 header 鈕、mode3 鉛筆；手機 44/28 慣例）；有底 bar 的頁 bar 右邊讓位
-     （直向 portrait.css、iPad landscape.css）。開著＝白底（footer 的反色，user 2026-11-04「改成白底」）：整屏 footer 是 --footer-bg 底 */
+     （直向 portrait.css、iPad landscape.css）。開著的顏色同桌面（三原色底黑 icon、mode3 黑白互換；user 2026-12-04「active 的顏色跟 pc 對齊」，
+     11-04～12-03 是白底）：觸控沒 hover 抽色 → 點開那下抽（footer-scatter.js setFooterBtnOpen） */
   @media not all and (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
     .footer-btn-mask {
       bottom: var(--mobile-bottom-anchor);
@@ -744,15 +745,6 @@
       height: 44px;
     }
     .footer-btn { font-size: 28px; }
-    body .footer-btn.is-open,
-    body.mode-color .footer-btn.is-open {
-      background: var(--footer-fg, var(--color-white));
-      color: var(--footer-bg, var(--color-black));
-    }
-    /* mode3 footer 底是互補 hue：icon 同其他鈕走黑白對比（footer-fg 的反色），不吃 hue（user 2026-11-04） */
-    body.mode-color .footer-btn.is-open {
-      color: var(--theme-fg-inverse-contrast);
-    }
   }
 
   /* 矮橫向 gate（含 768–1023）：tabs 版型在 landscape.css（unlayered 蓋回本檔 768–1023 段的 absolute），這裡只收 desktop-only 的 .footer-tab-reserve。

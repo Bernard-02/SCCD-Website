@@ -27,7 +27,7 @@ const capLen = () => capH() + 217;
 // 往左開（長在寬）：真桌面，或頁面掛 body.mcp-left（World 頁橫向手機，atlas.js；css 直排段同判）
 const isHoriz = () => isDesk() || document.body.classList.contains('mcp-left');
 const capDim = () => (isHoriz() ? 'width' : 'height');
-const capBottom = () => isDesk() ? 48 : 32;   // .mcp-cap-mask bottom（css 同步）
+const capBottom = () => isDesk() ? SCCDHelpers.headerGeom().btnTop : 32;   // .mcp-cap-mask bottom（css 同步；桌面＝--desk-bottom-anchor）
 const ICON_SWAP = 0.4;   // chevron clipRevealIconSwap 每半段秒數；色條/play 進退場也用同長度
 // 色條／play icon 各自四向隨機進退場（user 2026-10-01，同 clipRevealIconSwap 四向）；±110＝整條真的出遮罩
 // （色條遮罩外擴 1px 給 indicator，±100 會在邊上留一條 1px）

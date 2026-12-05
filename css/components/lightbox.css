@@ -431,12 +431,12 @@
   #pdf-viewer-modal .pdf-main-row { padding-bottom: 0; }
 }
 
-/* 真桌面底部控制列（user 2026-10-21）：方塊底＝左下當前頁卡底（48，navigation.css #page-indicator bottom）；
+/* 真桌面底部控制列（user 2026-10-21）：方塊底＝左下當前頁卡底（--desk-bottom-anchor，navigation.css #page-indicator bottom）；
    列頂到大圖區的距離不變（30＝album pt-md 24＋縮圖列 outline 預留 6），列變高＝大圖區讓。
    列高 --lb-btn-h＝title pill 高（JS sync*BtnHeight 寫）；返回／分享鈕比它矮、中線對齊（下方補半個高差） */
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
   #activities-lightbox .alb-thumbs-wrap {
-    padding-bottom: 42px;   /* 48 − 縮圖列下 6 */
+    padding-bottom: calc(var(--desk-bottom-anchor) - 6px);   /* 界線 − 縮圖列下 6 */
   }
   #activities-lightbox .alb-topbar,
   #activities-lightbox .alb-zoom-controls,
@@ -446,7 +446,7 @@
   #pdf-viewer-modal .pdf-share-btn,
   #pdf-viewer-modal .pdf-zoom-controls {
     top: auto !important;
-    bottom: 48px !important;
+    bottom: var(--desk-bottom-anchor) !important;
     transform: none !important;
   }
   #activities-lightbox .alb-zoom-controls,
@@ -455,13 +455,13 @@
   }
   /* PDF 返回／ref／分享比 title 矮（48 vs title 高）：補半個高差＝中線對齊 title（album 的在 topbar 內 flex 置中，不用補） */
   #pdf-viewer-modal :is(.pdf-back-btn, .pdf-ref-btn, .pdf-share-btn) {
-    bottom: calc(48px + (var(--lb-btn-h, 48px) - var(--lb-icon-btn)) / 2) !important;
+    bottom: calc(var(--desk-bottom-anchor) + (var(--lb-btn-h, 48px) - var(--lb-icon-btn)) / 2) !important;
   }
-  /* PDF 無縮圖列：上下 padding 直接給 30／48，中間＝一列鈕高（頁碼 items-center 落在列中線） */
+  /* PDF 無縮圖列：上下 padding 直接給 30／界線，中間＝一列鈕高（頁碼 items-center 落在列中線） */
   #pdf-viewer-modal .pdf-bottom-bar {
     padding-top: 30px;
-    padding-bottom: 48px;
-    min-height: calc(78px + var(--lb-btn-h, 44px)) !important;
+    padding-bottom: var(--desk-bottom-anchor);
+    min-height: calc(30px + var(--desk-bottom-anchor) + var(--lb-btn-h, 44px)) !important;
   }
 }
 

@@ -934,8 +934,8 @@ const OVERLAY_HIDE_YPERCENT = 130;   // 停放位：卡整張在視窗下（cust
 // 卡跟鈕之間的 gap＝桌面 menu 打開時 menu 鈕底到第一個選項（About）頂的距離＝鈕底與 nav line 的中點，視窗高 960＝31
 // （user 2026-11-04「用 menu 到 about btn 那個 gap」、2026-11-16 釐清是 menu 的選項不是頁內 nav btn；variables.css --menu-gap 同式）
 const menuGap = () => { const g = SCCDHelpers.headerGeom(); return (g.logoTop + g.logoSm + 36 - g.btnBottom) / 2; };
-// 卡底離視窗底：鈕底 48＋鈕 48＋gap（footer.css --footer-card-bottom 同式）
-const cardBottom = () => 96 + menuGap();
+// 卡底離視窗底：鈕底（＝menu 鈕離頂，--desk-bottom-anchor）＋鈕 48＋gap＝鏡像 menu 鈕底（footer.css --footer-card-bottom 同式）
+const cardBottom = () => SCCDHelpers.headerGeom().btnBottom + menuGap();
 // 框（視覺 px）：底＝footer 鈕頂 − gap；頂在 menu 鈕那側＝鈕底＋gap（＝menu 第一個選項的頂線；footer.css .footer-inner min-height 的框），
 // 在 logo 那側＝logo 底＋gap＝比 menu 側低 logoDrop（logo 底比鈕底低的量）
 const logoDrop = () => { const g = SCCDHelpers.headerGeom(); return g.logoTop + g.logoSm - g.btnBottom; };
@@ -1095,6 +1095,7 @@ export function openFooter() {
   const midClose = !!_closePromise;
   finishClose();
   _footerOpen = true;
+  syncOverlayInput();
   // 開卡起、收完才摘（footer-card-open 收卡當下就摘）：點開著的 news 海報（z 10000）這段期間降到 footer 下（lists.css）
   document.body.classList.add('footer-covering');
   showBackdrop();
@@ -1124,6 +1125,7 @@ export function closeFooter() {
   if (!shell || typeof gsap === 'undefined') return Promise.resolve();
   if (!_footerOpen) return _closePromise || Promise.resolve();
   _footerOpen = false;
+  syncOverlayInput();   // 滾輪關的（_swallowWheel）還要吞到停手，留到 releaseWheel 才卸
   hideBackdrop();
   setFooterBtnOpen(false);
   stopShuffleLoop();
@@ -1151,6 +1153,8 @@ let _btnSawHeader = false;    // header 進場那一次放過了沒
 let _routeHide = false;       // 要去／人在沒 footer 的頁（router setFooterBtnRouteHidden）
 function setFooterBtnOpen(open) {
   if (!_btn) return;
+  // 開著的色＝hover 那下抽的三原色（同桌面）；觸控沒 hover＝點開這下抽（每次換、避開上一次的色）
+  if (open && !SCCDHelpers.canHover()) _btn.style.setProperty('--footer-btn-accent', SCCDHelpers.getRandomAccentColor(_btn.style.getPropertyValue('--footer-btn-accent')));
   _btn.classList.toggle('is-open', open);
   _btn.setAttribute('aria-expanded', String(open));
 }
@@ -1220,7 +1224,7 @@ const WHEEL_GESTURE_GAP = 200;
 let _swallowWheel = false;
 let _lastWheelT = 0;
 function releaseWheel() {
-  if (_swallowWheel && !_closePromise && performance.now() - _lastWheelT >= WHEEL_GESTURE_GAP) _swallowWheel = false;
+  if (_swallowWheel && !_closePromise && performance.now() - _lastWheelT >= WHEEL_GESTURE_GAP) { _swallowWheel = false; syncOverlayInput(); }
 }
 function onCardWheel(e) {
   if (!_footerOpen && !_swallowWheel) return;
@@ -1233,16 +1237,27 @@ function onCardWheel(e) {
   const shell = getOverlayFooter();
   if (shell && !shell.contains(/** @type {Node} */ (e.target))) { _swallowWheel = true; closeFooter(); }
 }
+// 觸控：開卡中手指拖動不捲後面的頁；卡內照捲（整屏版內容可能比框高，overscroll contain 不帶動後面）；
+// 點卡外＝backdrop click 關卡
+function onCardTouchMove(e) {
+  if (_footerOpen && e.cancelable && !getOverlayFooter()?.contains(/** @type {Node} */ (e.target))) e.preventDefault();
+}
+// 這兩支要能 preventDefault＝non-passive：掛著的期間，瀏覽器每一次滑動／滾輪都得先等主執行緒回話才能捲。
+// 所以只在真的要擋的期間掛（開卡中＋關卡後吞滾輪到停手那段），平常不掛（2026-12-04 手機捲動量測：常駐掛著＝
+// about 捲動 >50ms 任務 104 → 8 個、手指到畫面的延遲 p90 104 → 58ms）
+let _inputBound = false;
+function syncOverlayInput() {
+  const on = _footerOpen || _swallowWheel;
+  if (on === _inputBound) return;
+  _inputBound = on;
+  const fn = on ? 'addEventListener' : 'removeEventListener';
+  window[fn]('wheel', onCardWheel, { capture: true, passive: false });
+  window[fn]('touchmove', onCardTouchMove, { capture: true, passive: false });
+}
 
 function bindFooterOverlay() {
   if (_overlayBound) return;
   _overlayBound = true;
-  window.addEventListener('wheel', onCardWheel, { capture: true, passive: false });
-  // 觸控：開卡中手指拖動不捲後面的頁；卡內照捲（整屏版內容可能比框高，overscroll contain 不帶動後面）；
-  // 點卡外＝backdrop click 關卡
-  window.addEventListener('touchmove', (e) => {
-    if (_footerOpen && e.cancelable && !getOverlayFooter()?.contains(/** @type {Node} */ (e.target))) e.preventDefault();
-  }, { passive: false, capture: true });
   // Esc＝先關 footer、不連下面那層一起關（手機 footer 可以疊在 slide-in 上；點 logo 補發的 Escape 同路，lightbox-shell.js）
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !_footerOpen) return;

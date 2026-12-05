@@ -322,8 +322,10 @@
     display: none;
   }
 }
-/* 首頁不要底色帶（user 2026-10-27）：浮卡／news 透到 logo 與黑方塊鈕後方。:has(#id) 權重壓過上面的 display:block */
-body:has(#homepage-marquee-stack) #site-header .mobile-header-bg {
+/* 首頁不要底色帶（user 2026-10-27）：浮卡／news 透到 logo 與黑方塊鈕後方。:has(#id) 權重壓過上面的 display:block
+   ⚠️ body 的 :has 引數一律寫成「從 body 一層一層 > 下去」（> * > …，* 不加權重）：寫成子孫（body:has(#id)）而這頁沒有那個 id
+   ＝之後每插入／移除一個節點，瀏覽器都要把整份文件掃一遍才知道還是沒有（library 四萬節點＝每次重算多 ~15ms；2026-12-04 量到） */
+body:has(> * > * > #homepage-marquee-stack) #site-header .mobile-header-bg {
   display: none;
 }
 /* 橫向手機全站不要（user 2026-11-05「除了 activities 及 admission 以外，剩下的 header 都不需要用白底擋起來」；
@@ -337,7 +339,7 @@ body:has(#homepage-marquee-stack) #site-header .mobile-header-bg {
    畢業展詳情頁同（user 2026-10-29；每屏內容從 92 起、tab／返回列在底，variables.css 檔尾 DSD 直向段）；
    legal 區只有手風琴的頁（regulations／donate）留著帶，網站導覽是卡片、沒手風琴＝不擋（user 2026-11-16） */
 @media (max-width: 767px) and (orientation: portrait), (orientation: portrait) and (min-width: 768px) {
-  body:has(#about-content-wrapper, #faculty-cards, #courses-content-section, #activities-content-section, #admission-content-section, #dsd-desc-section, .legal-sitemap) #site-header .mobile-header-bg {
+  body:has(> * > :is(#about-content-wrapper, #faculty-cards, #courses-content-section, #activities-content-section, #admission-content-section, #dsd-desc-section, .legal-sitemap)) #site-header .mobile-header-bg {
     display: none;
   }
 }
@@ -440,27 +442,27 @@ body:has(#homepage-marquee-stack) #site-header .mobile-header-bg {
   }
 
   /* 左下「當前頁」卡：底色/padding 同 menu 選項，文字同頁內 nav btn（text-s 粗體、英中距 --space-en-zh-s）；
-     角度掛外層遮罩（滑入不切旋轉凸角）。位置鏡像 menu 下組：左＝container padding、底 48。header.js updateNavActive 填字＋抽角＋clip-reveal。
+     角度掛外層遮罩（滑入不切旋轉凸角）。位置鏡像 menu 下組：左＝container padding、底＝桌面貼底界線（--desk-bottom-anchor）。header.js updateNavActive 填字＋抽角＋clip-reveal。
      跟著內容走＝原生 sticky（JS 捲動事件寫位移會慢一幀而抖）：卡在隱形軌道 #page-indicator-track 底端（header.html，fixed header 外），
-     軌道＝hero 底 → main 底（header.js layoutPageIndicatorTrack 寫 top/height），上下 padding 48。
-     --page-indicator-top＝卡頂離視窗底（48 + padding 上下 5×2＝--card-pad-s + 英中兩行 + 英中距，跟下方卡片樣式同步）：atlas 切換鈕 / legal 標題 / library 色卡讓位用 */
+     軌道＝hero 底 → main 底（header.js layoutPageIndicatorTrack 寫 top/height），上下 padding＝貼底界線。
+     --page-indicator-top＝卡頂離視窗底（界線 + padding 上下 5×2＝--card-pad-s + 英中兩行 + 英中距，跟下方卡片樣式同步）：atlas 切換鈕 / legal 標題 / library 色卡讓位用 */
   :root {
-    --page-indicator-top: calc(48px + 10px + var(--font-size-s) * var(--line-height-s) * 2 + var(--space-en-zh-s));
+    --page-indicator-top: calc(var(--desk-bottom-anchor) + 10px + var(--font-size-s) * var(--line-height-s) * 2 + var(--space-en-zh-s));
   }
   #page-indicator-track {
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;   /* 卡的自然位置＝軌道底（footer 頂上方 48）→ sticky 往上拉到視窗底 48 */
+    justify-content: flex-end;   /* 卡的自然位置＝軌道底（footer 頂上方一條界線）→ sticky 往上拉到視窗底界線 */
     align-items: flex-start;
     position: absolute;          /* #site-header / body 皆 static → 以文件為準，top 是文件座標 */
     left: 0;
     z-index: 50;                 /* 同 header：slide-in（150）/ lightbox（9999）照樣蓋住 */
-    padding: 48px 0 48px var(--container-padding);
+    padding: var(--desk-bottom-anchor) 0 var(--desk-bottom-anchor) var(--container-padding);
     pointer-events: none;
   }
   #page-indicator {
     position: sticky;
-    bottom: 48px;
+    bottom: var(--desk-bottom-anchor);
     overflow: clip;
   }
   .page-indicator-card {
