@@ -23,6 +23,7 @@ import { DUR, EASE } from '../ui/motion.js';
 import { rotatedBBox, rectsOverlap } from '../ui/footer-scatter.js';
 import { bindNavBtnHover } from '../ui/section-switch-helpers.js';
 import { bindArrowSpin } from '../ui/arrow-spin.js';
+import { playHeaderBarsEntrance } from '../../header.js';
 
 
 const ROTATION_RANGE = 12;          // ±度數
@@ -227,7 +228,11 @@ export function init404() {
 
 export function cleanup404() {
   stopShuffleLoop();
-  document.body.classList.remove('page-404');
+  // errorModule 載過之後每次換頁都會叫這支 → 只在真的從 404 離開時放 header 鈕進場
+  if (document.body.classList.contains('page-404')) {
+    document.body.classList.remove('page-404');
+    playHeaderBarsEntrance();
+  }
   if (typeof gsap !== 'undefined') {
     const stage = document.getElementById('error-404-stage');
     if (stage) gsap.killTweensOf(stage.querySelectorAll('.error-404-card'));
