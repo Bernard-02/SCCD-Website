@@ -210,11 +210,12 @@ html {
   .class-info-panel [data-class-text],
   .class-works-panel [data-works-text] { max-height: max(8rem, calc(100svh - var(--about-pill-row-h) - var(--spacing-2xl) - var(--header-logo-mid) - 1em)); }
 
-  /* History：上下 98。inline padding-top／timeline-area inline 高度要 !important 才蓋得掉；list 卡與切換鈕底貼框底、卡高封頂＝框高 */
+  /* History：上下 98。inline padding-top／timeline-area inline 高度要 !important 才蓋得掉 */
   #history { padding-top: var(--header-logo-mid) !important; padding-bottom: var(--header-logo-mid); }
   #history #timeline-area { height: calc(100svh - 2 * var(--header-logo-mid)) !important; }
-  #history .tl-list-grid,
-  #history .tl-list-btn-grid { bottom: 0; }
+  /* list 卡貼框底；切換鈕在左欄 History nav btn 右邊（lists.css、timeline.js）。
+     12-04 試過比照 footer 卡上下界，同日 user 改回「高度比照 resources」 */
+  #history .tl-list-grid { bottom: 0; }
   /* list 卡（user 2026-10-29）：高同 resources .colored-accordion（＝框高）；寬＝resources 說明文字最大寬，由 horizontal-accordion
      applyLayout 量好寫 --res-text-w（隨後台項目數變，CSS 算不出）；resources 沒載到＝撐滿 col 4～18。
      但不低於自己內文的最小行寬（user 2026-10-30 iPad 橫向）：resources 的 10 顆直書標籤固定吃 540px，窄桌面（1024～1440）展開卡

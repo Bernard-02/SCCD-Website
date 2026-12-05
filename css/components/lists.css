@@ -123,6 +123,19 @@
     display: flex;
     flex-direction: column;
     gap: var(--nav-btn-gap);
+    position: relative;   /* history 清單鈕的定位基準（下條） */
+  }
+  /* about history 清單鈕：History 字卡右邊隔 20（＝lightbox 標題卡↔分享／ref 鈕，library-viewer PILL_GAP；user 2026-12-04）、
+     垂直置中（top/left 由 timeline.js 量 History 字卡 .anchor-nav-inner 寫，不量被拉到欄寬的 button）。絕對定位＝不進 flex 排列；在清單裡＝溢出態跟著捲 */
+  #anchor-nav > .nav-scroll-list > #timeline-list-btn {
+    position: absolute;
+    margin-left: 20px;
+  }
+  /* 溢出態清單開捲動會連 x 軸一起裁 → 右側 clearance 再讓出這顆鈕＋間距（同下方 .nav-overflowing 規則，加 48＋20） */
+  #anchor-nav.nav-overflowing > .nav-scroll-list:has(> #timeline-list-btn) {
+    --nav-side-btn: calc(48px + 20px);
+    padding-right: calc(var(--spacing-sm, 16px) + var(--nav-clip-extra, 0px) + var(--nav-side-btn));
+    margin-right: calc(-1 * (var(--spacing-sm, 16px) + var(--nav-clip-extra, 0px) + var(--nav-side-btn)));
   }
   .nav-overflow-host > .nav-scroll-list {
     flex: 0 1 auto;

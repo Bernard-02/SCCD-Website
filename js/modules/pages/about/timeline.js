@@ -7,8 +7,9 @@
  */
 
 import { registerPageExit } from '../../ui/page-exit.js';
+import { registerPageCleanup } from '../../ui/page-cleanup.js';
 import { bindArrowSpin } from '../../ui/arrow-spin.js';
-import { bindNavBtnHover, navHoverColor } from '../../ui/section-switch-helpers.js';
+import { bindNavBtnHover } from '../../ui/section-switch-helpers.js';
 import { whenImgReady } from '../../ui/img-ready.js';
 import { loadHistory } from './history-source.js';
 import { revealHidden, randomCardTilt } from '../../ui/scroll-animate.js';
@@ -105,6 +106,12 @@ export function initTimeline() {
     const v = { top: [h * s, -h * c], bottom: [-h * s, h * c], left: [-w * c, -w * s], right: [w * c, w * s] }[dir];
     // 去尾零（+toFixed）：GSAP 3.14 translate 終點含 "0.00px"／"48.00px" 會整段不補、最後一幀才跳（見 scroll-animate navChipHidden）
     return `${+v[0].toFixed(2)}px ${+v[1].toFixed(2)}px`;
+  }
+  function enterChip(el, dur, ease) {
+    const dir = pickChipDir();
+    gsap.fromTo(el,
+      { clipPath: CHIP_ENTER_CLIP[dir], translate: chipHiddenTranslate(el, dir) },
+      { clipPath: CLIP_END, translate: '0px 0px', duration: dur, ease, overwrite: true, clearProps: 'clipPath,translate' });
   }
   function exitChip(el, dur, ease, onDone) {
     if (typeof gsap === 'undefined') { if (onDone) onDone(); return; }
@@ -360,7 +367,7 @@ export function initTimeline() {
 
         const img = document.createElement('img');
         img.decoding = 'async';   // 反射成 attribute → 下方 cloneNode(true) 會帶著
-        img.src = images[imgIdx++ % images.length];
+        img.dataset.src = images[imgIdx++ % images.length];   // 真的載入在 loadPhotos（History 快進畫面才抓）
         img.alt = '';
         img.style.cssText = 'width:100%; height:100%; object-fit:cover; display:block;';
 
@@ -390,6 +397,11 @@ export function initTimeline() {
 
     let marqueeStarted = false;
     let exited = false;   // 離頁旗標：擋仍在 pending 的 decode-gate reveal，免退場中又補揭一張
+    // 照片等 History 快進畫面（前後各一屏）才載：兩條帶共 8N+2 張，一進頁就全抓＝還沒捲到這裡就先下載 7MB（2026-12-04 手機量測）
+    const loadPhotos = () => [strip, clone].forEach(s => s.querySelectorAll('img[data-src]').forEach(im => {
+      im.src = im.dataset.src;
+      delete im.dataset.src;
+    }));
     // 兩份同時左移一整條寬、到底接回 0＝無縫（CSS 常駐跑馬燈，見 playCssMarquee）
     function startMarquee() {
       if (marqueeStarted) return;
@@ -398,6 +410,7 @@ export function initTimeline() {
     }
 
     function revealAll() {
+      loadPhotos();   // 保險：observer 還沒回報就先到這（直接落在 History 的重整）
       if (typeof gsap !== 'undefined') {
         revealTargets.forEach((el, i) => {
           const inner = el.firstElementChild;      // aspectDiv＝clip-reveal 滑動對象（rotateDiv 遮罩內平移）
@@ -413,6 +426,20 @@ export function initTimeline() {
       ScrollTrigger.create({ trigger: area, start: 'top 80%', once: true, onEnter: revealAll });
     } else {
       revealAll();
+    }
+    if (typeof IntersectionObserver !== 'undefined') {
+      const nearIO = new IntersectionObserver(entries => {
+        if (entries.some(e => e.isIntersecting)) { nearIO.disconnect(); loadPhotos(); }
+      }, { rootMargin: '100% 0px' });
+      nearIO.observe(area);
+      // 視窗閘：History 不在畫面上＝照片帶暫停、回來從停住的位置接著走（兩條各一萬多 px 寬的帶原本捲走了也一直跑）
+      const viewIO = new IntersectionObserver(([e]) => {
+        if (!exited) [strip, clone].forEach(el => { el.style.animationPlayState = e.isIntersecting ? '' : 'paused'; });
+      });
+      viewIO.observe(area);
+      registerPageCleanup(() => { nearIO.disconnect(); viewIO.disconnect(); });
+    } else {
+      loadPhotos();
     }
 
     // 離頁退場：freeze 當前 marquee 畫面（暫停無限捲動 tween）→ 可見照片各自隨機 4 向滑出遮罩
@@ -454,11 +481,18 @@ export function initTimeline() {
     listBtn.id = 'timeline-list-btn';
     listBtn.setAttribute('aria-label', '切換清單視圖');
     listBtn.innerHTML = '<span class="tl-icon-btn-inner"><span class="icon icon-atlas-list"></span></span>';
-    // 放進與 list 卡同款 20-col grid → 落 col-3（list 卡從 col-4，見 lists.css .tl-list-cell）
-    const btnGrid = document.createElement('div');
-    btnGrid.className = 'tl-list-btn-grid';
-    btnGrid.appendChild(listBtn);
-    area.appendChild(btnGrid);
+    // 真桌面：掛在左欄 History nav btn 右邊、隔 20（user 2026-12-04；lists.css），只在 History 段現身（下方 sideBtn）。
+    // 清單 div 是 anchor-nav.js 桌面才包的 → 沒有＝手機／矮橫向：照舊放進與 list 卡同款 20-col grid → 落 col-3
+    const navList = /** @type {HTMLElement|null} */ (document.querySelector('#anchor-nav > .nav-scroll-list'));
+    const histNavBtn = /** @type {HTMLElement|null} */ (navList?.querySelector('[data-target="history"]') || null);
+    if (histNavBtn) {
+      histNavBtn.before(listBtn);   // 放在 History 前＝清單最後一個子元素仍是 nav btn（bindNavOverflow 用末子量自然高）
+    } else {
+      const btnGrid = document.createElement('div');
+      btnGrid.className = 'tl-list-btn-grid';
+      btnGrid.appendChild(listBtn);
+      area.appendChild(btnGrid);
+    }
     // icon 固定三條線 icon-atlas-list、開/關不換 glyph（user 2026-09-10；舊 icon-atlas-view 互換＋clip-reveal swap 已撤）
     // hover/click 隨機角度（arrow-spin，全站箭頭統一 −4~+6；取代 lists.css 舊 :hover +8° 固定角）。
     // 轉 inner 黑方塊；鈕跨開合共用同一顆→定案角自然留住。active（開著）點擊關閉＝只變色不轉角（user 2026-10-03；
@@ -466,9 +500,43 @@ export function initTimeline() {
     const listBtnInner = /** @type {HTMLElement|null} */ (listBtn.querySelector('.tl-icon-btn-inner'));
     if (listBtnInner) bindArrowSpin(listBtn, (/** @type {number} */ d) => { listBtnInner.style.transform = `rotate(${d}deg)`; },
       { clickReroll: () => !listBtn.classList.contains('active') });
-    // hover 隨機三原色（同全站 nav btn：data-nav-hover + --nav-hover，桌面 gate 在 helper）；開著（.active）沿用點下去的色、
-    // 關回黑（lists.css #timeline-list-btn 規則；user 2026-09-28）
-    bindNavBtnHover(listBtn);
+    // History nav btn（亮著）、清單鈕、卡片三個同色（user 2026-12-04；原本 nav 每次亮起各自重抽）：進頁抽一次，
+    // nav 鈕吃 data-nav-color（anchor-nav.js active／hover 都用它）；清單鈕 hover／開著也是它＝點下去不跳色。關回黑照舊
+    const historyColor = randomColor();
+    document.querySelectorAll('.anchor-nav-btn[data-target="history"]').forEach(b => {
+      /** @type {HTMLElement} */ (b).dataset.navColor = historyColor;
+      const inner = /** @type {HTMLElement|null} */ (b.querySelector('.anchor-nav-inner'));
+      if (b.classList.contains('active') && inner) inner.style.background = historyColor;   // 直接落在 History（已先亮）＝補成同色
+    });
+    bindNavBtnHover(listBtn, { pick: () => historyColor });
+
+    // 桌面側鈕：位置跟著 History btn（字從後台晚到、fit 寬會變 → ResizeObserver）；進出 History 段＝同 scroll spy 的中線判斷，
+    // clip-reveal 進退場（四向隨機）。藏著時 inert：inner 的 clip-path 裁不到外層 button 的點擊區
+    let sideShown = false;
+    // 量看得到的字卡（.anchor-nav-inner），不量 button：button 在 flex 欄裡被拉到整欄寬（＝最寬那顆）、比 History 字卡寬（user 2026-12-04）
+    const histChip = /** @type {HTMLElement|null} */ (histNavBtn?.querySelector('.anchor-nav-inner') || null);
+    if (histChip && navList && listBtnInner && typeof gsap !== 'undefined') {
+      const place = () => {
+        listBtn.style.top = `${histChip.offsetTop + (histChip.offsetHeight - listBtn.offsetHeight) / 2}px`;
+        listBtn.style.left = `${histChip.offsetLeft + histChip.offsetWidth}px`;
+      };
+      const ro = new ResizeObserver(place);
+      ro.observe(histChip);
+      ro.observe(navList);
+      const dir0 = pickChipDir();
+      gsap.set(listBtnInner, { clipPath: CHIP_ENTER_CLIP[dir0], translate: chipHiddenTranslate(listBtnInner, dir0) });
+      listBtn.inert = true;
+      const io = new IntersectionObserver(([e]) => {
+        if (e.isIntersecting === sideShown) return;
+        sideShown = e.isIntersecting;
+        listBtn.inert = !sideShown;
+        if (sideShown) enterChip(listBtnInner, TIMING.cardRevealDuration, TIMING.revealEase);
+        else exitChip(listBtnInner, TIMING.cardRevealDuration, TIMING.revealEase);   // 出＝進同時長同曲線（同卡片收起）
+      }, { rootMargin: '-50% 0px -50% 0px' });
+      const historySection = document.getElementById('history');
+      if (historySection) io.observe(historySection);
+      registerPageCleanup(() => { ro.disconnect(); io.disconnect(); });
+    }
 
     const listView = document.createElement('div');
     listView.id = 'timeline-list-view';
@@ -566,11 +634,8 @@ export function initTimeline() {
       if (listAnimating || listMode || typeof gsap === 'undefined') return;
       listAnimating = true;
       listMode = true;
-      // 整卡單一 accent（mode3 由 color.css 覆成 strict B/W）＝鈕開著的色（user 2026-09-29「btn 跟 box 同色」）：
-      // click 沿用 hover 當下的色（全站 nav btn 規則，點下去不跳色）→ 卡也用它；進頁自動開（沒 hover）才另抽
-      const hoverColor = navHoverColor(listBtn);
-      const cardColor = hoverColor || randomColor();
-      if (hoverColor) lastColorIndex = SCCDHelpers.ACCENT_COLORS.findIndex(c => c.toLowerCase() === hoverColor.toLowerCase());
+      // 整卡單一 accent（mode3 由 color.css 覆成 strict B/W）＝historyColor（見上）
+      const cardColor = historyColor;
       listBtn.classList.add('active');
       listBtn.style.setProperty('--nav-active', cardColor);
       listRect.style.background = cardColor;
@@ -590,8 +655,9 @@ export function initTimeline() {
       if (listAnimating || !listMode) return;
       listAnimating = true;
       listBtn.classList.remove('active');   // 關掉即回黑（不等矩形收完）
+      // 收起＝展開同時長同曲線（user 2026-12-04「收起有點 delay」：exitSoft＝power2.in 前段幾乎不動）
       gsap.to(rectEls, {
-        ...revealHidden(), duration: TIMING.exitDuration, ease: TIMING.exitEase,
+        ...revealHidden(), duration: TIMING.cardRevealDuration, ease: TIMING.revealEase,
         onComplete: () => { listView.style.display = 'none'; listMode = false; listAnimating = false; },
       });
     }
@@ -611,7 +677,7 @@ export function initTimeline() {
       if (typeof gsap === 'undefined') { resolve(); return; }
       const inners = [listBtn]
         .map(b => b && b.querySelector('.tl-icon-btn-inner'))
-        .filter(el => el && el.offsetParent !== null);
+        .filter(el => el && el.offsetParent !== null && (!histNavBtn || sideShown));   // 桌面側鈕不在 History 段＝已藏好
       if (!inners.length) { resolve(); return; }
       let done = 0;
       const onOne = () => { if (++done >= inners.length) resolve(); };

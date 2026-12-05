@@ -159,13 +159,15 @@ export function initAnchorNav({ reveal = false } = {}) {
     });
     // hover 隨機三原色（桌面）；click 沿用見 setActiveBtn picked。Programs/Works 的 hover 色先避開 active division 色
     // （封鎖綫防撞色規則），否則點下去沿用不了、會跳成另抽的色
+    // data-nav-color＝這顆固定一個色（History＝跟清單鈕／卡片同色，timeline.js 設；user 2026-12-04）：hover／active 都用它
     const target = btn.getAttribute('data-target');
+    const divisionPick = (target === 'class-info-anchor' || target === 'works') ? () => {
+      const ex = getActiveDivisionColor();
+      const pool = SCCDHelpers.ACCENT_COLORS.filter(c => c.toLowerCase() !== ex);
+      return pool[Math.floor(Math.random() * pool.length)];
+    } : null;
     bindNavBtnHover(btn, {
-      pick: (target === 'class-info-anchor' || target === 'works') ? () => {
-        const ex = getActiveDivisionColor();
-        const pool = SCCDHelpers.ACCENT_COLORS.filter(c => c.toLowerCase() !== ex);
-        return pool[Math.floor(Math.random() * pool.length)];
-      } : undefined,
+      pick: () => btn.dataset.navColor || (divisionPick ? divisionPick() : SCCDHelpers.getRandomAccentColor()),
     });
   });
 
@@ -253,8 +255,11 @@ export function initAnchorNav({ reveal = false } = {}) {
     const exclude = (id === 'class-info-anchor' || id === 'works') ? getActiveDivisionColor() : null;
     // click 沿用 hover 色（user 2026-09-28）；撞 division 色才照舊另抽
     const pickedIdx = picked ? SCCDHelpers.ACCENT_COLORS.findIndex(c => c.toLowerCase() === picked.toLowerCase()) : -1;
+    const fixed = [...navButtons].find(b => b.getAttribute('data-target') === id)?.dataset.navColor;
     let color;
-    if (pickedIdx >= 0 && SCCDHelpers.ACCENT_COLORS[pickedIdx].toLowerCase() !== exclude) {
+    if (fixed) {
+      color = fixed;
+    } else if (pickedIdx >= 0 && SCCDHelpers.ACCENT_COLORS[pickedIdx].toLowerCase() !== exclude) {
       color = SCCDHelpers.ACCENT_COLORS[pickedIdx];
       lastNavColorIndex = pickedIdx;
     } else {
