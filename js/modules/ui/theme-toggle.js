@@ -416,7 +416,8 @@ function bindToggleBtns() {
 
 /** 由 main-modular.js initPageModules 在每次 SPA 切頁時呼叫 */
 export function applyModeForPage(_page) {
-  const savedMode = sessionStorage.getItem(STORAGE_KEY) || 'standard';
+  // 學生連結頁固定 mode2、不寫 sessionStorage＝離開後回到訪客自己的 mode（user 2026-12-04）
+  const savedMode = _page === 'student-links' ? 'inverse' : (sessionStorage.getItem(STORAGE_KEY) || 'standard');
   applyMode(savedMode);
 }
 

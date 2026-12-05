@@ -31,6 +31,8 @@ export const PAGE_FILES = {
   support: 'pages/donate.html',
   regulations: 'pages/regulations.html',
   sitemap: 'pages/sitemap.html',
+  links: 'pages/links.html',
+  'student-links': 'pages/hello.html',
   404: 'pages/404.html',
 };
 
@@ -50,6 +52,8 @@ export const SLUG_DEFAULTS = {
   'page.support': 'donate',
   'page.regulations': 'regulations-and-policies',
   'page.sitemap': 'site-map',
+  'page.links': 'links',
+  'page.student-links': 'hello',
   'faculty.fulltime': 'full-time-professors',
   'faculty.parttime': 'part-time-professors',
   'faculty.admin': 'administrators',

@@ -26,7 +26,7 @@ function getFooterHideTargets() {
 // 不同於 footer 版型的 usesMobileFooter()（仍 768——平板 footer 照桌面 scatter）。
 // 回傳 { logo, mask }：mask = 外層 <a>（hero 慣例遮罩）。
 function getFooterHideLogo() {
-  const isMobile = SCCDHelpers.isMobileLayout();
+  const isMobile = SCCDHelpers.usesMobileHeader();
   const logo = document.getElementById(isMobile ? 'header-logo-mobile' : 'header-logo');
   if (!logo) return null;
   return { logo, mask: /** @type {HTMLElement|null} */ (logo.parentElement) };
@@ -95,6 +95,12 @@ let _entranceWaiting = false;   // 等 logo Lottie 的那段：這期間重複�
 let _logoReadyResolve = null;
 let _logoReady = Promise.resolve();
 /** @param {string} currentPage */
+// 連結頁（css/components/links.css）：public 只留 logo＋mode 鈕、學生版只留 logo；桌面也用手機那列 header（SCCDHelpers.usesMobileHeader）。
+// 進場預藏要挑對那列 → 冷載入在 prepareHeaderEntrance 前先掛（正式站 /links 是 index.html 殼，HTML 上的 class 不在）
+function syncLinkPageClass(page) {
+  document.body.classList.toggle('page-links', page === 'links' || page === 'student-links');
+  document.body.classList.toggle('page-student-links', page === 'student-links');
+}
 function prepareHeaderEntrance(currentPage) {
   if (typeof gsap === 'undefined' || prefersReducedMotion() || currentPage === 'create' || currentPage === 'generate') return;
   _logoReady = new Promise(r => { _logoReadyResolve = r; });
@@ -204,7 +210,7 @@ function footerHideBars(opts = {}) {
   gsap.killTweensOf(bars);
   // <1200＝手機 header 排（mode + 漢堡兩顆鈕）：一致往上滑收，配 .mobile-header-bg 底色帶的上滑（乾淨的手機式收起）。
   // 桌面散佈版(≥1200) header bars 才用隨機四方向 scatter。user 2026-08-10：兩顆鈕隨機四方向收看起來很奇怪。
-  const mobileHeader = SCCDHelpers.isMobileLayout();
+  const mobileHeader = SCCDHelpers.usesMobileHeader();
   const offsets = bars.map(bar => {
     const mask = ensureBarMask(bar);
     if (mask) { mask.style.overflow = 'clip'; lendCssRotToMask(bar, mask); }
@@ -315,8 +321,8 @@ export function cycleHeaderBtn(bar, swap) {
 
 // 左下「當前頁」卡不收、跟著內容走＝原生 sticky（user 2026-09-27「不需要收起，跟畫面一起上去，像 nav btn」；
 // 前一版在 scroll 事件寫 translate，永遠比合成器的捲動慢一幀＝「往下會抖」，已棄）。
-// 卡在 #page-indicator-track 底端 sticky bottom 48（navigation.css）；這裡只給軌道範圍＝「main 第一屏的卡位」→ main 底：
-// 停在 main 時卡剛好在左下 48、往下捲釘住；往上捲第一下就跟著 main 往下走＝同 frame 裡的 nav btn（user 2026-11-05：
+// 卡在 #page-indicator-track 底端 sticky bottom＝貼底界線（navigation.css --desk-bottom-anchor）；這裡只給軌道範圍＝「main 第一屏的卡位」→ main 底：
+// 停在 main 時卡剛好在左下界線、往下捲釘住；往上捲第一下就跟著 main 往下走＝同 frame 裡的 nav btn（user 2026-11-05：
 // 原本軌道從 hero 底起算＝往上捲前 ~800px 卡釘著不動、nav 已經在往下走）。沒 hero 從頁頂（整頁釘住）。
 // hero 期間看不到卡靠的是遮罩：snap 到 main 才 clip-reveal（settleIndCard）。
 // 捲動零 JS；換頁 / resize / 內容長高（main ResizeObserver）才重算。
@@ -331,9 +337,10 @@ function layoutPageIndicatorTrack() {
   _indHero = null;
   if (!track || !main || getComputedStyle(track).display === 'none') return;   // <1200 / 矮橫向
   _indHero = main.querySelector('.hero-rand-grid, .hero-logo-wrapper')?.closest('section') || null;
-  // 軌道內容頂＝hero 底＋一屏 − 48 − 卡高（軌道上 padding 48 另扣）＝卡在 main 第一屏的位置
+  // 軌道內容頂＝hero 底＋一屏 − 界線 − 卡高（軌道上 padding＝界線另扣）＝卡在 main 第一屏的位置
   const maskH = document.getElementById('page-indicator')?.offsetHeight || 0;
-  const top = _indHero ? _indHero.getBoundingClientRect().bottom + window.scrollY + window.innerHeight - 96 - maskH : 0;
+  const anchor = SCCDHelpers.headerGeom().btnTop;
+  const top = _indHero ? _indHero.getBoundingClientRect().bottom + window.scrollY + window.innerHeight - 2 * anchor - maskH : 0;
   const mainRect = main.getBoundingClientRect();
   const bottom = (mainRect.height ? mainRect.bottom : window.innerHeight) + window.scrollY;
   track.style.top = `${Math.round(top)}px`;
@@ -390,7 +397,7 @@ if (typeof window !== 'undefined') {
 export function resetInactiveHeaderChrome() {
   const header = document.querySelector('#site-header header');
   if (!header || typeof gsap === 'undefined') return;
-  const mobile = SCCDHelpers.isMobileLayout();
+  const mobile = SCCDHelpers.usesMobileHeader();
   /** @type {NodeListOf<HTMLElement>} */ (header.querySelectorAll(mobile
     ? ':scope > .site-container > .md\\:flex [data-bar]' : ':scope > .site-container > .grid-12 .mobile-header-btn')).forEach(bar => {
     if (modeBtnCreateHidden && bar.id === 'mode-btn') return;
@@ -413,6 +420,12 @@ export function hideHeaderChromeForStandby() {
   footerHideBars();
   footerHideLogo();
   playPageIndicatorExit();
+}
+// 離開 404（error-404.js cleanup404）：鈕在 404 被頁內樣式 display:none，樣式失效那刻先藏進遮罩再滑入；
+// 跟右下 footer 鈕滑回同拍同速（router setFooterBtnRouteHidden＝DUR.medium＋EASE.enter）
+export function playHeaderBarsEntrance() {
+  footerHideBars({ duration: 0 });
+  footerShowBars({ duration: DUR.medium, ease: EASE.enter });
 }
 export function showHeaderChromeForStandby() {
   footerShowBars();
@@ -994,9 +1007,10 @@ export function updateNavActive(page) {
   const isGenerateActive = activePage === 'generate';
   const isAlumniActive   = activePage === 'alumni';
   // legal 區（2026-09-15 user：logo 一律小的、邏輯同 library）。含 SPA route 名與冷載入檔名（donate.html → page 'support'）
-  const isLegalActive    = ['regulations', 'sitemap', 'support', 'donate'].includes(activePage);
+  const isLegalActive    = ['regulations', 'sitemap', 'support', 'donate', 'links', 'student-links'].includes(activePage);
 
   document.body.classList.toggle('page-alumni', isAlumniActive);   // alumni.css 用
+  syncLinkPageClass(activePage);
   // mode-btn 在 /create (generate) 頁需保留 hide 狀態（updateToggleBtnVisualState 隱藏的 clipPath inline）
   // 不加 gate 的話 same-page reentry 時 hide 狀態被清掉、edge-detection 又不會 re-fire hide → 視覺凍結現身
   if (modeBtnEl && !isGenerateActive) {
@@ -1080,6 +1094,7 @@ export function initHeader() {
 
     // 2. Active Nav State（初次載入）
     let currentPage = currentPageFile();   // 檔名（網址列是 slug 也換回檔名，js/config/slugs.js）
+    syncLinkPageClass(currentPage);
     prepareHeaderEntrance(currentPage);   // 進站進場：首繪前先把 logo／鈕藏進遮罩（見 playHeaderEntrance）
 
     // Generate page 初次載入時觸發 logo 動畫
@@ -1334,7 +1349,7 @@ export function initHeader() {
       const isLibrary = currentPage === 'library';
       const isAtlas   = currentPage === 'atlas';
       // legal 區冷載入也走小 logo（同 updateNavActive 的 isLegalActive 清單）
-      const isLegal   = ['regulations', 'sitemap', 'support', 'donate'].includes(currentPage);
+      const isLegal   = ['regulations', 'sitemap', 'support', 'donate', 'links', 'student-links'].includes(currentPage);
       // /create 直接訪問 URL 是 'create'，SPA 內 routed page 名是 'generate'，兩個都要 catch
       // 否則直接訪問會走 else 分支裝上 scroll-shrink ScrollTrigger，跟 triggerGenerateLogo 的 shrink tween 競爭同個 width prop
       const isGenerate = currentPage === 'generate' || currentPage === 'create';

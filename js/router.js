@@ -213,11 +213,11 @@ async function loadPage(route, search = '', fromUserNav = false) {
     // 兩者平行省 0.3-0.5s 過場時間；await 兩個都完成才繼續 cleanup + DOM 替換。
     // playFooterExit：footer 卡開著就同拍沉下，沒開＝no-op。
     // playPageIndicatorExit：左下當前頁卡（header 內、不隨 main swap）在畫面內才跟頁面同拍沉出（user 2026-09-28）
-    // 目的頁沒 footer（generate／library／atlas）：右下 footer 鈕也同拍滑出（user 2026-11-16），swap 後 footer 容器才 display:none
+    // 目的頁沒 footer（generate／library／atlas／404）：右下 footer 鈕也同拍滑出（user 2026-11-16），swap 後 footer 容器才 display:none
     // 有／沒有 footer 鈕的頁互換＝mode3 鉛筆的位置會跟著換（mode-color-panel.css 看 body.no-footer）：鉛筆也先收起，
     // 下面換完 class 才放＝在新位置跟 footer 鈕一起進場，不會被 footer 鈕當場往左推（user 2026-11-16）
     const pageExit = runPageExit(route);
-    const noFooter = route.page === 'generate' || route.page === 'library' || route.page === 'atlas';
+    const noFooter = ['generate', 'library', 'atlas', '404', 'links', 'student-links'].includes(route.page);
     // 直開內頁的第一次 loadPage 不算（body.no-footer 還沒設過、鉛筆也還沒進場）
     const cornerSwap = (fromUserNav || swappedOnce) && noFooter !== document.body.classList.contains('no-footer');
     const [res] = await Promise.all([fetch(fetchUrl), pageExit, playFooterExit(), playPageIndicatorExit(),
@@ -267,7 +267,7 @@ async function loadPage(route, search = '', fromUserNav = false) {
     // 更新 nav active state
     updateNavActive(route.page);
 
-    // generate / library / atlas 頁不顯示 footer（404 顯示，使用者可 scroll 看到）
+    // generate / library / atlas / 404 頁不顯示 footer
     const footerEl = document.getElementById('site-footer') || document.getElementById('site-footer-static');
     if (footerEl) {
       const shouldHide = noFooter;
@@ -423,6 +423,9 @@ function crossesLayoutGroup(page) {
   const L = window.SCCDLayout;
   return !!L && L.capable && L.byWidth === TOUCH_MOBILE_PAGES.includes(page);
 }
+// 連結頁桌面用手機那列 header（links.css）：桌面進出連結頁也整頁載入＝新頁重播 header 進場，不會兩列當場硬換（user 2026-12-04）
+const LINK_PAGES = ['links', 'student-links'];
+const crossesLinkPages = (page) => !SCCDHelpers.isMobileLayout() && LINK_PAGES.includes(page) !== LINK_PAGES.includes(currentRoute?.page || '');
 
 export function navigateTo(url) {
   const u = new URL(url, window.location.origin);
@@ -433,7 +436,7 @@ export function navigateTo(url) {
   const pub = toPublic(route.page, search, hash);
   // ponytail: 跨組＝退場播完後整頁載入（直接開真實檔案，不經正式站的 SPA 殼）。要無縫換頁得讓 header／menu／鉛筆等
   // 常駐模組手上的版型 MediaQueryList 能中途換判法，目前沒必要
-  if (route !== NOT_FOUND_ROUTE && crossesLayoutGroup(route.page)) {
+  if (route !== NOT_FOUND_ROUTE && (crossesLayoutGroup(route.page) || crossesLinkPages(route.page))) {
     clearNavActive(route.page);
     setNavActive(route.page);
     return Promise.allSettled([runPageExit(route), playFooterExit(), playPageIndicatorExit()]).then(() => {

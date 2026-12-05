@@ -76,6 +76,8 @@ window.SCCDHelpers = window.SCCDHelpers || /** @type {SCCDHelpersAPI} */ ({});
   // 手機排版＝直向手機（<768）或 gate；桌面排版＝其餘（橫的、≥1024、高 >500、有 hover）
   Helpers.isMobileLayout = function() { return _mqPortrait.matches || _mqGate.matches; };
   Helpers.isDesktopLayout = function() { return !Helpers.isMobileLayout(); };
+  // 場上是手機那列 header：手機排版，或連結頁（桌面也是手機版直接貼在中間，css/components/links.css；body class 由 header.js 掛）
+  Helpers.usesMobileHeader = function() { return Helpers.isMobileLayout() || document.body.classList.contains('page-links'); };
   // 兩個常用組合（2026-11-02 收斂，取代散在各頁的布林式）：
   // 直向手機＝<768 且非 gate（<768 的窄橫向算 gate、走隨機版 hero）；DSD／hero 的 flex stack 版看這個
   Helpers.isPortraitPhone = function() { return _mqPortrait.matches && !_mqGate.matches; };
@@ -91,6 +93,9 @@ window.SCCDHelpers = window.SCCDHelpers || /** @type {SCCDHelpersAPI} */ ({});
   Helpers.isCoarsePointer = function() { return _mqCoarse.matches; };
   // 觸控／筆 tap 後 WebKit 仍讓 :focus-visible 命中（iPad 實測每顆 btn 點了都有外框，user 2026-10-31）→ html.input-touch 關外框；
   // 鍵盤一按就拿掉＝iPad 接鍵盤的人照常看得到焦點。typography.css 配對規則。
+  // 主輸入是觸控的裝置進站就先掛：這個 class 掛在 <html>、配的選擇器是 `html.input-touch :focus-visible`＝一掛整頁樣式重算，
+  // 等第一下觸控才掛＝那一下就卡（2026-12-04 手機量到 about ~330ms、library ~490ms，4 倍降速）；進站時頁面還沒內容、重算不花錢
+  if (_mqCoarse.matches) document.documentElement.classList.add('input-touch');
   document.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') document.documentElement.classList.add('input-touch'); }, { capture: true, passive: true });
   document.addEventListener('keydown', () => document.documentElement.classList.remove('input-touch'), { capture: true, passive: true });
 

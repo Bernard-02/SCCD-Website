@@ -1,0 +1,61 @@
+/* 連結頁（linktree，user 2026-12-04）：public /links＋學生版 /hello（route student-links）共用。
+   版型＝curriculum 直向手機那套（courses.css 的 .courses-mobile-row／.courses-grid-card）。
+   ≥768（桌面／iPad／橫向手機）＝手機版直接貼在畫面中間：header 也換手機那列、套手機的設計變數，左右空白就是 body 的 mode 底色。
+   body class：.page-links（兩頁）、.page-student-links（學生版）＝HTML 先寫好＋header.js syncLinkPageClass。 */
+
+@layer components {
+  /* header 只留 logo＋mode 鈕（menu 鈕、menu 面板藏）；學生版連 mode 鈕也藏（固定 mode2，theme-toggle.js applyModeForPage） */
+  body.page-links #site-header header [data-bar="menu"],
+  body.page-links #site-header header .mobile-header-btn:not(#mode-btn-mobile),
+  body.page-links .mobile-nav,
+  body.page-student-links #mode-btn {
+    display: none !important;
+  }
+  /* 手機 mode 鈕外殼用 visibility：整顆拿掉＝這列沒東西撐高、logo 往上跳（同 404） */
+  body.page-student-links #mode-btn-mobile {
+    visibility: hidden !important;
+  }
+
+  #links-page {
+    min-height: 100svh;
+    padding: var(--mobile-content-top) var(--container-padding) var(--spacing-3xl);
+  }
+  #links-content {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--spacing-sm);   /* 同 curriculum 手機標籤↔卡片 */
+    row-gap: var(--spacing-2xl);     /* 同 curriculum 必修↔選修 */
+  }
+  /* 每個分類各自一個 subgrid：左欄同寬＝各列卡片左緣對齊；標籤釘在內容頂、捲到列尾被下一列推走（同 curriculum） */
+  #links-content .courses-mobile-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: start;
+  }
+  #links-content .courses-mobile-row-label {
+    position: sticky;
+    top: var(--mobile-content-top);
+  }
+  /* 分類名長＝右欄可能窄過 curriculum 的 240 下限 → 固定一欄 */
+  #links-content .courses-mobile-cells { grid-template-columns: minmax(0, 1fr); }
+
+  @media (min-width: 768px) {
+    /* 手機的設計變數（同 variables.css 手機段，這頁用到的幾個）；寫 px＝大螢幕根字級放大時也維持手機尺寸 */
+    body.page-links {
+      --font-size-s: 14px;
+      --spacing-2xl: 48px;
+      --spacing-3xl: 64px;
+      --container-padding: 24px;
+    }
+    /* 手機畫面寬（390）置中：header 那列與內容同一框 */
+    body.page-links #site-header header > .site-container,
+    #links-page {
+      max-width: 390px;
+      margin-inline: auto;
+    }
+    /* header 換手機那列（桌面列藏）；JS 端「場上是哪列」看 SCCDHelpers.usesMobileHeader() */
+    body.page-links #site-header header > .site-container > .md\:flex { display: none !important; }
+    body.page-links #site-header header > .site-container > .grid-12 { display: grid !important; }
+  }
+}

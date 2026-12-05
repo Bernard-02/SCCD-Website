@@ -10,6 +10,7 @@ interface SCCDHelpersAPI {
   isLandscapeGate(): boolean;
   isMobileLayout(): boolean;
   isDesktopLayout(): boolean;
+  usesMobileHeader(): boolean;
   isLandscapePhone(): boolean;
   isPortraitPhone(): boolean;
   isBottomBarLayout(): boolean;

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="mode-inverse">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="format-detection" content="telephone=no, email=no, address=no">   <!-- iOS Safari 會自動把電話／email 變成底線連結（faculty 卡；user 2026-10-31） -->
+  <link rel="icon" type="image/webp" href="../images/favicon.webp">
+  <link rel="apple-touch-icon" href="../images/apple-touch-icon.png">
+  <meta name="robots" content="noindex">   <!-- 學生自己用的連結頁：不進搜尋引擎 -->
+  <title>Student Links 學生連結</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&family=Noto+Sans+TC:wght@400..600&family=Noto+Sans+JP:wght@400..600&family=Noto+Sans+SC:wght@400..600&display=swap">
+  <link rel="stylesheet" href="../css/output.css">
+  <script src="../js/utils/layout-mode.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie_light.min.js"></script>
+</head>
+<body class="mode-inverse page-links page-student-links">
+
+  <!-- Header -->
+  <div id="site-header"></div>
+
+  <!-- Main Content
+       連結頁學生版（user 2026-12-04）：版型同 links.html，只留 logo（沒有 mode 鈕、固定 mode2＝theme-toggle.js applyModeForPage）。
+       內容＝後台 linktree_students（另一個編輯帳號），js/modules/pages/links.js 填入；樣式 css/components/links.css。
+       html／body 先寫好 mode-inverse＝冷載入首繪就是黑底，不會先閃白。 -->
+  <main id="page-content">
+
+    <section id="links-page">
+      <h1 class="sr-only">Student Links 學生連結</h1>
+      <div id="links-content"></div>
+    </section>
+  </main>
+
+  <!-- Footer（這頁不顯示，router 藏；容器照樣要有） -->
+  <div id="site-footer"></div>
+
+  <!-- JavaScript -->
+  <!-- GSAP & ScrollTrigger -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.1/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.1/dist/CustomEase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.1/dist/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.1/dist/ScrollToPlugin.min.js"></script>
+  <script src="../js/utils/helpers.js"></script>
+  <script type="module" src="../js/main-modular.js"></script>
+
+</body>
+</html>

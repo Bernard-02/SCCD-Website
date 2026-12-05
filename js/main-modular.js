@@ -384,7 +384,7 @@ export function initPageModules(page, searchParams = new URLSearchParams(), from
       classImgs.initClassImagesSlideshow();
       structure.initProgramStructure();
       snap.initAboutMobileSnap({ landscapePhone: 'all' });   // 直向＋橫向手機方向磁吸、每一區一個落點（桌面走原生 CSS snap；user 2026-11-06 橫向也要）
-      // works 影片離開視窗/換學制隱藏時自動暫停（YouTube iframe，src 已由 fillWorks 設定）
+      // works 影片離開視窗/換學制隱藏時自動暫停（YouTube iframe；src 由 about-data-loader 在 Works 快進畫面時才設、已帶 enablejsapi）
       pauseVid.pauseVideosOffscreen(document.querySelectorAll('.works-video-iframe'));
     });
   }
@@ -770,6 +770,11 @@ export function initPageModules(page, searchParams = new URLSearchParams(), from
   const legalLoader = { regulations: 'loadRegAndPolicy', support: 'loadSupport', sitemap: 'loadSitemap' }[page];
   if (legalLoader) {
     import('./modules/pages/legal-data-loader.js').then(m => { if (alive()) { m[legalLoader](); m.bindLegalColumnWheel(); } });
+  }
+
+  // --- 連結頁（linktree：public /links、學生版 /hello）---
+  if (page === 'links' || page === 'student-links') {
+    import('./modules/pages/links.js').then(m => { if (alive()) m.initLinks(page); });
   }
 
   // --- 404 Page ---
