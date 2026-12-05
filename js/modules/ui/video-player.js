@@ -244,6 +244,10 @@ export function initVideoPlayer(videoUrl, { getCardRect, onCloseAnimComplete, fr
   if (!overlay || !video) return;
 
   const isMobile = () => window.innerWidth < 768;
+  // 影片框上限 [寬, 高]（user 2026-12-04）：直向手機左右留白＝左上返回鍵離邊（index.html #video-mobile-close-btn left:1rem）；
+  // 橫向手機＝頂對齊右上返回鍵離頂 24（landscape.css）、上下各 24、左右各讓出返回鍵那欄（24＋44＋sm 16）＝不壓鍵、置中，等比縮
+  const videoFrame = () => SCCDHelpers.isLandscapePhone() ? ['calc(100vw - 168px)', 'calc(100svh - 48px)']
+    : isMobile() ? ['calc(100vw - 2rem)', '100svh'] : ['95%', '90svh'];
 
   const uiBlocks = [
     document.getElementById('video-block-close'),
@@ -290,12 +294,14 @@ export function initVideoPlayer(videoUrl, { getCardRect, onCloseAnimComplete, fr
     // 預設 track 白色會在 overlay 右側露出。把 html bg 染黑讓 gutter 條隱形
     document.documentElement.style.backgroundColor = 'var(--color-black)';
 
-    // 手機：用瀏覽器原生 video UI、video 撐滿視窗寬、custom controls 隱藏、左上顯示返回鍵
+    // 手機：用瀏覽器原生 video UI、video 框見 videoFrame、custom controls 隱藏、左上顯示返回鍵
     // 桌面：保留現有 custom controls 流程（accent 色塊 + 自定按鈕）
+    const [frameW, frameH] = videoFrame();
+    video.style.width = frameW;
+    video.style.maxHeight = frameH;
+    video.style.margin = SCCDHelpers.isLandscapePhone() ? '24px 0 auto' : '';   // 橫向手機頂對齊返回鍵（overlay 是置中的 flex column）
     if (isMobile()) {
       video.controls = true;
-      video.style.width = '100vw';
-      video.style.maxHeight = '100%';
       controls.style.display = 'none';
       if (mobileCloseBtn) {
         mobileCloseBtn.style.background = accentColor;
@@ -306,8 +312,6 @@ export function initVideoPlayer(videoUrl, { getCardRect, onCloseAnimComplete, fr
       }
     } else {
       video.controls = false;
-      video.style.width = '95%';
-      video.style.maxHeight = '90%';
       // 不能寫 '' 清 inline style — HTML 原本就是 inline `display: flex`，
       // 清空會 fallback 成 block 讓三個 block 垂直堆疊
       controls.style.display = 'flex';
@@ -341,7 +345,7 @@ export function initVideoPlayer(videoUrl, { getCardRect, onCloseAnimComplete, fr
       if (overlay.style.display === 'none') return;   // metadata 晚到時已關閉
       const r = video.videoWidth / video.videoHeight;
       video.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
-      video.style.width = isMobile() ? `min(100vw, ${100 * r}svh)` : `min(95%, ${90 * r}svh)`;
+      video.style.width = `min(${frameW}, calc(${frameH} * ${r}))`;
       video._enterDir = randDir();
       gsap.fromTo(video, navChipHidden(video, video._enterDir),
         { ...NAV_CHIP_SHOWN, duration: DUR.medium, ease: EASE.enter, overwrite: true });
@@ -569,8 +573,12 @@ export function initVideoPlayer(videoUrl, { getCardRect, onCloseAnimComplete, fr
 
   let volDragging = false;
   let volDragPct = 1;
+  // 音量拖曳即時套用（不像進度條要等放開才 seek）：icon 三態跟著 thumb 換
   function visualUpdateVolume(pct) {
     if (volumeFill) volumeFill.style.width = `${pct * 100}%`;
+    video.volume = pct;
+    video.muted = pct === 0;
+    updateMuteIcon();
   }
 
   volumeTrack?.addEventListener('mousedown', (e) => {
@@ -580,7 +588,7 @@ export function initVideoPlayer(videoUrl, { getCardRect, onCloseAnimComplete, fr
     showControls();
   });
 
-  // 共用 mousemove / mouseup：drag 期間視覺更新；釋放才 commit 到 video.currentTime / video.volume
+  // 共用 mousemove / mouseup：進度條 drag 期間只更新視覺、釋放才 seek；音量 drag 期間即時套用
   document.addEventListener('mousemove', (e) => {
     if (dragging) {
       dragPct = computePct(e, progressTrack);
@@ -598,9 +606,6 @@ export function initVideoPlayer(videoUrl, { getCardRect, onCloseAnimComplete, fr
     }
     if (volDragging) {
       volDragging = false;
-      video.volume = volDragPct;
-      video.muted = volDragPct === 0;
-      updateMuteIcon();
       // mouseup 若已不在 wrap 內就收回 slider + thumb
       if (!volumeExpanded) {
         if (volumeTrack) { volumeTrack.style.width = '0'; volumeTrack.style.marginLeft = '0'; }

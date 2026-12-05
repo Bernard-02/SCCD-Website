@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg id="_圖層_1" data-name="圖層 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 160">
+<svg id="_圖層_1" data-name="圖層 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
   <defs>
     <style>
       .cls-1 {
@@ -15,8 +15,8 @@
     </style>
   </defs>
   <g>
-    <line class="cls-1" x1="112" y1="56" x2="160" y2="104"/>
-    <line class="cls-1" x1="160" y1="56" x2="112" y2="104"/>
+    <line class="cls-1" x1="106" y1="56" x2="154" y2="104"/>
+    <line class="cls-1" x1="154" y1="56" x2="106" y2="104"/>
   </g>
   <path class="cls-2" d="M8,55.64v53.59h35.72l46.2,36.96V17.45l-46.2,38.19H8Z"/>
 </svg>

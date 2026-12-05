@@ -24,7 +24,7 @@ import { marqueeSpeed } from '../ui/marquee-overflow.js';
 import { revealHidden } from '../ui/scroll-animate.js';
 import { SITE_BASE_PATHNAME } from '../ui/site-base.js';
 
-const SLOT_COUNT = 3;
+const SLOT_COUNT = 3;   // 輪播格數（橫向手機 2）；後台排序最後一則另外釘最底、不輪（user 2026-12-04）
 const CYCLE_INTERVAL = 5000;
 // 桌面 banner 寬度：依 poster orientation
 // 原本 bar 400/300＋前綴色塊 40；色塊拿掉（user 2026-10-26）後 bar 吃下那 40＝整條（含 hover 海報）寬不變
@@ -73,23 +73,21 @@ let closeOpenPoster = null;   // 全站一次只開一張海報：桌面 hover �
 const SLOT_X_DESKTOP = 60;
 const SLOT_X_MOBILE = MOBILE_PADDING_X;
 // bar 實高（中英兩行後 > BAR_HEIGHT）：首個 banner 進 DOM 後量一次覆蓋（runMarqueeStack），
-// slot y 差 = 實高 + SLOT_GAP 視覺 gap；最底 slot 底邊維持原 -70（單行時代 bar 40 + 底邊距 30）
+// slot y 差 = 實高 + SLOT_GAP 視覺 gap；最底 slot 底邊＝貼底界線（下方 slotConfigs）
 const SLOT_GAP = 20;          // 10 → 20（user 2026-09-28「gap 再大一點」）；順帶給 ±1° rotation 右緣 ~8px 位移更多餘裕
 let measuredBarH = BAR_HEIGHT;
 // 手機最底一條 bar 的底邊＝全站貼底界線 --mobile-bottom-anchor（variables.css，直向 32／gate 24；user 2026-10-30 統一）＝底對齊 footer 鈕，
-// JS 讀 token 不寫死；矮橫向 11-05 起同直向（原 70）；桌面維持 70
+// JS 讀 token 不寫死；矮橫向 11-05 起同直向（原 70）；桌面＝--desk-bottom-anchor（鏡像 menu 鈕離頂＝footer 鈕底，user 2026-12-04；原 70）
 const BOTTOM_MOBILE = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mobile-bottom-anchor')) || 32;
 function slotConfigs() {
   const mobile = SCCDHelpers.isMobileLayout();
   const x = mobile ? SLOT_X_MOBILE : SLOT_X_DESKTOP;
-  const bottom = mobile ? BOTTOM_MOBILE() : 70;
+  const bottom = mobile ? BOTTOM_MOBILE() : SCCDHelpers.headerGeom().btnTop;
   const step = measuredBarH + SLOT_GAP;
-  return [
-    { x, y: -bottom - step * 2 },
-    { x, y: -bottom - step },
-    { x, y: -bottom },
-  ];
+  return Array.from({ length: slotTotal }, (_, i) => ({ x, y: -bottom - step * (slotTotal - 1 - i) }));
 }
+// 畫面上的格數（runMarqueeStack 每次建時定）：輪播格＋最後一則釘最底那格
+let slotTotal = SLOT_COUNT;
 
 // 旋轉角度刻意壓在 ±0.3° ~ ±1°：bar 寬 ~450px、中心旋轉下 1° 兩端各垂直位移 ~4px，
 // 上下相鄰反向時合計 ~8px < SLOT_GAP；超過就會跟上下 banner 互相遮蓋
@@ -341,7 +339,7 @@ function createBanner(item, squareColor) {
     posterEl.style.cssText = `
       position: absolute;
       ${side
-        ? `right: ${MOBILE_PADDING_X}px; bottom: ${-slotConfigs()[SLOT_COUNT - 1].y + BTN_COL}px; width: ${sideColW()}px; z-index: 10000; transform: rotate(${rotation}deg);`
+        ? `right: ${MOBILE_PADDING_X}px; bottom: ${-slotConfigs().at(-1).y + BTN_COL}px; width: ${sideColW()}px; z-index: 10000; transform: rotate(${rotation}deg);`
         : 'left: 0; bottom: 100%; width: 100%;'}
       overflow: hidden;
       max-height: 0;
@@ -670,15 +668,23 @@ function openWatch(b, onClosed) {
 
 // ── Stack runner ────────────────────────────────────────────
 
-function runMarqueeStack(stack, items) {
-  const banners = []; // index 0 = 第一個（最上方 / 最舊），index 2 = 最後一個（最下方 / 最新）
+function runMarqueeStack(stack, allItems) {
+  const banners = []; // 輪播的那幾則：index 0 = 最上方 / 最舊，最後 = 最下方 / 最新（釘底那則不在這，見 pinnedB）
   let cursor = 0;
   let hoverCount = 0;
 
-  // 可見則數 + 貼底偏移：不足 SLOT_COUNT 則時靠底排，第 i 則 → slot (slotOffset + i)。
-  // 滿 3 則時 slotOffset=0（行為與舊版完全一致）。pushAbove/restoreAbove 也用 slotOffset 校正。
-  const visibleCount = Math.min(SLOT_COUNT, items.length);
-  const slotOffset = SLOT_COUNT - visibleCount;
+  // 後台排序最後一則釘最底、不輪（跟 url 無關）；其餘在上方輪播格輪（user 2026-12-04：直向／桌面 3＋1、橫向手機 2＋1）
+  const pinned = allItems.at(-1) || null;
+  const items = allItems.filter(it => it !== pinned);
+  const rotSlots = SCCDHelpers.isLandscapePhone() ? 2 : SLOT_COUNT;
+  slotTotal = rotSlots + (pinned ? 1 : 0);
+  let pinnedB = null;
+  const all = () => (pinnedB ? [...banners, pinnedB] : banners);   // 由上到下
+
+  // 可見則數 + 貼底偏移：不足 rotSlots 則時靠底排（貼著 WATCH），第 i 則 → slot (slotOffset + i)。
+  // 滿格時 slotOffset=0。pushAbove/restoreAbove 也用 slotOffset 校正。
+  const visibleCount = Math.min(rotSlots, items.length);
+  const slotOffset = rotSlots - visibleCount;
   // 最上層 slot（banner 會輪到那裡）上方可放海報的高：stack 底＝slot y 基準、banner 頂再扣 bar 高與上界
   // （−4＝±1° 旋轉讓 banner 頂角上翹的量，不扣的話 hover 時 openPoster 保底會再縮 1–2px）
   const posterRoom = () => stack.clientHeight + slotConfigs()[slotOffset].y - measuredBarH - POSTER_TOP_GAP - 4;
@@ -694,7 +700,7 @@ function runMarqueeStack(stack, items) {
     // items ≤ SLOT_COUNT 永不 cycle：line 506 的 early-return 只擋「初始排程」，但 hover 離開的
     // resumeCycle() 仍會呼到這裡 → advance() 是 hoisted function 照樣跑 → 單則 news 被 hover 一下就開始
     // cycle/消失（user 2026-08-19 實測「hover 才發生」）。在唯一啟動點擋掉最保險。
-    if (items.length <= SLOT_COUNT) return;
+    if (items.length <= rotSlots) return;
     if (timeoutId) clearTimeout(timeoutId);
     scheduledAt = Date.now();
     scheduledDuration = ms;
@@ -740,7 +746,7 @@ function runMarqueeStack(stack, items) {
   // hover banner B：把 banners 陣列裡位置在 B 上方的所有 banner 往上推 posterH（仿 about resources accordion 的 push 效果）
   // overwrite: 'auto' 讓 push tween 蓋掉 cycling 平移 tween，避免疊衝突
   function pushAbove(hovered) {
-    const idx = banners.indexOf(hovered);
+    const idx = all().indexOf(hovered);
     if (idx <= 0) return; // 最上面 (slot 0) 沒有東西在上方
     const pushAmount = hovered._openH || 0;   // 推開量＝海報展開高（矮螢幕已縮）→ 海報頂到上方 banner 的距離維持 SLOT_GAP
     for (let i = 0; i < idx; i++) {
@@ -755,7 +761,7 @@ function runMarqueeStack(stack, items) {
     }
   }
   function restoreAbove(hovered) {
-    const idx = banners.indexOf(hovered);
+    const idx = all().indexOf(hovered);
     if (idx <= 0) return;
     for (let i = 0; i < idx; i++) {
       const above = banners[i];
@@ -770,27 +776,28 @@ function runMarqueeStack(stack, items) {
   }
 
   // 初始排列：靠底（slotOffset 已在上方算好）→ 單則落最底 slot，不懸在 slot 0 留空白
-  for (let i = 0; i < visibleCount; i++) {
-    const b = createBanner(items[i], SCCDHelpers.getRandomAccentColor());
+  let measured = false;
+  const place = (item, slot) => {
+    const b = createBanner(item, SCCDHelpers.getRandomAccentColor());
     stack.appendChild(b.el);
     // 首個 banner 進 DOM 後量 bar 實高（中英兩行 > 舊常數 40）→ slotConfigs 以實高排 slot 間距
-    if (i === 0) {
-      measuredBarH = b.el.offsetHeight || BAR_HEIGHT;
-    }
+    if (!measured) { measuredBarH = b.el.offsetHeight || BAR_HEIGHT; measured = true; }
     fitBannerToRoom(b, posterRoom());
     gateMarqueeScroll(b);
-    applySlotTransform(b, slotOffset + i, false);
+    applySlotTransform(b, slot, false);
     bindBannerInteraction(b, onEnter, onLeave, pushAbove, restoreAbove);
-    banners.push(b);
     // 進場前先藏在 clip-wrap 底邊下（clip-reveal 起點；initial banner 原本 instant 顯示、無進場）
     if (typeof gsap !== 'undefined') gsap.set(b.row, revealHidden());   // 四向隨機（user 2026-11-04）；藏起量 110 非 100：banner 帶旋轉，row 剛好貼齊遮罩邊會留 1px 反鋸齒縫（全站 revealHidden ±110 慣例；user 2026-10-26 離頁退場看到縫）
-  }
-  cursor = visibleCount % items.length;
+    return b;
+  };
+  for (let i = 0; i < visibleCount; i++) banners.push(place(items[i], slotOffset + i));
+  if (pinned) pinnedB = place(pinned, slotTotal - 1);
+  cursor = items.length ? visibleCount % items.length : 0;
 
   // 進場：initial banner clip-reveal（四向隨機→原位）stagger 揭露（同 enterBanner）。
   // 首頁進場順序（user 2026-10-21）：news 與 logo／header 同時（delay 0）、floating 最後。
   if (typeof gsap !== 'undefined') {
-    banners.forEach((b, i) => {
+    all().forEach((b, i) => {
       const cw = maskEmptyShareSlot(b);
       gsap.to(b.row, {
         xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, delay: i * 0.12,
@@ -804,10 +811,11 @@ function runMarqueeStack(stack, items) {
   // fromTo 顯式起點避免 to-from-none snap。
   registerPageExit(() => new Promise(resolve => {
     if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
-    if (typeof gsap === 'undefined' || !banners.length) { resolve(); return; }
+    const list = all();
+    if (typeof gsap === 'undefined' || !list.length) { resolve(); return; }
     let done = 0;
-    const onOne = () => { if (++done >= banners.length) resolve(); };
-    banners.forEach((b, i) => {
+    const onOne = () => { if (++done >= list.length) resolve(); };
+    list.forEach((b, i) => {
       maskEmptyShareSlot(b);
       gsap.fromTo(b.row,
         { xPercent: 0, yPercent: 0 },
@@ -819,15 +827,17 @@ function runMarqueeStack(stack, items) {
   //（舊 registerPageExit handler 留著無害：banners 已空 → 立即 resolve）
   function dispose() {
     if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
-    if (typeof gsap !== 'undefined') banners.forEach(b => gsap.killTweensOf([b.el, b.row]));
-    banners.forEach(b => { b.el.remove(); b.posterEl?.remove(); });
+    const list = all();
+    if (typeof gsap !== 'undefined') list.forEach(b => gsap.killTweensOf([b.el, b.row]));
+    list.forEach(b => { b.el.remove(); b.posterEl?.remove(); });
     banners.length = 0;
+    pinnedB = null;
     closeOpenPoster = null;
     hoverCount = 0;
     removeNewsHover();
   }
 
-  if (items.length <= SLOT_COUNT) return dispose;
+  if (items.length <= rotSlots) return dispose;
 
   function advance() {
     if (!stack.isConnected) return;
@@ -841,11 +851,11 @@ function runMarqueeStack(stack, items) {
 
     const newItem = items[cursor];
     cursor = (cursor + 1) % items.length;
-    const nb = createBanner(newItem, SCCDHelpers.getRandomAccentColor());   // 新的從最底那格進場
+    const nb = createBanner(newItem, SCCDHelpers.getRandomAccentColor());   // 新的從輪播格最底那格（釘底那則正上方）進場
     stack.appendChild(nb.el);
     fitBannerToRoom(nb, posterRoom());
     gateMarqueeScroll(nb);
-    applySlotTransform(nb, SLOT_COUNT - 1, false);
+    applySlotTransform(nb, rotSlots - 1, false);
     bindBannerInteraction(nb, onEnter, onLeave, pushAbove, restoreAbove);
     enterBanner(nb);
     banners.push(nb);
