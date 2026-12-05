@@ -2,9 +2,8 @@
  * Faculty Slide-in Module
  * 處理師資頁面的詳情頁：真桌面＝固定色卡（library 灰卡同款，ui/desk-card.js）；手機／矮橫向＝右側滑入 slide-in
  *
- * 資料＝educations[] / experiences[] / awards[] 三個打平的 sibling 陣列（Directus repeater），
- * 本檔負責重組成 3 個 section
- * （學歷 / 經歷 / 獲獎）渲染到 #faculty-detail-sections。
+ * 清單＝後台 faculty_sections（老師底下的 O2M，user 2026-12-04 比照 SCAID：標題、順序、筆數都自己定），
+ * 每個清單一個 section 渲染到 #faculty-detail-sections（scripts/setup-faculty-sections.cjs）。
  *
  * Header 處理：比照 activities-lightbox / library-viewer 透過 lightbox-shell
  * 把 header bars 用 clip-path 收掉（logo 不動），確保 overlay 上只剩 logo 浮在最上
@@ -47,7 +46,7 @@ import { enterLightboxMode, exitLightboxMode } from '../lightbox/lightbox-shell.
 import { openSlideInBg, closeSlideInBg, SLIDE_IN_ARRIVE } from '../ui/slide-in-bg-sync.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { DUR, EASE } from '../ui/motion.js';
-import { countryName, withCountry } from '../../data/country-names.js';
+import { escapeHtml } from '../ui/escape-html.js';
 import { getFacultyData } from './faculty-source.js';
 import { modePlaceholderUrl, syncPlaceholderCard, swapCardWireframe } from './faculty-data-loader.js';
 import { applyMarqueeOverflow, buildSyncedMarqueeTimeline } from '../ui/marquee-overflow.js';
@@ -209,57 +208,21 @@ export function initFacultySlideIn() {
     return marqueeLine(en) + marqueeLine(zh);
   }
 
-  // year 區段顯示：endYear 空 → 單年；endYear 與 startYear 相同也顯示單年；
-  // isPresent=true（至今/進行中）→ "start-"（起始年 + dash，無結束年）；否則 "start-end"
-  function formatYearRange(startYear, endYear, isPresent) {
-    const s = (startYear || '').toString().trim();
-    const e = (endYear || '').toString().trim();
-    if (!s && !e) return '';
-    if (isPresent && s) return `${s}-`;
-    if (!e || e === s) return s;
-    if (!s) return e;
-    return `${s}-${e}`;
+  // 清單的一筆（後台 entries：year＋textEn／textZh）：說明一行＝一欄，英中同一行號對齊（例：學歷＝學校（國家）↵科系↵學位）。
+  // 有年份＝原經歷列：年份｜第一行（跨兩欄）｜其餘；沒年份＝原學歷列：第一行（跨兩欄）｜第二行｜其餘（多出來的行疊在最後一格）
+  const lineCells = (entry) => {
+    const en = escapeHtml(entry.textEn).split('\n');
+    const zh = escapeHtml(entry.textZh).split('\n');
+    return Array.from({ length: Math.max(en.length, zh.length) }, (_, i) => bilingualMarquee((zh[i] || '').trim(), (en[i] || '').trim()));
+  };
+  function renderEntryRow(entry) {
+    const cells = lineCells(entry);
+    const year = escapeHtml(entry.year).trim();
+    const head = `<span class="faculty-grid-span2">${cells[0] || ''}</span>`;
+    if (year) return `<div class="faculty-grid-row"><span>${marqueeLine(year)}</span>${head}<span>${cells.slice(1).join('')}</span></div>`;
+    return `<div class="faculty-grid-row faculty-grid-row-education">${head}<span>${cells[1] || ''}</span><span>${cells.slice(2).join('')}</span></div>`;
   }
-
-  // 學歷 row：school(含國家) | major | degree（3 col；country 不再獨立佔欄，併進學校名稱字串，2026-08-03 user）
-  // （國家）全站同一表示法（country-names.js withCountry）：ISO2 接英文校名、中文國名接中文校名；只有一種語言的校名＝國碼國名並排
-  function renderEducationRow(item) {
-    const { en: schoolEn, zh: schoolZh } = withCountry(item.country, item.schoolEn || '', item.schoolZh || '');
-    return `
-      <div class="faculty-grid-row faculty-grid-row-education">
-        <span class="faculty-grid-span2">${bilingualMarquee(schoolZh, schoolEn)}</span>
-        <span>${bilingualMarquee(item.majorZh, item.majorEn)}</span>
-        <span>${bilingualMarquee(item.degreeZh, item.degreeEn)}</span>
-      </div>
-    `;
-  }
-
-  // 經歷 row：year | organization(跨2 col) | role
-  // isPresent（至今）→ year 顯示 "start-"；經歷/歷程共用此 row
-  function renderExperienceRow(item) {
-    const year = formatYearRange(item.startYear, item.endYear, item.isPresent);
-    return `
-      <div class="faculty-grid-row">
-        <span>${marqueeLine(year)}</span>
-        <span class="faculty-grid-span2">${bilingualMarquee(item.organizationZh, item.organizationEn)}</span>
-        <span>${bilingualMarquee(item.roleZh, item.roleEn)}</span>
-      </div>
-    `;
-  }
-
-  // 獲獎 row：year | country | name | category（獎別欄已移除，改放國家；2026-06-04 user）
-  // 國家比照學歷 row：中文全名 + ISO2 代碼（大寫）
-  function renderAwardRow(item) {
-    const year = formatYearRange(item.startYear, item.endYear);
-    return `
-      <div class="faculty-grid-row faculty-grid-row-award">
-        <span>${marqueeLine(year)}</span>
-        <span>${bilingualMarquee(countryName(item.country, 'zh'), (item.country || '').toUpperCase())}</span>
-        <span>${bilingualMarquee(item.nameZh, item.nameEn)}</span>
-        <span>${bilingualMarquee(item.categoryZh, item.categoryEn)}</span>
-      </div>
-    `;
-  }
+  const hasEntryText = (e) => e && [e.year, e.textEn, e.textZh].some(v => (v || '').trim());
 
   // 包一個 section 區塊（標題在上 + rows 在下，同 about history 清單卡；user 2026-10-21 撤掉桌面左標題欄）；items 為空就回空字串不渲染
   // 桌面：標題 md:sticky md:top-0 釘右欄捲容器頂、bg＝卡片色蓋住捲過的 row；
@@ -472,18 +435,11 @@ export function initFacultySlideIn() {
         // 2026-09-15 user：同 lead——occupation 只給 atlas 用，slide-in 限 parttime
         if (leftTitles && data.type === 'parttime') html += buildOccupation(data.occupations);
 
-        if (data.type === 'admin') {
-          html += buildContactSection(data.contact);
-        } else {
-          // fulltime / parttime 共用 sections（空陣列不渲染；兼任通常全空 → 右欄只剩上方 lead）
-          html += buildSection('Education', '學歷', data.educations, renderEducationRow);
-          // Journey 歷程：欄位與 Experience 相同（year | organization | role），收錄該老師與系上相關的經歷，
-          // 故直接複用 renderExperienceRow；data.journey 空/未填時 buildSection 回空字串不渲染。
-          // 順序排在 Experience 之前（user 2026-06-05）。
-          html += buildSection('Journey', '歷程', data.journey, renderExperienceRow);
-          html += buildSection('Experience', '經歷', data.experiences, renderExperienceRow);
-          html += buildSection('Awards', '榮譽', data.awards, renderAwardRow);
-        }
+        if (data.type === 'admin') html += buildContactSection(data.contact);
+        // 後台清單照拖曳順序（faculty-source deep sort）；沒有內容的筆／清單不渲染（兼任通常沒有 → 右欄只剩上方 lead）
+        (data.sections || []).forEach((sec) => {
+          html += buildSection(escapeHtml(sec.titleEn), escapeHtml(sec.titleZh), (sec.entries || []).filter(hasEntryText), renderEntryRow);
+        });
         sectionsContainer.innerHTML = html;
         // 桌面年份 sticky 釘在標題下緣（cards.css）；各 section 標題單行等高，量第一個。offsetHeight 不受色卡傾斜影響
         // （手機 <768 下方 measureProfile 會用 gBCR 覆寫成手機值）

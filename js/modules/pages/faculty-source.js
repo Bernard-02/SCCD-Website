@@ -55,7 +55,8 @@ function mapRow(r) {
 }
 
 // 深取這些檔案欄位的 filename_disk（<uuid>.<副檔名>）→ 組 CloudFront URL。fields=* 保留全部 scalar。
-const FACULTY_FIELDS = `*,image.filename_disk,image.width,image.height,placeholderStandard.filename_disk,placeholderInverse.filename_disk,placeholderWireframeBlack.filename_disk,${PERSON_FIELDS}`;
+const FACULTY_FIELDS = `*,image.filename_disk,image.width,image.height,placeholderStandard.filename_disk,placeholderInverse.filename_disk,placeholderWireframeBlack.filename_disk,${PERSON_FIELDS}`
+  + `,sections.sort,sections.titleEn,sections.titleZh,sections.entries`;   // 詳情卡的清單（faculty_sections O2M，user 2026-12-04）
 
 export function getFacultyData() {
   if (!_promise) {
@@ -69,7 +70,7 @@ export function getFacultyData() {
 }
 
 async function _fetchFacultyData() {
-  const rows = (await fetchCmsJson(`${CMS_API_BASE}/${COLLECTION}?limit=-1&sort=sort&filter[status][_eq]=active&fields=${FACULTY_FIELDS}`)) || [];
+  const rows = (await fetchCmsJson(`${CMS_API_BASE}/${COLLECTION}?limit=-1&sort=sort&filter[status][_eq]=active&fields=${FACULTY_FIELDS}&deep[sections][_sort]=sort`)) || [];   // 清單照後台拖曳順序
   if (!rows.length) throw new Error('empty');
   return rows.map(mapRow);
 }
