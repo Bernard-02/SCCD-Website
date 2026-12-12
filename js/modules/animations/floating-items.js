@@ -321,11 +321,14 @@ function createImageEl(src, url, interactive = true, preImg = null) {
     // 訂閱 news hover 事件：每次 enter 時隨機選色
     // mode-color：用 var(--theme-fg) strict 對比，不隨機（與整體 B/W 對比 pattern 一致）
     // 退場抽新方向 wipe 出去＝下次進場的來向 → 每次四方向隨機（user 2026-10-02，同 news marquee 遮罩）
+    let color = null;
     subscribeNewsHover(() => {
       if (document.body.classList.contains('mode-color')) {
         newsOverlay.style.background = 'var(--theme-fg)';
       } else {
-        newsOverlay.style.background = SCCDHelpers.getRandomAccentColor();
+        // 上一次的退場 wipe 還在跑＝畫面上還有一截色塊 → 沿用原色，退乾淨了才重抽（快速來回 hover 會當場換色，user 2026-12-12）
+        if (!color || !newsOverlay.getAnimations().length) color = SCCDHelpers.getRandomAccentColor(color);
+        newsOverlay.style.background = color;
       }
       newsOverlay.style.clipPath = wipe.shown;
     }, () => {
