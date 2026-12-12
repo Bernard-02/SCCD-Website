@@ -204,7 +204,7 @@
      放不下（矮機）就停在 xl、內容往下長。樹這屏的框（落點 0、100lvh、上下 padding、置中）在 scroll-snap.css 直向段 */
   @media (max-width: 767px) and (orientation: portrait) {
     #class-works-area #program-structure {   /* 兩個 id：蓋過下方手機段的 --prog-level-gap */
-      --prog-level-gap: clamp(var(--spacing-xl), calc((100svh - 92px - var(--about-bar-h) - var(--prog-fixed-h, 0px) - var(--spacing-xl)) / 2), var(--spacing-4xl));
+      --prog-level-gap: clamp(var(--spacing-xl), calc((100svh - var(--about-top) - var(--about-bar-h) - var(--prog-fixed-h, 0px) - var(--spacing-xl)) / 2), var(--spacing-4xl));
     }
   }
 
