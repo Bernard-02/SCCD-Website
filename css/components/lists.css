@@ -226,7 +226,7 @@
      捲到某類時上一類才整個出畫面（這段沒有 header 遮擋帶；user 2026-11-04「不要讓我看到上一個 nav 的內容」）。
      iPad 寬 ≥768 吃 cards.css 的「間距掛首列卡片」那條 → 一併歸零、統一掛牆上 */
   #page-content #faculty-cards .faculty-card-wall:not(:empty) ~ .faculty-card-wall:not(:empty) {
-    margin-top: calc(92px + 2 * var(--spacing-sm));
+    margin-top: calc(2 * (92px + 2 * var(--spacing-sm)));   /* 上式的兩倍（user 2026-12-12 同桌面加倍） */
   }
   #page-content #faculty-cards .faculty-card-wall:not(:empty) ~ .faculty-card-wall .faculty-card:nth-child(-n+4) {
     margin-top: 0;

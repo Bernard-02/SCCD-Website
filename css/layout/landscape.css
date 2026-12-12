@@ -918,7 +918,7 @@
   body .footer-privacy .footer-copyright {
     margin-top: auto;
   }
-  /* 無障礙標章 placeholder：正式標章前全域隱藏（footer.css base 已 none）；重開時 footer.css base + 此處一起改。 */
+  /* 無障礙標章 placeholder：手機＋桌面已放灰色色塊（footer.css base），矮橫向／iPad 一屏預算緊、先藏；要開拿掉這條。 */
   body .footer-a11y-badge {
     display: none;
   }
@@ -1260,7 +1260,7 @@
   #page-content #faculty-cards .faculty-card > .text-left { display: block; }
   /* 牆間距＝落點（第一張卡頂）＋旋轉角餘量 sm：header 帶不遮，點 nav 落在某類時上一類要整個出畫面（同直向 lists.css 那條） */
   #page-content #faculty-cards .faculty-card-wall:not(:empty) ~ .faculty-card-wall:not(:empty) {
-    margin-top: calc(var(--mobile-content-top) + var(--spacing-sm));
+    margin-top: calc(2 * (var(--mobile-content-top) + var(--spacing-sm)));   /* 上式的兩倍（user 2026-12-12 同桌面加倍） */
   }
   /* nav（分類鈕）fixed 進 header 帶、滿寬（同 curriculum program 列）：捲動列在 logo／mode・menu 鈕底下滑過、被它們蓋住
      （section z45 < header）；脫離 flow 後卡片從 header 帶下開始 */

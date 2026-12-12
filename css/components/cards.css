@@ -324,12 +324,12 @@
     #faculty-cards .faculty-card:nth-child(-n+4) {
       margin-top: 0;
     }
-    /* 牆與牆之間＝兩倍行距（行距公式吃牆寬 100cqw，牆自己的 margin 讀不到 → 掛在後面牆的首列卡片上） */
+    /* 牆與牆之間＝四倍行距（user 2026-12-12 由兩倍再加倍；行距公式吃牆寬 100cqw，牆自己的 margin 讀不到 → 掛在後面牆的首列卡片上） */
     #faculty-cards .faculty-card-wall:not(:empty) ~ .faculty-card-wall:not(:empty) {
       margin-top: 0;
     }
     #faculty-cards .faculty-card-wall:not(:empty) ~ .faculty-card-wall .faculty-card:nth-child(-n+4) {
-      margin-top: calc(3 * max(clamp(var(--spacing-lg), 3.5vw, 5rem), (100cqw - 4 * 15.625rem) / 3));
+      margin-top: calc(6 * max(clamp(var(--spacing-lg), 3.5vw, 5rem), (100cqw - 4 * 15.625rem) / 3));
     }
     #faculty-cards .faculty-card > .text-left {
       display: contents;

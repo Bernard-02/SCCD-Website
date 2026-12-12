@@ -217,9 +217,9 @@
     #courses-content-section.has-shared-cover .courses-panel .courses-grid-row-cover {
       visibility: hidden;
     }
-    /* 各段表頭隱形了＝沒有上補丁要讓位（下方 216 的理由不在）；隱形表頭本身已佔一條空帶 → 段距收回 2xl */
+    /* 各段表頭隱形了＝沒有上補丁要讓位（下方 216 的理由不在）；隱形表頭本身已佔一條空帶 → 段距收回 4xl（user 2026-12-12 由 2xl 加倍） */
     #courses-content-section.has-shared-cover .courses-panel:not(.hidden) ~ .courses-panel:not(.hidden) {
-      margin-top: var(--spacing-2xl);
+      margin-top: var(--spacing-4xl);
     }
   }
 
@@ -543,7 +543,8 @@
       scroll-margin-top: var(--mobile-content-top);
       scroll-margin-bottom: var(--courses-m-bottom-pad);
     }
-    #courses-content-section .courses-panel:not(.hidden) ~ .courses-panel:not(.hidden) { margin-top: calc(var(--mobile-content-top) + 2 * var(--spacing-sm)); }
+    /* program 之間＝上式的兩倍（user 2026-12-12 同桌面加倍；年級之間不動） */
+    #courses-content-section .courses-panel:not(.hidden) ~ .courses-panel:not(.hidden) { margin-top: calc(2 * (var(--mobile-content-top) + 2 * var(--spacing-sm))); }
     /* 浮在課程卡上 → inactive 要墊底（桌面透明是因為在 nav 欄白底上）；＝inactive 鈕底色（三 mode 都是 theme-bg），
        active／hover 的 JS inline 與 color.css !important 照贏 */
     #courses-content-section .courses-bfa-label { position: static; background: var(--theme-bg); }

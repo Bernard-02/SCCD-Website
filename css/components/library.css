@@ -112,6 +112,12 @@
   gap: var(--spacing-sm) !important;
 }
 .lib-cat-col [id$="cat-filter"]::-webkit-scrollbar { display: none; }
+/* awards 國家選項框最多露 4 顆（＝documents 4 個分類的高，user 2026-12-12「比例比照 documents」）、其餘 chevron 翻；年份吃剩下的。
+   一顆＝英中兩行（下方 button 的 line-height 1.2＋gap 2px） */
+.lib-cat-col #library-awards-cat-filter {
+  font-size: var(--font-size-xs);
+  max-height: calc(4 * (2.4em + 2px) + 3 * var(--spacing-sm));
+}
 /* 捲動尾端 sentinel 也是 flex item → 抵銷它前面那格 gap，免捲到底多出一段空白 */
 .lib-cat-col [id$="cat-filter"] > .year-more-end { flex: none; margin-top: calc(-1 * var(--spacing-sm) - 1px); }   /* −1px＝連自己 1px 高也抵掉，框底＝最後選項底（reset 間距才剛好＝選項 gap） */
 /* 選項英中兩行（同手機 chip）；英文最多兩行、超過截斷 */
