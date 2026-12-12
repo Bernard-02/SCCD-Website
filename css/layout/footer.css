@@ -137,20 +137,16 @@
     line-height: var(--line-height-s);
   }
 
-  /* 無障礙標章 placeholder（88×31＝標章規格）：正式標章拿到前先隱藏；拿到後換成 <a><img></a> 並改回 display:block（landscape.css 也要開）。
-     桌面覆蓋卡整張進退場、線性版由 MOBILE_BLOCK_SELECTOR 帶。 */
+  /* 無障礙標章 placeholder（88×31＝標章規格）：正式標章拿到前先放灰色色塊（user 2026-12-12，手機＋桌面；矮橫向／iPad 仍由 landscape.css 藏）。
+     中灰在三 mode 的 footer 底都看得到。拿到標章後換成 <a><img></a>。桌面覆蓋卡整張進退場、線性版由 MOBILE_BLOCK_SELECTOR 帶。 */
   .footer-a11y-badge {
-    display: none;
     width: 88px;
     height: 31px;
-    border: 1px dashed var(--footer-fg, var(--color-white));
+    background: var(--gray-5);
     /* 標章是無 line-height 的裸框：只隔 gap-xs 時看起來比連結↔連結（多了行高 leading）窄 → 補 margin-top 對齊視覺間距。 */
     margin-top: var(--spacing-xs);
   }
-  /* legal↔copyright＝md（gap-xs 8 + sm 16 = 24，同 Office Hours↔legal；user 2026-11-04）。桌面／矮橫向另覆寫成 margin-top:auto＝實際只剩直向手機吃這條。 */
-  .footer-copyright {
-    margin-top: var(--spacing-sm);
-  }
+  /* 標章↔copyright 只吃容器 gap-xs、copyright 不另加 margin（user 2026-12-12）；矮橫向另寫在 landscape.css */
 
   /* <1024 共用（手機＋768–1023）：右側都是線性堆疊（散佈只在 ≥1024），故這些非散佈樣式套到 1023。
      ⚠️ logo 貼頂 margin（上方 max-width:767 那條）不在此列——那是 logo 疊最上的全手機專屬。 */
@@ -326,8 +322,8 @@
      溢出靠 base overflow-x:auto 觸控原生 pan；群組顯隱走 JS applyGroupVisibility。 */
   @media (max-width: 767px) and (orientation: portrait) {
     /* portrait 限定：橫向寬也可能 <768，那歸矮橫向 gate／landscape.css 管，這段不該漏過去。 */
-    /* 間距一律 md：卡間、Office Hours（資訊區底）↔legal 同距（user 2026-11-04） */
-    .footer-right { gap: var(--spacing-md); }
+    /* 卡間 md；Office Hours（資訊區底）↔legal＝md 兩倍（user 2026-12-12，原 11-04 同距 md；手機 xl 只有 32 所以不用 token） */
+    .footer-right { gap: calc(var(--spacing-md) * 2); }
     .footer-random { gap: var(--spacing-md); }
     .footer-random > .footer-tabs {
       display: flex;
@@ -554,9 +550,10 @@
     .footer-privacy > div {
       height: 100%;
     }
-    /* :is 涵蓋已包/未包兩態：離頁退場 setupClipReveal 會把 copyright 包進 .clip-reveal-wrapper，
-     * flex item 變成 wrapper → 只寫在 copyright 上的 margin-top:auto 失效、copyright 跳到連結正下方 */
-    .footer-privacy > div > :is(.footer-copyright, .clip-reveal-wrapper:has(> .footer-copyright)) {
+    /* 無障礙標章＋copyright 一起貼底（user 2026-12-12）＝auto 推的是標章、copyright 吃 base margin 跟在下面。
+     * :is 涵蓋已包/未包兩態：離頁退場 setupClipReveal 會把它包進 .clip-reveal-wrapper，
+     * flex item 變成 wrapper → 只寫在元素上的 margin-top:auto 失效、跳到連結正下方 */
+    .footer-privacy > div > :is(.footer-a11y-badge, .clip-reveal-wrapper:has(> .footer-a11y-badge)) {
       margin-top: auto;
     }
 
