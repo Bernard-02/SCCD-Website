@@ -13,7 +13,7 @@ const CHOICES = [
   'header', 'about', 'about programs tree', 'about programs detail', 'about works',
   'curriculum programs', 'faculty programs', 'faculty types',
   'activities', 'activities exhibitions', 'activities visits', 'admissions',
-  'library', 'atlas', 'atlas alumni', 'alumni', 'index', 'common', 'footer', '404',];
+  'library', 'atlas', 'atlas alumni', 'alumni', 'index', 'common', 'footer', 'links', '404',];
 
 // key → 資料夾
 function catOf(k) {
@@ -21,6 +21,7 @@ function catOf(k) {
   if (k === 'curriculum.group.bfa' || k.startsWith('curriculum.program.')) return 'curriculum programs';
   if (k === 'about.group.bfa' || k.startsWith('about.program.')) return 'about programs detail';
   if (['nav.support', 'nav.regulations', 'nav.sitemap'].includes(k)) return 'footer';   // footer 法務連結三頁
+  if (['nav.links', 'nav.student-links'].includes(k)) return 'links';                     // 連結頁兩版的分頁標題
   if (k.startsWith('nav.')) return 'header';
   if (k.startsWith('about.')) return 'about';
   if (k.startsWith('faculty.dept.')) return 'faculty programs';

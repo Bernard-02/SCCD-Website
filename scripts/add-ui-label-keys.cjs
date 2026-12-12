@@ -23,8 +23,10 @@ const api = async (path, opts = {}) => {
 
 // ponytail: 只複製 categorize-ui-labels.cjs 裡會用到的幾條；新 prefix 到那邊補完再同步這裡
 const FOOTER_NAV = ['nav.support', 'nav.regulations', 'nav.sitemap']; // footer 法務連結那三頁（分頁標題＋連結字）
+const LINKS_NAV = ['nav.links', 'nav.student-links'];                 // 連結頁兩版（只當分頁標題；選單裡沒有這兩頁）
 function groupOf(k) {
   if (FOOTER_NAV.includes(k)) return 'footer';
+  if (LINKS_NAV.includes(k)) return 'links';
   if (k.startsWith('nav.')) return 'header';
   if (k === 'curriculum.group.bfa' || k.startsWith('curriculum.program.')) return 'curriculum programs';
   if (k === 'about.group.bfa' || k.startsWith('about.program.')) return 'about programs detail';

@@ -25,6 +25,8 @@
     { "key": "nav.support",     "en": "Donate",               "zh": "捐贈" },
     { "key": "nav.regulations", "en": "Regulations & Policies", "zh": "規章與政策" },
     { "key": "nav.sitemap",     "en": "Site Map",             "zh": "網站導覽" },
+    { "key": "nav.links",         "en": "Links",         "zh": "連結" },
+    { "key": "nav.student-links", "en": "Student Links", "zh": "學生連結" },
 
     { "key": "about.vision",     "en": "Vision",    "zh": "理念" },
     { "key": "about.structure",  "en": "Structure", "zh": "架構" },
