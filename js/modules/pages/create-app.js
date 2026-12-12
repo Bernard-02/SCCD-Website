@@ -29,7 +29,7 @@ import {
 import { registerPageExit } from '../ui/page-exit.js';
 import { setupClipReveal, clipRevealIconSwap, randomCardTilt, revealHidden } from '../ui/scroll-animate.js';
 import { killGenerateLogoTimeline, GEN_LOGO_LAYOUT, animateHeaderModeBtnShow } from '../../header.js';
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, durFor, revealDur } from '../ui/motion.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { sitePath } from '../ui/site-base.js';
 import { hugWidestLine } from './hero-animation.js';
@@ -79,7 +79,7 @@ window.sccdPlayLandscapeHintEnter = () => {
   const dirs = parts.map(() => revealHidden());
   // y:0 蓋掉 GSAP 從 CSS 出生藏態解析到的 px 位移（同 atlas）
   gsap.fromTo(parts, { xPercent: i => dirs[i].xPercent, yPercent: i => dirs[i].yPercent, x: 0, y: 0 },
-    { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, stagger: 0.05, overwrite: true });
+    { xPercent: 0, yPercent: 0, duration: (/** @type {number} */ i) => revealDur(parts[i], dirs[i]), ease: EASE.enter, stagger: 0.05, overwrite: true });
 };
 
 // ── 桌面 control bar 進退場共用 ──
@@ -235,7 +235,7 @@ function playLogoEntrance(mobile = false) {
     box.style.clipPath = `inset(${r.top - PAD}px ${W - r.left - r.width - PAD}px ${H - r.top - r.height - PAD}px ${r.left - PAD}px)`;
     const { xPercent, yPercent } = revealHidden();
     tween = gsap.fromTo(cv, { x: xPercent / 100 * (r.width + 2 * PAD), y: yPercent / 100 * (r.height + 2 * PAD) },
-      { x: 0, y: 0, duration: DUR.reveal, ease: EASE.enter, onComplete: finish });
+      { x: 0, y: 0, duration: durFor(xPercent ? r.width + 2 * PAD : r.height + 2 * PAD, !!xPercent), ease: EASE.enter, onComplete: finish });
   };
   raf = requestAnimationFrame(start);
 }

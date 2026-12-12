@@ -5,7 +5,7 @@
 
 import { initMobileMenu, closeMobileMenu, isMenuBtnBack } from './mobile-menu.js';
 import { getHeaderTargets } from './modules/lightbox/lightbox-shell.js';
-import { DUR, EASE } from './modules/ui/motion.js';
+import { DUR, EASE, revealDur } from './modules/ui/motion.js';
 import { prefersReducedMotion } from './modules/ui/reduce-motion.js';
 import { sitePath } from './modules/ui/site-base.js';
 import { bindArrowSpin, randomSpinAngle } from './modules/ui/arrow-spin.js';
@@ -380,7 +380,8 @@ function settleIndCard() {
   _indShown = true;
   if (typeof gsap === 'undefined') return;
   if (prefersReducedMotion()) { gsap.set(card, { clearProps: 'transform' }); return; }
-  gsap.fromTo(card, indRandomDir(), { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, overwrite: true, clearProps: 'transform' });
+  const from = indRandomDir();
+  gsap.fromTo(card, from, { xPercent: 0, yPercent: 0, duration: revealDur(card, from), ease: EASE.enter, overwrite: true, clearProps: 'transform' });
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('scroll', () => {
@@ -427,6 +428,19 @@ export function playHeaderBarsEntrance() {
   footerHideBars({ duration: 0 });
   footerShowBars({ duration: DUR.medium, ease: EASE.enter });
 }
+// 進出連結頁（user 2026-12-12）：兩邊 header 那列不同（連結頁沒 menu 鈕、桌面也是手機那列）→ 鈕跟頁面同拍退場
+// （同離頁頁卡 DUR.base＋EASE.exit）；logo 不動（user 同日）。桌面接整頁載入＝新頁 prepare／playHeaderEntrance 自己進場；手機 SPA 換完叫下面那支
+export function playHeaderChromeExit() {
+  if (typeof gsap === 'undefined' || prefersReducedMotion()) return Promise.resolve();
+  footerHideBars({ duration: DUR.base, ease: EASE.exit });
+  return new Promise(r => setTimeout(r, DUR.base * 1000));
+}
+// 換完頁（連結頁的 class 已換）：這頁才有的鈕（menu）先藏進遮罩，整排同離開 404 的時長曲線進場
+export function playHeaderChromeEntrance() {
+  if (typeof gsap === 'undefined' || prefersReducedMotion()) return;
+  footerHideBars({ duration: 0 });
+  footerShowBars({ duration: DUR.medium, ease: EASE.enter });
+}
 export function showHeaderChromeForStandby() {
   footerShowBars();
   footerShowLogo();
@@ -434,7 +448,7 @@ export function showHeaderChromeForStandby() {
   if (!_indCardExited || !indCard) return;
   _indCardExited = false;
   const dir = IND_REVEAL_DIRS[Math.floor(Math.random() * IND_REVEAL_DIRS.length)];
-  gsap.fromTo(indCard, dir, { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, overwrite: true, clearProps: 'transform' });
+  gsap.fromTo(indCard, dir, { xPercent: 0, yPercent: 0, duration: revealDur(indCard, dir), ease: EASE.enter, overwrite: true, clearProps: 'transform' });
 }
 if (typeof window !== 'undefined') {
   // slide-in/lightbox 開關時，header bars（桌面 [data-bar]/#mode-btn＋手機兩顆 .mobile-header-btn）皆改用
@@ -995,7 +1009,7 @@ export function updateNavActive(page) {
     _indShown = true;
     const r = /** @type {HTMLElement} */ (indCard.parentElement).getBoundingClientRect();   // 量遮罩：卡本身此刻帶 indDir 偏移
     if (r.bottom > 0 && r.top < window.innerHeight) {
-      gsap.fromTo(indCard, indDir, { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, overwrite: true, clearProps: 'transform' });
+      gsap.fromTo(indCard, indDir, { xPercent: 0, yPercent: 0, duration: revealDur(indCard, indDir), ease: EASE.enter, overwrite: true, clearProps: 'transform' });
     } else {
       gsap.set(indCard, { clearProps: 'transform' });
     }

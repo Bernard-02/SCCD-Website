@@ -20,7 +20,7 @@ import { applyMarqueeOverflow, bindMarqueeReturn } from '../ui/marquee-overflow.
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { createDeskCard, createSlideInEntrance } from '../ui/desk-card.js';
-import { openSlideInBg, closeSlideInBg, SLIDE_IN_ARRIVE } from '../ui/slide-in-bg-sync.js';
+import { openSlideInBg, closeSlideInBg, slideInContentAt } from '../ui/slide-in-bg-sync.js';
 import { setActiveNavBtn, bindNavBtnSpin, bindNavBtnHover, bindMobileBottomBar } from '../ui/section-switch-helpers.js';
 import { loadCourses } from './courses-source.js';
 import { bindArrowSpin } from '../ui/arrow-spin.js';
@@ -365,7 +365,7 @@ function openCourseSlideIn(card, onOpened) {
   // panel 已被擲到四向藏位 → 視窗底換算成 panel 座標再比（直接比 innerHeight＝藏在下方那次全被濾掉、整張不進場；同 faculty mobileBlocks）
   const bottom = window.innerHeight + panel.getBoundingClientRect().top;
   const inView = (els) => els.filter(el => el && el.getBoundingClientRect().top < bottom);
-  getEntrance(panel).play(card.dataset.slug || titleEn, [inView([enT, zhT]), inView([enD, zhD])], SLIDE_IN_ARRIVE,
+  getEntrance(panel).play(card.dataset.slug || titleEn, [inView([enT, zhT]), inView([enD, zhD])], slideInContentAt(),
     el => el === enT || el === zhT);
   if (tl) tl.eventCallback('onComplete', onOpened || null);
   else onOpened?.();

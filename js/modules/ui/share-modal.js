@@ -8,8 +8,8 @@
  */
 
 import { enterLightboxMode, exitLightboxMode } from './../lightbox/lightbox-shell.js';
-import { DUR, EASE } from './motion.js';
-import { ensureCardMask, revealHidden, randomRevealDir, navChipHidden, navChipTween, pickNavDir, NAV_CHIP_SHOWN } from './scroll-animate.js';
+import { DUR, EASE, MOTION, revealDur } from './motion.js';
+import { ensureCardMask, revealHidden, randomRevealDir, navChipHidden, navChipTween, navChipDur, pickNavDir, NAV_CHIP_SHOWN } from './scroll-animate.js';
 import { bindArrowSpin } from './arrow-spin.js';
 import { registerPageExit } from './page-exit.js';
 import { currentPage, tabSlug } from '../../config/slugs.js';
@@ -211,9 +211,10 @@ function openShareLightbox(url, cardBg, backBg) {
     ui.forEach((el, i) => Object.assign(el.style, hidden[i]));
     const tl = gsap.timeline();
     const live = [];
+    const cardFrom = revealHidden(revealDir);
     tl.fromTo(card,
-      revealHidden(revealDir),
-      { xPercent: 0, yPercent: 0, duration: DUR.slow, ease: EASE.enter, overwrite: true }
+      cardFrom,
+      { xPercent: 0, yPercent: 0, duration: revealDur(card, cardFrom), ease: EASE.enter, overwrite: true }
     );
     // 卡片落定 → 角上返回鍵＋卡內 UI 同拍 clip-reveal（時長同 lightbox 底部 UI）。返回鍵每次開重抽微傾角＋隨機四向；
     // fromTo 兩軸都寫＝洗掉上次退場殘留的另一軸
@@ -222,10 +223,10 @@ function openShareLightbox(url, cardBg, backBg) {
     backDir = randomRevealDir();
     tl.fromTo('#share-back-inner',
       revealHidden(backDir),
-      { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, overwrite: true }
+      { xPercent: 0, yPercent: 0, duration: MOTION.MIN, ease: EASE.enter, overwrite: true }
     );
     tl.call(() => ui.forEach((el, i) => live.push(navChipTween(el, hidden[i], NAV_CHIP_SHOWN,
-      { duration: DUR.reveal, ease: EASE.enter, onComplete: () => { el.style.translate = ''; el.style.clipPath = ''; } }))), undefined, '<');
+      { duration: navChipDur(hidden[i]), ease: EASE.enter, onComplete: () => { el.style.translate = ''; el.style.clipPath = ''; } }))), undefined, '<');
     entrance = { kill: () => { tl.kill(); live.forEach(t => t.kill()); } };
   }
 

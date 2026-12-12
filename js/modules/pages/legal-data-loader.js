@@ -19,7 +19,7 @@ import { initListAccordion, refreshStickyPinObservers } from '../accordions/list
 import { revealRows, hideRow, coverZebra, uncoverZebra } from '../ui/list-row-reveal.js';  // rows 進場（CSS transition，同 activities）；hideRow＝per-item 翻上；cover/uncoverZebra＝sitemap 斑馬帶長底色
 import { playAdmissionPanelExit, collapseOpenAccordionsInPanel } from './admission-data-loader.js';  // 離頁退場整套沿用 activities（先收 accordion → zebra clip 收 + rows 滑出）
 import { loadUiLabels, applyUiLabels } from '../ui/ui-labels.js';  // sitemap 卡片名稱吃 ui_labels（後台改 nav 名稱如 Atlas→World 同步跟上）
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, MOTION } from '../ui/motion.js';
 import { applyMarqueeOverflow, bindMarqueeReturn } from '../ui/marquee-overflow.js';  // reg 列英中單行過長 marquee（桌面 hover 回彈）
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { sitePath } from '../ui/site-base.js';
@@ -169,7 +169,7 @@ function mountZebra(contentEl, html) {
   void contentEl.offsetHeight;  // 隱藏態 commit（painted，含剛翻上的 -110%）才會 transition 而非 snap
   // 進場＝activities reveal-IO 那套（activities-data-loader revealIo body）：zebra 底 clip 揭（跟該筆文字同向）
   // （DUR.base ease-out、item 間 0.16s cascade、揭完 transitionend 清 inline→sticky/負 margin 不受 clip 影響）
-  // ＋ title rows 同拍 revealRows（DUR.reveal、stagger 0.12）＝底色先到位、title 隨後滑入。
+  // ＋ title rows 同拍 revealRows（MOTION.MIN、stagger 0.12）＝底色先到位、title 隨後滑入。
   if (!prefersReducedMotion()) {
     items.forEach((it, i) => {
       it.style.transition = `clip-path ${DUR.base}s ease-out ${(i * 0.16).toFixed(2)}s`;
@@ -186,7 +186,7 @@ function mountZebra(contentEl, html) {
   }
   // 全部 title rows 揭完（onDone）才依序自動展開——全部打開（user 2026-10-27；10-03～10-26 只開第一個）
   const gen = autoOpenGen;
-  revealRows(rows, { dur: DUR.reveal, stagger: 0.12, onDone: () => autoOpenZebra(items, gen) });
+  revealRows(rows, { dur: MOTION.MIN, stagger: 0.12, onDone: () => autoOpenZebra(items, gen) });
   // 離頁退場＝activities 同一套（admission-data-loader）：先收展開的 accordion → zebra 底 clip 收回 + rows 滑出。
   // legal 預設全開、收完整份只剩幾列標題 → 捲著的時候內容一變矮，瀏覽器就把捲動位置往回夾，上面那幾列（別的顏色）
   // 在收合最後幾格衝進畫面＝「收起的動畫閃一下」（user 2026-11-16）。收之前先把內容區的高釘住：捲動位置不動、

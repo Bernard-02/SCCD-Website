@@ -30,6 +30,34 @@ export const DUR = {
   reveal: durFromCss('--dur-reveal', 1.0),  // 招牌 clip-reveal 進場 + 大型 fly-in / idle standby（原 reveal 0.9 + dramatic 1.1 合併 1.0s）
 };
 
+// 大小不一的東西（色卡／區塊／展開的內容）進場＝全站同一個速度＝hero 大圖的速度（user 2026-12-12「以這個 1s 跟大小去計算速度」）：
+//   hero 圖在 1440×900 是 1256×707、四向隨機滑入、一律 DUR.reveal → 上下 707px/秒、左右 1256px/秒（它本來就是兩個速度）。
+//   時長＝要走的距離 ÷ 速度，夾在 MIN～MAX：MIN＝小東西不要一閃就到；MAX＝DUR.reveal＝比 hero 圖大的也不比它久。
+//   距離只算看得到的範圍（超出視窗／框的部分 caller 先扣掉，不陪它跑）。
+//   依序進場＝下一個在前一個跑到 CHAIN（power3.out 跑 40%＝到位約八成）時起跑，不等收尾。曲線 EASE.enter。
+//   user 同日選「同一個速度推到全站」：進場一律走這條（標題／文字列／chip 這類小東西幾乎都落在 MIN；清單列一定矮＝直接寫 MOTION.MIN）。
+//   DUR.* 留給退場、hover、位移、換張。CSS 用不到（要先知道距離）＝數字只放這裡。
+//   同日較早兩版都撤了：純固定速度 500px/秒、沒上限（比 hero 慢三到六成＝大的拖很久）、(距離÷500)^0.5 夾 0.5～1.5（色卡 1.2～1.4s「沒有 hero 利落」）
+//   MIN 0.6＝user 同日在 curriculum 看過 0.5（嫌快）、0.7 之後定的，「以這個速度去調整全局」
+//   SPEED_X 原本照 hero 是 1256（比上下快 1.78 倍）；user 同日「左右的速度是不是不一樣？感覺可以慢一點」→ 拉成跟上下一樣。
+//   兩個數字都留著＝之後要再分開調只改這裡（hero 大圖左右進照算會超過 MAX、被夾在 1s＝沒變）
+export const MOTION = Object.freeze({ SPEED_Y: 707, SPEED_X: 707, MIN: 0.6, MAX: DUR.reveal, CHAIN: 0.4 });
+/**
+ * @param {number} px 要走的距離（看得到的部分）
+ * @param {boolean} [horizontal] 左右向進場（走寬）；預設上下（走高）
+ */
+export const durFor = (px, horizontal) => Math.min(MOTION.MAX, Math.max(MOTION.MIN, px / (horizontal ? MOTION.SPEED_X : MOTION.SPEED_Y)));
+/**
+ * 元素這次進場的時長：藏在左右（xPercent≠0）＝走自己的寬、上下＝走自己的高。
+ * @param {Element} el
+ * @param {{ xPercent?: number }} [from] 藏起那一態；沒給＝讀元素當下的 xPercent（要在藏好之後叫）
+ */
+export const revealDur = (el, from) => {
+  const horiz = !!(from ? from.xPercent : gsap.getProperty(el, 'xPercent'));
+  const box = /** @type {HTMLElement} */ (el);
+  return durFor(horiz ? box.offsetWidth : box.offsetHeight, horiz);
+};
+
 export const EASE = {
   enter:     'power3.out',   // 進場 / reveal（大、招牌）
   enterSoft: 'power2.out',   // 小進場 / 卡片位移 / hover-in

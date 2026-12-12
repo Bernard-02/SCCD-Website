@@ -1,4 +1,4 @@
-import { DUR, EASE } from './motion.js';
+import { DUR, EASE, MOTION, durFor, revealDur } from './motion.js';
 import { prefersReducedMotion } from './reduce-motion.js';
 /**
  * Scroll Animate Module
@@ -187,6 +187,7 @@ export function fitCardToText(box) {
 // 觸發 clip reveal 動畫（assumes setupClipReveal 已執行）
 // 用於 ScrollTrigger.create 的 onEnter，或非 ScrollTrigger 立即播放
 // stagger 可覆寫：預設用 grid-auto-y（卡片牆用）；要嚴格 DOM 順序「依序進場」(title→副標→內文) 傳 { each: 0.12 } 線性
+// 每個元素的時長照自己這次要滑的距離（motion.js revealDur＝全站同一個速度；user 2026-12-12，原一律 DUR.reveal）
 /**
  * @param {Iterable<Element>} elements
  * @param {{ onComplete?: (() => void)|null, stagger?: any, clear?: boolean }} [opts]
@@ -204,10 +205,12 @@ export function playClipReveal(elements, { onComplete = null, stagger, clear = t
     if (onComplete) onComplete();
     return;
   }
+  // 先讀完再交給 GSAP 寫（左右藏＝走寬、上下藏＝走高）
+  const durs = items.map(el => revealDur(el));
   gsap.to(items, {
     xPercent: 0,   // fourWay 藏在左右的那些；只藏上下的 0→0 無感
     yPercent: 0,
-    duration: DUR.reveal,
+    duration: (/** @type {number} */ i) => durs[i],
     stagger: stagger || { each: 0.12, grid: 'auto', axis: 'y' },
     ease: EASE.enter,
     overwrite: true,
@@ -349,6 +352,12 @@ export function navChipHidden(el, dir = 'bottom') {
   return { clipPath: d.clip, translate: `${tx}px ${ty}px` };
 }
 
+// navChipHidden 那一態離定位多遠 → 進場時長（motion.js durFor＝全站同一個速度；有轉角的元素位移是斜的＝看哪一軸大）
+export function navChipDur(hidden) {
+  const [tx, ty] = hidden.translate.match(/-?[\d.]+/g).map(Number);
+  return durFor(Math.hypot(tx, ty), Math.abs(tx) > Math.abs(ty));
+}
+
 // navChipHidden ↔ NAV_CHIP_SHOWN 補間：不讓 GSAP parse translate／inset 字串——旋轉元素上偶發把 translate 起點誤放大 ~10 倍
 // ＝clip 照常收完、卡片卻還在遠處飛＝露在自己 box 外（resources 卡 user 2026-10-26 回報；memory reference_gsap_translate_fromto_misparse_flight）。
 // 改 tween 數字 proxy、逐幀自組字串。from/to 必須是顯式全值（navChipHidden／NAV_CHIP_SHOWN），別從 el.style 讀回（正規化縮寫）。
@@ -420,10 +429,11 @@ export function playClipPathExit(elements, { stagger = 0.04, fromEnd = true, dur
 //   同一排：先後隨機、每次重抽，圖跑到一半（ADVANCE）下一張的圖起跑
 //   排與排：由上往下，上一排最後一張整張播完＋ROW_GAP 才換排
 //   ⚠️ TEXT_OFFSET 必須 ≥ ADVANCE，否則文字會搶在「下一張的圖出現」之前
-const SEQ_IMG = 0.8;   // user 2026-06-09 拍板：1.0 太慢、0.6 太快（非 palette token 故字面值）
+// 卡片的圖跟文字都小＝全站速度規則的下限（user 2026-12-12「同一個速度推到全站」；原 0.8＝2026-06-09 拍板「1.0 太慢、0.6 太快」）
+const SEQ_IMG = MOTION.MIN;
 export const CARD_SEQ = Object.freeze({
   IMG_DUR: SEQ_IMG,
-  TEXT_DUR: DUR.medium,
+  TEXT_DUR: MOTION.MIN,
   ADVANCE: SEQ_IMG / 2,
   TEXT_OFFSET: SEQ_IMG / 2 + 0.1,
   TEXT_STEP: 0.1,

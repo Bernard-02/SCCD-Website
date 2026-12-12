@@ -19,7 +19,7 @@ import { exitRows } from '../ui/list-row-reveal.js';
 // library-viewer（45KB）改動態載入（見 initAlumni 內）：靜態 import 會讓全站每頁都揹它
 import { registerPageExit } from '../ui/page-exit.js';
 import { registerPageCleanup } from '../ui/page-cleanup.js';
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, MOTION, revealDur } from '../ui/motion.js';
 import { sitePath } from '../ui/site-base.js';
 import { escapeHtml } from '../ui/escape-html.js';
 
@@ -140,9 +140,12 @@ function playMemberCards(cards) {
     const imgWrapper = card.querySelector('.faculty-card-image-wrapper');
     const name  = card.querySelector('.faculty-card-name');
     const title = card.querySelector('.faculty-card-title');
-    if (imgWrapper) gsap.to(imgWrapper, { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, delay: t, clearProps: 'transform' });
-    if (name)  gsap.to(name,  { xPercent: 0, yPercent: 0, duration: DUR.slow, ease: EASE.enter, delay: t + 0.4, clearProps: 'transform' });
-    if (title) gsap.to(title, { xPercent: 0, yPercent: 0, duration: DUR.slow, ease: EASE.enter, delay: t + 0.5, clearProps: 'transform' });
+    // 時長＝全站速度規則（motion.js revealDur）；名字在圖跑到 MOTION.CHAIN 時進、職稱再晚 0.1
+    const imgDur = imgWrapper ? revealDur(imgWrapper) : MOTION.MIN;
+    const textAt = t + imgDur * MOTION.CHAIN;
+    if (imgWrapper) gsap.to(imgWrapper, { xPercent: 0, yPercent: 0, duration: imgDur, ease: EASE.enter, delay: t, clearProps: 'transform' });
+    if (name)  gsap.to(name,  { xPercent: 0, yPercent: 0, duration: revealDur(name), ease: EASE.enter, delay: textAt, clearProps: 'transform' });
+    if (title) gsap.to(title, { xPercent: 0, yPercent: 0, duration: revealDur(title), ease: EASE.enter, delay: textAt + 0.1, clearProps: 'transform' });
   });
 }
 

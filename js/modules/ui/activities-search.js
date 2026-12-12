@@ -6,7 +6,7 @@
 import { hideRows, flipTitleRows, revealRows, snapRowsShown, clearZebraCover } from './list-row-reveal.js';
 import { setupClipReveal } from './scroll-animate.js';
 import { isAccordionBusy } from '../accordions/list-accordion.js';
-import { DUR } from './motion.js';
+import { DUR, MOTION } from './motion.js';
 
 // lazy 清單：搜尋前把所有 item 建出來（否則只搜得到已渲染的首批＋捲過的）＝search「無結果」根因。
 // _lazyRenderAll 由 activities-data-loader lazy 容器暴露、idempotent；建完清 originalOrders 讓下面重新捕捉完整順序。
@@ -69,7 +69,7 @@ function animateMatches(panel) {
   animUnits.forEach(u => { if (u.item) flipTitleRows(u.item); });   // 標題＋副標逐筆隨機上下（同清單捲入）
   void allAnimRows[0].offsetHeight;  // ⚠️ 必要：同步區塊先藏再揭、無中間 paint 會 snap（list-row-reveal 檔頭警語）；單次 reflow commit 起點
   animUnits.forEach(u => {
-    if (u.rows.length) revealRows(u.rows, { dur: DUR.reveal, delay: u.slot * SEARCH_ITEM_STAGGER, stagger: 0.05 });
+    if (u.rows.length) revealRows(u.rows, { dur: MOTION.MIN, delay: u.slot * SEARCH_ITEM_STAGGER, stagger: 0.05 });
   });
 }
 

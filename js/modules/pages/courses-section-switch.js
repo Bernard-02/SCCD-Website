@@ -27,7 +27,7 @@ const pickCardDir = (/** @type {Element} */ el) =>
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { waitForHeroAnimDone } from './hero-animation.js';
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, MOTION, revealDur } from '../ui/motion.js';
 import { scrollWindowNoSnap, clampBelowFooter, initColSnap, whenScrollSettles } from '../ui/snap-scroll.js';
 import { readParams } from '../../config/slugs.js';
 
@@ -134,8 +134,17 @@ function armPanelReveal(panel, scroller, now, extraHeaders = []) {
   const play = () => {
     const { on, off } = now ? { on: cards, off: /** @type {Element[]} */ ([]) } : cullByViewport(cards, window.innerHeight);
     if (off.length) gsap.set(off, { clearProps: 'clipPath,translate' });
-    if (on.length) gsap.to(on, { ...NAV_CHIP_SHOWN, duration: DUR.base, ease: EASE.wipe, stagger: { amount: 0.25 }, overwrite: true, clearProps: 'clipPath,translate' });
-    if (headers.length) gsap.to(headers, { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, stagger: 0.08, overwrite: true, clearProps: 'transform' });
+    // 表頭先走、卡片在最後一個表頭跑到 MOTION.CHAIN 時才進（user 2026-12-12「先讓表頭走動畫，才讓 chip 出場」；全站接力規則，同 hero 組與組）
+    // 被共用表頭蓋住的那份年級表頭（visibility:hidden）不排進接力：原本它們排最前面＝頭 0.32s 都在播看不到的、卡片要多等
+    const HEADER_STAGGER = 0.08;
+    const shown = headers.filter(h => getComputedStyle(h).visibility !== 'hidden');
+    if (shown.length < headers.length) gsap.set(headers.filter(h => !shown.includes(h)), { clearProps: 'transform' });
+    const durs = shown.map(h => revealDur(h));
+    const cardsAt = Math.max(0, ...durs.map((d, i) => i * HEADER_STAGGER + d * MOTION.CHAIN));
+    const tl = gsap.timeline();
+    if (shown.length) tl.to(shown, { xPercent: 0, yPercent: 0, duration: (/** @type {number} */ i) => durs[i], ease: EASE.enter, stagger: HEADER_STAGGER, overwrite: true, clearProps: 'transform' }, 0);
+    // 卡片跟表頭同速同曲線（user 同日「chip 的進場應該比照表頭」；原 DUR.base＋EASE.wipe＝比表頭快、起步慢）。卡都小＝全站速度規則的下限
+    if (on.length) tl.to(on, { ...NAV_CHIP_SHOWN, duration: MOTION.MIN, ease: EASE.enter, stagger: { amount: 0.25 }, overwrite: true, clearProps: 'clipPath,translate' }, cardsAt);
   };
   let st = /** @type {any} */ (null), done = false;
   return {
@@ -503,7 +512,7 @@ export function initCoursesSectionSwitch(fromUserNav = false, unlock) {
           fill(target);
           gsap.fromTo(inners(),
             { xPercent: (i) => -dirs[i % dirs.length].xPercent, yPercent: (i) => -dirs[i % dirs.length].yPercent },
-            { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, overwrite: true, clearProps: 'transform' });
+            { xPercent: 0, yPercent: 0, duration: (/** @type {number} */ i, /** @type {Element} */ el) => revealDur(el, { xPercent: -dirs[i % dirs.length].xPercent }), ease: EASE.enter, overwrite: true, clearProps: 'transform' });
         },
       });
     };

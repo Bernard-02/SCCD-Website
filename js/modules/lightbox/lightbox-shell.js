@@ -1,5 +1,5 @@
 import { DUR, EASE } from '../ui/motion.js';
-import { navChipHidden, navChipTween, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
+import { navChipHidden, navChipTween, navChipDur, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 /**
  * Lightbox Shell（共用 utility）
@@ -405,8 +405,10 @@ export function playLightboxEntrance({ bars = [], fades = [], item = null, onIte
   // 隱藏位移在起跑當下才量：圖片可能還沒載完（0 寬＝只剩擦除）、PDF 標題位置 rAF 才定
   const tl = gsap.timeline();
   const live = [];
-  const reveal = (el, at) => tl.call(() => live.push(navChipTween(el, navChipHidden(el, pickNavDir(el)), NAV_CHIP_SHOWN,
-    { duration: DUR.reveal, ease: EASE.enter, onComplete: () => clearChip(el) })), undefined, at);
+  const reveal = (el, at) => tl.call(() => {
+    const hidden = navChipHidden(el, pickNavDir(el));
+    live.push(navChipTween(el, hidden, NAV_CHIP_SHOWN, { duration: navChipDur(hidden), ease: EASE.enter, onComplete: () => clearChip(el) }));
+  }, undefined, at);
   shown.forEach(el => reveal(el, LB_FADE));
   fades.forEach(el => { if (el) tl.to(el, { opacity: 1, duration: DUR.medium, ease: EASE.enterSoft, clearProps: 'opacity' }, LB_FADE); });
   const itemAt = LB_FADE + LB_ITEM_DELAY;

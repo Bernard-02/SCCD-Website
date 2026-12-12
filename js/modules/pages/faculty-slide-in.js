@@ -43,7 +43,7 @@ function stopFacultyImgCycle(preserveVisual = false) {
 }
 
 import { enterLightboxMode, exitLightboxMode } from '../lightbox/lightbox-shell.js';
-import { openSlideInBg, closeSlideInBg, SLIDE_IN_ARRIVE } from '../ui/slide-in-bg-sync.js';
+import { openSlideInBg, closeSlideInBg, slideInContentAt } from '../ui/slide-in-bg-sync.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { DUR, EASE } from '../ui/motion.js';
 import { escapeHtml } from '../ui/escape-html.js';
@@ -546,7 +546,7 @@ export function initFacultySlideIn() {
               openSlideInBg({ panel: slideInPanel });
               // 照片跟人名維持四向，其餘內容（職稱／標題／各列）只上下（user 2026-11-05）
               const fourWay = deskLeft();
-              entrance.play(facultyId, mobileBlocks(), SLIDE_IN_ARRIVE, el => fourWay.includes(el));
+              entrance.play(facultyId, mobileBlocks(), slideInContentAt(), el => fourWay.includes(el));
             }
           }
         });

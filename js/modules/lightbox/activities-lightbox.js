@@ -12,7 +12,7 @@ import { grabHlsFrame, isSelfHostedVideo } from '../ui/video-player.js';
 import { prepDualCopy, playCssMarquee } from '../ui/marquee-overflow.js';
 import { bindArrowSpin } from '../ui/arrow-spin.js';
 import { DUR, EASE } from '../ui/motion.js';
-import { navChipHidden, navChipTween, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
+import { navChipHidden, navChipTween, navChipDur, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 
 let lightboxEl = null;
@@ -651,8 +651,11 @@ function showItem(dur, sides) {
     const wm = wmShown() ? watermarkClipEl : null;
     if (!canAnimate()) { clearItem(el); if (wm) clearItem(wm); dropOld(); return; }
     const d = sides ? sides.enter : pickNavDir(el);
-    const reveal = (x, onComplete) => itemTweens.push(navChipTween(x, navChipHidden(x, d), NAV_CHIP_SHOWN,
-      { duration: dur, ease: EASE.enter, onComplete }));
+    // 開場（沒給 dur）＝全站速度規則照這張要走的距離算；換張的進退同長照 caller 給的
+    const reveal = (x, onComplete) => {
+      const hidden = navChipHidden(x, d);
+      itemTweens.push(navChipTween(x, hidden, NAV_CHIP_SHOWN, { duration: dur || navChipDur(hidden), ease: EASE.enter, onComplete }));
+    };
     reveal(el, () => { clearItem(el); dropOld(); itemTweens = []; });
     if (wm) reveal(wm, () => clearItem(wm));
     if (sides) [oldItem, oldWm].forEach(x => x && itemTweens.push(navChipTween(x, NAV_CHIP_SHOWN, navChipHidden(x, sides.exit),
@@ -847,7 +850,7 @@ export async function openLightbox(media, startIndex = 0, opts = {}) {
   lightboxEl.style.display = 'flex';
   // 中間 item 交給 showItem（跟換張同一套）；輪到它之前已換過張＝switchTo 已揭新的那張，這裡不再重揭
   const openItemSeq = itemSeq;
-  entranceTl = playLightboxEntrance({ bars, fades, onItem: () => { if (itemSeq === openItemSeq) showItem(DUR.reveal); } });
+  entranceTl = playLightboxEntrance({ bars, fades, onItem: () => { if (itemSeq === openItemSeq) showItem(); } });
   requestAnimationFrame(() => {
     lightboxEl.style.opacity = '1';
     // 開啟即把起始縮圖定位到中央（instant，不動畫）；renderMain 當下 lightbox 還 display:none 量不到 rect

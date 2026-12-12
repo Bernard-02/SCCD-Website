@@ -15,7 +15,7 @@
 import { applyNewsHover, removeNewsHover } from '../animations/floating-items.js';
 import { initVideoPlayer, isHlsUrl, isDirectVideoUrl } from '../ui/video-player.js';
 import { makeActivatable } from '../ui/a11y.js';
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, revealDur } from '../ui/motion.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { navigateTo } from '../../router.js';
@@ -471,9 +471,10 @@ function enterBanner(b) {
   // delay ENTER_DELAY → 等前面的 exit + 平移先進行一陣子才開始 reveal
   // 方向四向隨機、每次重抽（user 2026-11-04「news 卡片四周進場」）
   const cw = maskEmptyShareSlot(b);
+  const from = revealHidden();
   gsap.fromTo(b.row,
-    revealHidden(),
-    { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, delay: ENTER_DELAY,
+    from,
+    { xPercent: 0, yPercent: 0, duration: revealDur(b.row, from), ease: EASE.enter, delay: ENTER_DELAY,
       onComplete: () => { if (cw) cw.style.clipPath = ''; } }
   );
 }
@@ -800,7 +801,7 @@ function runMarqueeStack(stack, allItems) {
     all().forEach((b, i) => {
       const cw = maskEmptyShareSlot(b);
       gsap.to(b.row, {
-        xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, delay: i * 0.12,
+        xPercent: 0, yPercent: 0, duration: revealDur(b.row), ease: EASE.enter, delay: i * 0.12,
         onComplete: () => { if (cw) cw.style.clipPath = ''; },
       });
     });

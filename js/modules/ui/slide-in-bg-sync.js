@@ -1,4 +1,4 @@
-import { DUR, EASE } from './motion.js';
+import { DUR, EASE, MOTION, durFor } from './motion.js';
 import { revealHidden } from './scroll-animate.js';
 /**
  * Slide-in 開關 GSAP timeline 共用模組（faculty / courses；只有手機／矮橫向走這裡，真桌面是 desk-card 色卡）
@@ -15,8 +15,9 @@ import { revealHidden } from './scroll-animate.js';
  * 手機 logo 在卡片碰到 logo 那刻才 fade 成 slide-in 版、離開才換回（取代 theme-toggle 的固定延遲；見 syncLogo）。
  */
 
-// panel 滑到位的時間點＝內容首開進場的起點（desk-card createSlideInEntrance）
-export const SLIDE_IN_ARRIVE = DUR.medium;
+// 內容首開進場的起點（desk-card createSlideInEntrance）＝panel 滑到位約八成（MOTION.CHAIN）那拍、不等收尾；openSlideInBg 每次開重算
+let contentAt = DUR.medium;
+export const slideInContentAt = () => contentAt;
 
 // 卡片跟 logo 的框有交疊＝換成 slide-in 版（loadMobileLogo 依 lightbox-open／has-slide-in 挑檔）；離開＝換回。
 // mode3 手機 logo 開關不換檔（對比由 theme-toggle applyColorVars 逐幀追）
@@ -41,8 +42,12 @@ export function openSlideInBg({ panel }) {
   }
   // 收到一半又開：從當下位置回來；完全收好才抽新方向
   if (!gsap.isTweening(panel)) gsap.set(panel, { x: 0, y: 0, ...revealHidden() });
+  // 時長＝全站規則（motion.js durFor，user 2026-12-12；原 DUR.medium）：滿版 panel 這次要滑的距離（左右＝寬、上下＝高）
+  const horiz = !!gsap.getProperty(panel, 'xPercent');
+  const duration = durFor(horiz ? panel.offsetWidth : panel.offsetHeight, horiz);
+  contentAt = duration * MOTION.CHAIN;
   return gsap.timeline()
-    .to(panel, { xPercent: 0, yPercent: 0, duration: DUR.medium, ease: EASE.enter, overwrite: true, onUpdate: () => syncLogo(panel) }, 0);
+    .to(panel, { xPercent: 0, yPercent: 0, duration, ease: EASE.enter, overwrite: true, onUpdate: () => syncLogo(panel) }, 0);
 }
 
 /**

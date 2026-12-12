@@ -21,7 +21,7 @@ import { registerPageCleanup } from '../../ui/page-cleanup.js';
 import { setupClipReveal, playClipReveal, playRevealExit, tiltCardMask, revealHidden } from '../../ui/scroll-animate.js';
 import { escapeHtml } from '../../ui/escape-html.js';
 import { prefersReducedMotion } from '../../ui/reduce-motion.js';
-import { DUR, EASE } from '../../ui/motion.js';
+import { DUR, EASE, revealDur } from '../../ui/motion.js';
 import { pauseVideosOffscreen, pauseVideoEl } from '../../ui/pause-offscreen-video.js';
 
 // ── Hero 中英系名（後台 about_vision.heroNamesEn／heroNamesZh，各可多筆）：第一筆蓋 HTML 預設、其餘疊進同一格（.about-hero-stack）等輪播 ──
@@ -70,11 +70,12 @@ export function initHeroNameCycle() {
     lists.forEach((names, k) => {
       const cur = names[idx[k]];
       const nxt = names[idx[k] = (idx[k] + 1) % names.length];
+      const from = revealHidden();
       tl.to(cur, { ...revealHidden(), duration: DUR.medium, ease: EASE.exit }, 0)
         .set(cur, { visibility: 'hidden' }, DUR.medium)
         .call(() => { cur.removeAttribute('data-hero-logo'); nxt.setAttribute('data-hero-logo', ''); }, undefined, DUR.medium)
-        .fromTo(nxt, { ...revealHidden(), visibility: 'visible' },
-          { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, clearProps: 'transform' }, DUR.medium);
+        .fromTo(nxt, { ...from, visibility: 'visible' },
+          { xPercent: 0, yPercent: 0, duration: revealDur(nxt, from), ease: EASE.enter, clearProps: 'transform' }, DUR.medium);
     });
     tl.call(fitHeroNamesWidth, undefined, DUR.medium);   // 舊的都退完、新的進場前換寬（排在上面交棒之後）
   }

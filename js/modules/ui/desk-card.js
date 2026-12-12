@@ -6,15 +6,13 @@
  * 不 dim：overlay 透明留著（點卡外關卡）、html.overlay-no-dim（theme-toggle 不換白線框 logo／navigation.css mode・menu 鈕放行／
  * cursor.css 卡外一般游標）。手機／矮橫向不走色卡（caller 判 SCCDHelpers.isDesktopLayout()），內容首開進場共用檔尾 createSlideInEntrance。
  */
-import { DUR, EASE } from './motion.js';
+import { DUR, EASE, MOTION, durFor } from './motion.js';
 import { prefersReducedMotion } from './reduce-motion.js';
 import { randomRevealDir, revealHidden, navChipHidden, NAV_CHIP_SHOWN, randomCardTilt } from './scroll-animate.js';
 import { registerPageCleanup } from './page-cleanup.js';
 
 // 返回鍵 inner clip-reveal：每次開隨機四向滑入、退場沿原方向滑回。
 // 隱藏量用 revealHidden 的 ±110：±100＝內層邊緣剛好貼遮罩邊，鈕會旋轉 → 抗鋸齒留一條 1px（user 2026-10-21）
-// 類與類之間錯開（user 2026-10-20：一類同拍整批進、類內不逐列錯開）
-const BLOCK = 0.25;
 
 const nums = (s) => (String(s).match(/-?[\d.]+/g) || []).map(Number);
 // ⚠️ 退場起點從 el.style 讀回＝瀏覽器正規化過的縮寫（inset(0% 0% 0% 0%)→inset(0%)、"0px 0px"→"0px"）：
@@ -54,6 +52,22 @@ function clipSlide(tl, el, show, vars, pos) {
       el.style.clipPath = `inset(${fc.map((n, i) => (n + (tc[i] - n) * p).toFixed(3) + '%').join(' ')})`;
     },
   }, pos);
+}
+
+// 進場時長＝全站規則（motion.js durFor，user 2026-12-12）：每片照自己這次要滑的距離（左右＝寬、上下＝高），越大越久
+const enterVars = (el) => {
+  const horiz = /left|right/.test(el._clipDir);
+  return { duration: durFor(horiz ? el.offsetWidth : el.offsetHeight, horiz), ease: EASE.enter };
+};
+// 內容一類接一類：同類同拍整批進、類內不逐列錯開（user 2026-10-20）；下一類在這一類（最久那片）跑到 MOTION.CHAIN 時起跑
+// （取代固定間隔 0.25）。回傳最後一類之後的那一拍（返回鍵／scrollbar 用）
+function playBlocks(tl, blocks, at) {
+  blocks.forEach(b => {
+    let longest = 0;
+    b.forEach(el => { const v = enterVars(el); longest = Math.max(longest, v.duration); clipSlide(tl, el, true, v, at); });
+    at += longest * MOTION.CHAIN;
+  });
+  return at;
 }
 
 /**
@@ -180,7 +194,8 @@ export function createDeskCard({ panel, backBtn, getBlocks, isFourWay = () => fa
     // 同 tick（paint 前）藏好：caller 剛拿掉 invisible。同一類的文字共用一個上下方向（整批像一塊進來）
     hideNow(panel, randomRevealDir());
     seq.forEach(b => { const v = vDir(); b.forEach(el => hideNow(el, isFourWay(el) ? randomRevealDir() : v)); });
-    const enter = { duration: DUR.medium, ease: EASE.enter };
+    // 返回鍵／scrollbar 小、照規則一定落在下限
+    const small = { duration: MOTION.MIN, ease: EASE.enter };
     const all = [panel, ...seq.flat()];
     // 完成才清 clip：留著 inset(0%…) 旋轉元素邊緣會失去抗鋸齒
     tl = gsap.timeline({ onComplete: () => {
@@ -188,12 +203,14 @@ export function createDeskCard({ panel, backBtn, getBlocks, isFourWay = () => fa
       tl = null;
       onOpened?.();
     } });
-    clipSlide(tl, panel, true, enter, 0);
-    let at = DUR.medium;   // 色卡揭完才進內容（非首開 seq 空＝返回鍵緊接色卡）
-    seq.forEach(b => { b.forEach(el => clipSlide(tl, el, true, enter, at)); at += BLOCK; });
+    const panelEnter = enterVars(panel);
+    clipSlide(tl, panel, true, panelEnter, 0);
+    // 內容在色卡到位約八成（MOTION.CHAIN）就進、不等收尾（user 2026-12-12「還是很慢、沒有像 hero」：等色卡跑完＝它 0.4s 看起來就到了、
+    // 之後空卡停半秒；hero 的字卡跟大圖同時起跑）。取代 10-20「色卡揭完才進內容」。非首開 seq 空＝返回鍵也在這拍
+    const at = playBlocks(tl, seq, panelEnter.duration * MOTION.CHAIN);
     // 返回鍵與 scrollbar 同拍最後進（scrollbar 等內容進完才現，user 2026-10-20）
-    if (bi) tl.fromTo(bi, revealHidden(backDir), { xPercent: 0, yPercent: 0, ...enter, clearProps: 'transform' }, at);
-    if (thumbInner && firstOpen) tl.to(thumbInner, { xPercent: 0, yPercent: 0, ...enter }, at);
+    if (bi) tl.fromTo(bi, revealHidden(backDir), { xPercent: 0, yPercent: 0, ...small, clearProps: 'transform' }, at);
+    if (thumbInner && firstOpen) tl.to(thumbInner, { xPercent: 0, yPercent: 0, ...small }, at);
   }
 
   /** @param {() => void} [onDone] 收完（caller 藏 slide-in、清底色、還焦點） */
@@ -244,9 +261,8 @@ export function createSlideInEntrance() {
     entered.add(id);
     if (!firstOpen || typeof gsap === 'undefined' || prefersReducedMotion()) return;
     blocks.forEach(b => { const v = vDir(); b.forEach(el => hideNow(el, isFourWay(el) ? randomRevealDir() : v)); });
-    const enter = { duration: DUR.medium, ease: EASE.enter };
     tl = gsap.timeline({ onComplete: () => { blocks.flat().forEach(clearClip); tl = null; } });
-    blocks.forEach(b => { b.forEach(el => clipSlide(tl, el, true, enter, at)); at += BLOCK; });
+    playBlocks(tl, blocks, at);
   }
   return { play, kill };
 }

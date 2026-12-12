@@ -14,7 +14,7 @@ import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { applyMarqueeOverflow, bindMarqueeReturn, prepDualCopy, playCssMarquee } from '../ui/marquee-overflow.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, MOTION, revealDur } from '../ui/motion.js';
 import { isHlsUrl, isDirectVideoUrl } from '../ui/video-player.js';
 import { createLightboxVideo } from '../lightbox/lightbox-video.js';
 import { loadDegreeShow } from './degree-show-source.js';
@@ -307,7 +307,7 @@ export async function loadDegreeShowDetail() {
               if (ran) return;   // ScrollTrigger／IO 保險兩路都會叫
               ran = true;
               gsap.set(kvImg, { ...dir, autoAlpha: 1 });   // 此刻圖已有尺寸 → ±110 解析成真實位移
-              gsap.to(kvImg, { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, overwrite: true, clearProps: 'transform' });
+              gsap.to(kvImg, { xPercent: 0, yPercent: 0, duration: revealDur(kvImg), ease: EASE.enter, overwrite: true, clearProps: 'transform' });
             };
             const playPoster = () => {
               if (typeof ScrollTrigger !== 'undefined' && eventsSection) {
@@ -496,17 +496,20 @@ function setupHeroMobileEntrance() {
   // （user 2026-06-11；playwright 實測首個可見 frame 年份已在 90% 進度）。等 paint 後才起跑，整段進場可見。
   const tl = gsap.timeline({ paused: true, defaults: { ease: EASE.enter } });
   if (bgImg) {
-    tl.to(bgImg, { xPercent: 0, yPercent: 0, duration: DUR.reveal, clearProps: 'transform' }, 0);
+    tl.to(bgImg, { xPercent: 0, yPercent: 0, duration: revealDur(bgImg), clearProps: 'transform' }, 0);
   }
-  // 年份先、英中標題一起 +0.5s（= 桌面 ENTER_DURATION 0.9 - OVERLAP 0.4 的接續節奏）
+  // 年份先、英中標題在它跑到 MOTION.CHAIN 時一起進（同桌面 hero；時長＝全站速度規則）
   const groups = [[yearChip].filter(Boolean), [titleEnChip, titleZhChip].filter(Boolean)];
   let at = 0;
   groups.forEach(group => {
     if (group.length === 0) return;
+    let longest = 0;
     group.forEach(chip => {
-      tl.to(chip, { xPercent: 0, yPercent: 0, duration: 0.9, clearProps: 'transform' }, at);
+      const duration = revealDur(chip);
+      longest = Math.max(longest, duration);
+      tl.to(chip, { xPercent: 0, yPercent: 0, duration, clearProps: 'transform' }, at);
     });
-    at += 0.5;
+    at += longest * MOTION.CHAIN;
   });
   requestAnimationFrame(() => requestAnimationFrame(() => tl.play()));
 
@@ -1691,7 +1694,7 @@ async function setupRefBtn(data) {
         gsap.set(wrapper, { rotation: rot });
       }
       positionPopover();
-      openAnim = gsap.to(card, { yPercent: 0, duration: DUR.reveal, ease: EASE.enter });
+      openAnim = gsap.to(card, { yPercent: 0, duration: revealDur(card), ease: EASE.enter });
     } else {
       positionPopover();
     }

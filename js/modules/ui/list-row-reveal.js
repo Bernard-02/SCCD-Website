@@ -12,7 +12,7 @@
 //   - 切換 master 路徑：caller reveal loop 前 `void panel.offsetHeight` 單次 reflow commit。
 //   - reveal-IO / ScrollTrigger onEnter：隔幀 fire＝天然已 commit。
 //   同一同步區塊內先 hide 又 reveal（無中間 paint）會 snap → 各 caller 已保證有 commit 點。
-import { DUR } from './motion.js';
+import { DUR, MOTION } from './motion.js';
 import { prefersReducedMotion } from './reduce-motion.js';
 
 // CSS 版 killTweensOf（六輪 2026-09-03）：轉 CSS transition 後沒有 GSAP 的 overwrite/killTweensOf——
@@ -59,7 +59,8 @@ export function snapRowsShown(rows) {
 // 揭：逐 row transition-delay stagger（delay＝整組起跑「絕對」延遲，對齊原 GSAP timeline 的絕對時間位；
 //   同步一次設完全部＝各自從同一 now 起算＝等義 timeline）。揭完各自 transitionend 清 inline；
 //   onDone（解鎖 data-pre-reveal）掛整組結束時間的逾時兜底（transform 無變化時不 fire transitionend、不卡死互動）。
-export function revealRows(rows, { dur = DUR.reveal, delay = 0, stagger = 0.06, onDone = null } = {}) {
+// dur 預設＝全站速度規則的下限（motion.js；清單列都矮、只上下滑＝一定落在 MIN）
+export function revealRows(rows, { dur = MOTION.MIN, delay = 0, stagger = 0.06, onDone = null } = {}) {
   const list = Array.from(rows || []);
   if (!list.length) { if (onDone) onDone(); return; }
   const g = stampRows(list);

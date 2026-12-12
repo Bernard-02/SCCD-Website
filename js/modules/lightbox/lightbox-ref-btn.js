@@ -20,7 +20,7 @@
  */
 
 import { setupClipReveal } from '../ui/scroll-animate.js';
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, revealDur } from '../ui/motion.js';
 import { SITE_BASE_PATHNAME } from '../ui/site-base.js';
 import { prepDualCopy, playCssMarquee } from '../ui/marquee-overflow.js';
 import { escapeHtml } from '../ui/escape-html.js';
@@ -285,7 +285,7 @@ export function createRefBtn(initialColor, onCloseLightbox) {
       setupAllMarquees();
       openCloseAnimation = gsap.to(card, {
         yPercent: 0,
-        duration: DUR.reveal,
+        duration: revealDur(card),
         ease: EASE.enter,
       });
     } else {

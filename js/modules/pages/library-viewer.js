@@ -11,7 +11,7 @@ import { applyScreenWatermark, repositionScreenWatermark } from '../lightbox/scr
 import { peekPdfCover, ensurePdfjsLoaded, PDFJS_WORKER, PDFJS_CMAPS, PDFJS_STD_FONTS, PDFJS_WASM } from '../ui/pdf-cover.js';
 import { DUR, EASE } from '../ui/motion.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
-import { revealHidden, navChipHidden, navChipTween, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
+import { revealHidden, navChipHidden, navChipTween, navChipDur, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
 import { bindArrowSpin } from '../ui/arrow-spin.js';
 import { prepDualCopy, playCssMarquee } from '../ui/marquee-overflow.js';
 
@@ -744,8 +744,9 @@ export function initPdfViewer() {
       if (entered) colorTick(); else scheduleColorTick();
     };
     if (!colorLoaderEl || colorLoaderEl.style.display === 'none' || typeof gsap === 'undefined') { done(false); return; }
-    loaderInTween = navChipTween(colorLoaderEl, navChipHidden(colorLoaderEl, pickNavDir(colorLoaderEl)), NAV_CHIP_SHOWN,
-      { duration: DUR.reveal, ease: EASE.enter, onComplete: () => done(true) });
+    const hidden = navChipHidden(colorLoaderEl, pickNavDir(colorLoaderEl));
+    loaderInTween = navChipTween(colorLoaderEl, hidden, NAV_CHIP_SHOWN,
+      { duration: navChipDur(hidden), ease: EASE.enter, onComplete: () => done(true) });
   }
   function stopColorLoader() {
     loaderActive = false;

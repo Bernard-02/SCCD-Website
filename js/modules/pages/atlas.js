@@ -3,7 +3,7 @@ import { applyMarqueeOverflow, bindMarqueeReturn } from '../ui/marquee-overflow.
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { keepOnOrientationReload, takeOrientationRestore } from '../ui/orientation-restore.js';
 import { registerPageExit } from '../ui/page-exit.js';
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, MOTION } from '../ui/motion.js';
 import { navChipHidden, NAV_CHIP_SHOWN, navChipTween, pickNavDir, revealHidden } from '../ui/scroll-animate.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { loadAtlasData } from './atlas-source.js';
@@ -320,7 +320,7 @@ export async function initAtlas(options = {}) {
   document.fonts?.ready.then(hugHint);
   const REVEAL_BEZIER = 'cubic-bezier(0.215, 0.61, 0.355, 1)';   // ≈ power3.out（atlas 分類 tab CSS 進場同一組）
   // 進場走 WAAPI（compositor）：init 接著要 await 資料＋同步建整片星雲，GSAP 每幀靠主線程＝前段掉格、看起來頓一下才跳出
-  //（user 2026-11-05「delay 一下再出現、卡卡的」）。曲線＝atlas 分類 tab CSS 進場同一組（≈power3.out）、時長 DUR.reveal、間隔 0.05
+  //（user 2026-11-05「delay 一下再出現、卡卡的」）。曲線＝atlas 分類 tab CSS 進場同一組（≈power3.out）、時長 MOTION.MIN（全站速度規則：小字小鈕＝下限）、間隔 0.05
   function playHintEnter() {
     if (!hintShown()) return;
     // 切回星雲時鈕那半可能已換色（hover／點擊重抽）→ 每次進場對一次
@@ -334,7 +334,7 @@ export async function initAtlas(options = {}) {
       if (prefersReducedMotion()) return;
       const { xPercent, yPercent } = revealHidden();   // 四向隨機（遮罩＝卡自己的框，width: max-content）
       el.animate([{ transform: `translate(${xPercent}%, ${yPercent}%)` }, { transform: 'none' }],
-        { duration: DUR.reveal * 1000, delay: i * 50, easing: REVEAL_BEZIER, fill: 'backwards' });
+        { duration: MOTION.MIN * 1000, delay: i * 50, easing: REVEAL_BEZIER, fill: 'backwards' });
     });
   }
   // 退場前把還在跑的 WAAPI 進場凍在當下位置（GSAP 接手從那裡收；不凍＝WAAPI 蓋住 inline、退場看不到）
@@ -357,7 +357,7 @@ export async function initAtlas(options = {}) {
       if (!prefersReducedMotion()) {
         const { xPercent, yPercent } = revealHidden();
         li.animate([{ transform: `translate(${xPercent}%, ${yPercent}%)` }, { transform: 'none' }],
-          { duration: DUR.reveal * 1000, easing: REVEAL_BEZIER, fill: 'backwards' });
+          { duration: MOTION.MIN * 1000, easing: REVEAL_BEZIER, fill: 'backwards' });
       }
       lb.dataset.earlyIn = '1';
     }
@@ -2367,7 +2367,7 @@ export async function initAtlas(options = {}) {
           const d = pickDir();
           inTl.from(cells, {
             xPercent: d.xPercent, yPercent: d.yPercent,
-            duration: DUR.reveal, ease: EASE.enter,
+            duration: MOTION.MIN, ease: EASE.enter,
             clearProps: 'transform',   // 揭露後清 inline transform → 回自然流、不干擾下次量測與 marquee
           }, ri * 0.05);
         });
@@ -2613,7 +2613,7 @@ export async function initAtlas(options = {}) {
     if (!toTitle) {   // 列的進場同換批（每列上下隨機、逐列 0.05），只是先藏著等盒子
       const tl = gsap.timeline({ delay: DUR.medium });
       descEl.querySelectorAll('.atlas-detail-row').forEach((row, ri) => tl.from(row.querySelectorAll('.atlas-detail-cell'),
-        { ...revealHidden(Math.random() < 0.5 ? 'top' : 'bottom'), duration: DUR.reveal, ease: EASE.enter, clearProps: 'transform' }, ri * 0.05));
+        { ...revealHidden(Math.random() < 0.5 ? 'top' : 'bottom'), duration: MOTION.MIN, ease: EASE.enter, clearProps: 'transform' }, ri * 0.05));
       descClipTween = tl;
     }
     detailMorphTween = gsap.to(box, {
@@ -3961,7 +3961,7 @@ export async function initAtlas(options = {}) {
         gsap.set(mask, { height: el.offsetHeight, overflow: 'hidden' });
         gsap.set(el, CYCLE_SLIDE[CYCLE_DIRS[Math.floor(Math.random() * 4)]]);
         const tlTop = gsap.timeline({ delay: (opts && opts.delay) || 0 });
-        tlTop.to(el, { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter }, 0);
+        tlTop.to(el, { xPercent: 0, yPercent: 0, duration: MOTION.MIN, ease: EASE.enter }, 0);
         tlTop.eventCallback('onComplete', () => { gsap.set(mask, { height: 'auto' }); });
         tween = tlTop;
         if (interval) clearInterval(interval);
@@ -4570,7 +4570,7 @@ export async function initAtlas(options = {}) {
     revealTimers.forEach(t => clearTimeout(t));
     revealTimers.length = 0;
   }
-  // 切換鈕進退場＝clip-reveal（user 2026-10-19；沿用本鈕待機版＋左下頁卡時序：進 DUR.reveal＋EASE.enter／退 DUR.base＋EASE.exit）：
+  // 切換鈕進退場＝clip-reveal（user 2026-10-19；沿用本鈕待機版＋左下頁卡時序：進 MOTION.MIN＋EASE.enter／退 DUR.base＋EASE.exit）：
   // 整顆膠囊＝一個遮罩（含 hover 角）、兩格 inner 一整塊隨機方向滑入/滑出（每次重抽；user 10-20 不分格）。.atlas-layout-revealed＝狀態旗標＋點擊 gate（已在該態＝no-op）。
   // 出生藏態在 CSS（transform 110%）→ 不 clearProps；x/y 0 蓋掉 GSAP 從 CSS 解析到的 px 位移
   const layoutInner = /** @type {HTMLElement|null} */ (layoutBtn?.querySelector('.atlas-layout-inner') ?? null);
@@ -4585,7 +4585,7 @@ export async function initAtlas(options = {}) {
     layoutBtn.style.transition = '';
     if (typeof gsap === 'undefined') { layoutInner.style.transform = 'none'; return; }
     gsap.fromTo(layoutInner, { ...revealHidden(), x: 0, y: 0 },
-      { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, overwrite: true });
+      { xPercent: 0, yPercent: 0, duration: MOTION.MIN, ease: EASE.enter, overwrite: true });
   }
   function hideLayoutBtn() {
     if (!layoutBtn || !layoutInner || !layoutBtn.classList.contains('atlas-layout-revealed')) return;
@@ -5177,7 +5177,7 @@ export async function initAtlas(options = {}) {
       // 切頁進場：所有 lines 同時進場（無 stagger）
       gsap.fromTo(lines,
         { yPercent: (/** @type {number} */ i) => enterDirs[Math.floor(i / linesPerItem)] },
-        { yPercent: 0, duration: DUR.reveal, ease: EASE.enter, clearProps: 'transform', overwrite: true }
+        { yPercent: 0, duration: MOTION.MIN, ease: EASE.enter, clearProps: 'transform', overwrite: true }
       );
     }
 
@@ -5215,11 +5215,11 @@ export async function initAtlas(options = {}) {
     // 全部標題：host 欄頂還巢了 Alumni 欄頭（手機 display:none）、querySelector 只抓到它 → 主持卡被退場藏起後永遠回不來（user 2026-10-29）
     const titleEls = col.querySelectorAll('.atlas-list-col-title');
     if (titleEls.length) {
-      // 標題 chip 進場用 DUR.slow(0.6) 而非 DUR.reveal(1.0)：user 2026-07-16 覺得左上角欄標題 chip 進場偏慢；
-      // item lines / chevron 維持 DUR.reveal（chip 先落定、內容隨後）。方向四向隨機（遮罩＝標題自己的 wrapper）
+      // 標題 chip、item lines、chevron 進場一律 MOTION.MIN（全站速度規則，user 2026-12-12；原 chip DUR.slow、lines／chevron DUR.reveal）。
+      // 方向四向隨機（遮罩＝標題自己的 wrapper）
       gsap.fromTo(titleEls,
         hidden4([...titleEls]),
-        { xPercent: 0, yPercent: 0, duration: DUR.slow, delay, ease: EASE.enter, clearProps: 'transform', overwrite: true }
+        { xPercent: 0, yPercent: 0, duration: MOTION.MIN, delay, ease: EASE.enter, clearProps: 'transform', overwrite: true }
       );
     }
     // partners 3 行 / 其餘 (faculty/employ/host) 2 行
@@ -5236,7 +5236,7 @@ export async function initAtlas(options = {}) {
       gsap.fromTo(lines,
         { yPercent: (/** @type {number} */ i) => itemDirs[Math.floor(i / linesPerItem)] },
         {
-          yPercent: 0, duration: DUR.reveal, delay, ease: EASE.enter, clearProps: 'transform', overwrite: true,
+          yPercent: 0, duration: MOTION.MIN, delay, ease: EASE.enter, clearProps: 'transform', overwrite: true,
           stagger: (/** @type {number} */ i) => Math.floor(i / linesPerItem) * itemStagger + (i % linesPerItem) * 0.05,
         }
       );
@@ -5245,7 +5245,7 @@ export async function initAtlas(options = {}) {
     // 動 btn 本體不動 wrapper。timing 接在最後 item 之後
     navBtns.forEach(navBtn => gsap.fromTo(navBtn, navChipHidden(navBtn, pickNavDir()), {
       ...NAV_CHIP_SHOWN,
-      duration: DUR.reveal,
+      duration: MOTION.MIN,
       delay: delay + numItems * itemStagger,
       ease: EASE.enter,
       clearProps: 'clipPath,translate',
@@ -5573,7 +5573,7 @@ export async function initAtlas(options = {}) {
       const hidden = navChipHidden(b, pickNavDir(b));   // 要在 display 打開之後量（藏著量到 0 寬）
       if (show) {
         b.style.translate = hidden.translate; b.style.clipPath = hidden.clipPath;   // 同幀先藏好：補間第一次寫值在下一幀
-        gateSubTweens.push(navChipTween(b, hidden, NAV_CHIP_SHOWN, { duration: DUR.reveal, ease: EASE.enter }));
+        gateSubTweens.push(navChipTween(b, hidden, NAV_CHIP_SHOWN, { duration: MOTION.MIN, ease: EASE.enter }));
       } else {
         gateSubTweens.push(navChipTween(b, NAV_CHIP_SHOWN, hidden, {
           duration: DUR.medium, ease: EASE.exit,
@@ -6811,7 +6811,7 @@ export async function initAtlas(options = {}) {
       if (!nav || navShown.has(nav)) return;
       navShown.add(nav);
       nav.querySelectorAll('.atlas-list-nav-btn').forEach(btn => gsap.fromTo(btn, navHid.get(btn) || navChipHidden(/** @type {HTMLElement} */ (btn), pickNavDir()),
-        { ...NAV_CHIP_SHOWN, duration: DUR.reveal, ease: EASE.enter, clearProps: 'clipPath,translate', overwrite: true }));
+        { ...NAV_CHIP_SHOWN, duration: MOTION.MIN, ease: EASE.enter, clearProps: 'clipPath,translate', overwrite: true }));
     };
 
     const master = gsap.timeline({
@@ -6880,10 +6880,10 @@ export async function initAtlas(options = {}) {
       // 副標＋國家後綴＝各自遮罩內逐筆隨機上／下 clip-reveal（藏態 flipFlyNode 設 110、遮罩外換方向看不見）。force3D:false：GSAP 預設補間中用 translate3d 提升合成層，
       //   文字改對齊整數像素、結束回一般渲染又跳回小數座標＝「國家出現時左右抖一下」（user 2026-10-20，實測偏 0.155px）
       if (allSubs.length) gsap.fromTo(allSubs, { yPercent: (/** @type {number} */ _, /** @type {Element} */ el) => subDirs.get(el) },
-        { yPercent: 0, duration: DUR.reveal, ease: EASE.enter, clearProps: 'transform', overwrite: true, force3D: false });
+        { yPercent: 0, duration: MOTION.MIN, ease: EASE.enter, clearProps: 'transform', overwrite: true, force3D: false });
       // 就職 twin 那列（名行＋副標）同刻原地滑入，每列上下隨機（同翻頁 playColEnterAnim）
       twinRows.forEach(p => gsap.fromTo(twinLines(p.wrapper), { yPercent: Math.random() < 0.5 ? 110 : -110 },
-        { yPercent: 0, duration: DUR.reveal, ease: EASE.enter, clearProps: 'transform', overwrite: true, force3D: false }));
+        { yPercent: 0, duration: MOTION.MIN, ease: EASE.enter, clearProps: 'transform', overwrite: true, force3D: false }));
       navItems.forEach(revealNav);   // 右箭頭跟副標同刻（navShown 去重＝onComplete 補揭露變 no-op）
       if (listCareerCtrl) listCareerCtrl.show({ delay: 0 });   // 職業chip 併入同批＝跟 title/副標/箭頭一起（user 09-04：不要 onComplete 最後單獨出）
     }, null, SUB_REVEAL_AT);
@@ -7159,7 +7159,7 @@ export async function initAtlas(options = {}) {
     // 右箭頭離場改 hero clip-reveal（位移＋自遮罩）四向隨機（user 09-01 全站不要 clip-path 原地擦除、11-21 四向）
     // ⚠️ 動 btn 本體不動 .atlas-list-nav-item wrapper；必用 fromTo 顯式起點 NAV_CHIP_SHOWN（gsap.to 從 computed 補間會 snap，同 maskFlyChrome）
     const navExitBtns = /** @type {HTMLElement[]} */ ([...listView.querySelectorAll('.atlas-list-nav-item .atlas-list-nav-btn')]);
-    // 箭頭去程跟副標同批（revealNav DUR.reveal power3.out）→ 回程同副標：同曲線同時長
+    // 箭頭去程跟副標同批（revealNav）→ 回程同副標：同曲線。去程 2026-12-12 起走全站速度規則（MOTION.MIN）；回程的 DUR.reveal 不跟（尾巴被起飛蓋掉，見上）
     navExitBtns.forEach(btn => gsap.fromTo(btn, { ...NAV_CHIP_SHOWN },
       { ...navChipHidden(btn, pickNavDir()), duration: DUR.reveal, ease: EASE.enter, overwrite: true }));
     // paired title/subchip 的「文字」clip-reveal 擦除、只留色塊（user 09-04）；色塊留給下方 maskFlyChrome(skipTextOut) 於 R_NAV_START 跟配對 item 一起飛。

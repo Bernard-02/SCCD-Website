@@ -1,4 +1,4 @@
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, durFor } from '../ui/motion.js';
 import { scrollWindowNoSnap, clampBelowFooter, lockSnapOff, unlockSnap } from '../ui/snap-scroll.js';
 // 循環 import（activities-search 也 import 本檔）安全：只在點擊時呼叫、不在模組頂層用；且 main-modular 已靜態載入該檔＝不擴大模組圖
 import { markProgrammaticScroll } from '../ui/activities-search.js';
@@ -180,10 +180,13 @@ function initListYearToggle() {
         } else {
           // Open with GSAP animation
           itemsContainer.style.display = 'flex';
+          // 時長＝全站進場規則、只用動畫長到可視高（同 item 展開，見 doExpand）；原固定 DUR.medium
+          const { shownH, dur } = measureExpand(itemsContainer, getScrollableBox(this));
           gsap.to(itemsContainer, {
-            height: 'auto',
-            duration: DUR.medium,
-            ease: EASE.enterSoft
+            height: shownH,
+            duration: dur,
+            ease: EASE.enter,
+            onComplete: () => { itemsContainer.style.height = 'auto'; }
           });
           // open → chevron 朝下（270；base icon 朝左，90=上/180=右/270=下）。user 2026-06-21
           if (chevron) gsap.to(chevron, { rotation: 270, duration: DUR.fast });
@@ -285,6 +288,16 @@ let listAnimating = false;
 // 六輪 2-A：開合忙碌旗標——讓 activities-data-loader 的 idle builder 在開合動畫期間讓路（背景補建撞開合＝
 //   profiler 實測 buildOneBatch 27s 吃開合幀）。寬鬆蓋過整段序列即可、不必精準；markAccordionBusy 取 max 疊加。
 let _accordionBusyUntil = 0;
+// 展開（height 0 → auto）的時長＝全站進場規則（motion.js durFor；user 2026-12-12，原固定 DUR.medium）：內容越高越久、只算看得到的範圍。
+// 比可視範圍高的內容只用動畫長到可視高（shownH）、收尾由 caller 直接接 auto：超出的部分在框外看不到，陪它跑＝畫面早就滿了、
+// 鎖卻還沒解（legal 手機長規章照全高算要 4s 多）。全高＝暫設 auto 量：收合的容器 overflow:clip 不是捲動框、scrollHeight 恆等於自己的 0 高
+function measureExpand(el, scroller) {
+  gsap.set(el, { height: 'auto' });
+  const fullH = el.offsetHeight;
+  gsap.set(el, { height: 0 });
+  const shownH = Math.min(fullH, scroller ? scroller.clientHeight : window.innerHeight);
+  return { shownH, dur: durFor(shownH) };
+}
 function markAccordionBusy(ms) { const t = performance.now() + ms; if (t > _accordionBusyUntil) _accordionBusyUntil = t; }
 export function isAccordionBusy() { return performance.now() < _accordionBusyUntil; }
 
@@ -945,9 +958,12 @@ function initListHeaderAccordion() {
             // chevron 先於縮圖：展開前同步量本 item 的 gallery chevron（估寬 ≤1300 沒預渲染的漏網），
             // 不等序列完 idle 的 gallery:check——縮圖收合時多半已載完，等它＝展開先見圖、chevron 晚 ~1s 才冒
             workshopItem?.dispatchEvent(new Event('gallery:open'));
+            const { shownH, dur } = measureExpand(content, innerScroller);
+            markAccordionBusy(dur * 1000 + 300);   // 展開可到 MOTION.MAX，proceedOpen 的 1500 蓋不滿
             gsap.to(content, {
-              height: 'auto', duration: DUR.medium, ease: EASE.enterSoft,
+              height: shownH, duration: dur, ease: EASE.enter,
               onComplete: () => {
+                content.style.height = 'auto';
                 setContentOverflow(content, 'visible');
                 // 開啟序列（含下方收齊補捲）整段跑完才發 list:opened：deep-link 導航等它解除操作鎖（deeplink-lock.js）
                 const opened = () => self.dispatchEvent(new Event('list:opened'));

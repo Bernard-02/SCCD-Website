@@ -11,7 +11,7 @@
 
 import { registerPageExit } from '../ui/page-exit.js';
 import { registerPageCleanup } from '../ui/page-cleanup.js';
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, MOTION, revealDur } from '../ui/motion.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { revealHidden, randomRevealDir } from '../ui/scroll-animate.js';
 
@@ -751,7 +751,7 @@ function setupComingSoonReveal() {
         gsap.to(el, {
           xPercent: 0,
           yPercent: 0,
-          duration: 0.9,
+          duration: revealDur(el),
           ease: EASE.enter,
           delay: i * 0.1,
           clearProps: 'transform',
@@ -866,14 +866,13 @@ function playMobileHeroEntrance() {
     gsap.set(bgImg, revealHidden());
     // data-hero-wait＝以後台為主：不排滑入，等 hero-source revealHeroBannerImg（同桌面 banner gate）
     if (!(/** @type {any} */ (bgImg).dataset?.heroWait)) {
-      tl.to(bgImg, { xPercent: 0, yPercent: 0, duration: DUR.reveal, clearProps: 'transform' }, 0);
+      tl.to(bgImg, { xPercent: 0, yPercent: 0, duration: revealDur(bgImg), clearProps: 'transform' }, 0);
     }
   }
   const ENTER_STAGGER = 0.15;
-  const ENTER_DURATION = 0.9;
   chips.forEach((chip, i) => {
     gsap.set(chip, offsetFor(randomRevealDir()));
-    tl.to(chip, { xPercent: 0, yPercent: 0, duration: ENTER_DURATION, clearProps: 'transform',
+    tl.to(chip, { xPercent: 0, yPercent: 0, duration: revealDur(chip), clearProps: 'transform',
       onStart: () => { /** @type {HTMLElement} */ (chip).dataset.heroRevealStarted = '1'; } }, i * ENTER_STAGGER);
   });
   // paused + double-rAF 才 play：init 後同 task 的其餘頁面 init / 重排可能把首 paint 拖到 tween 中段，
@@ -905,7 +904,7 @@ let _heroExiting = false;
 export function revealHeroBannerImg(img) {
   if (!img || !img.isConnected || _heroExiting) return;
   if (typeof gsap === 'undefined') { img.style.visibility = 'visible'; return; }
-  gsap.to(img, { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, clearProps: 'transform', overwrite: true });
+  gsap.to(img, { xPercent: 0, yPercent: 0, duration: revealDur(img), ease: EASE.enter, clearProps: 'transform', overwrite: true });
 }
 
 export function initHeroAnimation() {
@@ -1048,16 +1047,19 @@ export function initHeroAnimation() {
   }
 
   // --- 系名 hero（about 頁，中英兩塊）：四向 clip-reveal 進場，wrapper overflow:hidden 當遮罩 ---
-  // duration 對齊 hero-title 的 0.9s，節奏跟其他內頁一致；revealHidden ±110 過衝防 dpr 1.5 字頂細線
+  // 時長＝全站速度規則（motion.js revealDur）；revealHidden ±110 過衝防 dpr 1.5 字頂細線
   const heroLogos = gsap.utils.toArray('[data-hero-logo]');
   if (heroLogos.length) {
     if (prefersReducedMotion()) {
       gsap.set(heroLogos, { visibility: 'visible' });
     } else {
-      heroLogos.forEach((el, i) => gsap.fromTo(el,
-        { ...revealHidden(), visibility: 'visible' },
-        { xPercent: 0, yPercent: 0, duration: DUR.reveal, delay: 0.3 + i * 0.12, ease: EASE.enter, clearProps: 'transform' }
-      ));
+      heroLogos.forEach((el, i) => {
+        const from = revealHidden();
+        gsap.fromTo(el,
+          { ...from, visibility: 'visible' },
+          { xPercent: 0, yPercent: 0, duration: revealDur(/** @type {Element} */ (el), from), delay: 0.3 + i * 0.12, ease: EASE.enter, clearProps: 'transform' }
+        );
+      });
     }
   }
 
@@ -1131,7 +1133,7 @@ export function initHeroAnimation() {
       tl.to(heroBannerImg, {
         xPercent: 0,
         yPercent: 0,
-        duration: DUR.reveal,
+        duration: revealDur(heroBannerImg),
         ease: EASE.enter,
         clearProps: 'transform',
       }, 0);
@@ -1149,29 +1151,32 @@ export function initHeroAnimation() {
   // 動畫前等待視覺上看得到。把可見性切換對齊動畫起點 = 露邊立刻被滑入動作蓋掉，視覺乾淨。
 
   // 每個 text 元素獨立隨機挑方向，從 4 方向（top/bottom/left/right）任一滑入；
-  // 保留原 stagger 0.15 + duration 0.9 + overlap -0.4 節奏
+  // 時長＝全站速度規則（motion.js revealDur，user 2026-12-12；原固定 0.9）、組內 stagger 0.15
   const ENTER_STAGGER = 0.15;
-  const ENTER_DURATION = 0.9;
-  const ENTER_OVERLAP = 0.4;
 
+  // 回傳下一組的起點＝這組裡最晚跑到 MOTION.CHAIN 的那一拍（全站接力規則；原「最後一個起跑＋0.5」）
   function addGroupTo(timeline, group, baseTime, stagger = ENTER_STAGGER) {
+    let next = baseTime;
     group.forEach((el, i) => {
       const from = offsetFor(randomRevealDir());
       gsap.set(el, from);
       const at = baseTime + i * stagger;
+      const duration = revealDur(el, from);
+      next = Math.max(next, at + duration * MOTION.CHAIN);
       timeline.set(el, { visibility: 'visible' }, at);
       timeline.to(el, {
         xPercent: 0,
         yPercent: 0,
-        duration: ENTER_DURATION,
+        duration,
         clearProps: 'transform',
         // 標記「已開始進場」：離頁退場 exitHeroChips 只收已開始的 chip，沒輪到的維持隱藏不掃過畫面
         onStart: () => { /** @type {HTMLElement} */ (el).dataset.heroRevealStarted = '1'; },
       }, at);
     });
+    return next;
   }
 
-  // 進場 group 序列：group 之間 ENTER_OVERLAP 接續、group 內 ENTER_STAGGER。
+  // 進場 group 序列：group 之間照 MOTION.CHAIN 接續、group 內 ENTER_STAGGER。
   // ① 顯式 [data-hero-enter="N"]（chip 自宣告組序，N 小先進、同 N 一組、組內 DOM 序）優先 —
   //    給 hero-* class 語意跟視覺意圖不符的頁用（degree-show-detail：年份=hero-text-en / 英標=hero-text-cn /
   //    中標=hero-title，class-based 分不出「年份先、英中標題一起」的意圖；user 2026-06-03）。
@@ -1194,16 +1199,11 @@ export function initHeroAnimation() {
 
   // 顯式分組：同 N 一組 = 一起進場（stagger 0、同 t）；class-based fallback 維持組內 0.15 stagger（faculty 等不變）
   const groupStagger = explicitEls.length > 0 ? 0 : ENTER_STAGGER;
-  // 依序排程：每個非空 group 起跑 = 前一非空 group「最後一個 stagger + duration - overlap」
+  // 依序排程：每個非空 group 起跑 = addGroupTo 回傳的那一拍
   let groupStart = 0;
-  let prevLen = 0;
-  let scheduled = false;
   enterGroups.forEach(group => {
     if (!group || group.length === 0) return;
-    if (scheduled) groupStart = Math.max(0, groupStart + (prevLen - 1) * groupStagger + ENTER_DURATION - ENTER_OVERLAP);
-    addGroupTo(tl, group, groupStart, groupStagger);
-    prevLen = group.length;
-    scheduled = true;
+    groupStart = addGroupTo(tl, group, groupStart, groupStagger);
   });
 
   // Coming Soon 佔位屏（activities/admission）：抽出共用（手機分支也要，見 setupComingSoonReveal）

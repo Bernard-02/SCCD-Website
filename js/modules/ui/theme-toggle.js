@@ -1,4 +1,4 @@
-import { DUR, EASE } from './motion.js';
+import { DUR, EASE, revealDur } from './motion.js';
 import { sitePath } from './site-base.js';
 import { runLottieWhenVisible, logoSource } from './lottie-visibility.js';
 import { prefersReducedMotion } from './reduce-motion.js';
@@ -788,12 +788,13 @@ function runHeaderLogoReveal(logo) {
   logo.style.opacity = '1';
   const mask = /** @type {HTMLElement|null} */ (logo.closest('a'));
   if (mask) mask.style.overflow = 'hidden';
+  const from = revealHidden();
   gsap.fromTo(logo,
-    revealHidden(),
+    from,
     {
       xPercent: 0,
       yPercent: 0,
-      duration: DUR.reveal,
+      duration: revealDur(logo, from),
       ease: EASE.enter,
       clearProps: 'transform',
       onComplete: () => { if (mask) mask.style.overflow = ''; },

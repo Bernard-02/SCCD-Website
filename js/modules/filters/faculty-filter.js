@@ -52,7 +52,7 @@ function setupFacultyCardAnim(card) {
 }
 
 // 進場時序＝CARD_SEQ／cardSeqStarts（scroll-animate.js；library documents 共用同一份，改節拍去那邊改）：
-//   圖 0.8 → 圖跑到 0.5 時 name 起跑 → 再 0.1 title；同排隨機先後、圖跑一半下一張起跑；整排播完才換排
+//   圖（全站下限 MOTION.MIN）→ 圖跑到一半再 0.1 時 name 起跑 → 再 0.1 title；同排隨機先後、圖跑一半下一張起跑；整排播完才換排
 //   卡片完整揭露（title 動畫結束）後才解除 pointer-events-none，重啟 hover
 const { IMG_DUR, TEXT_DUR, TEXT_OFFSET: NAME_OFFSET } = CARD_SEQ;
 const TITLE_OFFSET = NAME_OFFSET + CARD_SEQ.TEXT_STEP;

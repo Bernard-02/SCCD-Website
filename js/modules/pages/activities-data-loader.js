@@ -13,7 +13,7 @@ import { makeActivatable } from '../ui/a11y.js';
 import { ensureFlagIconsCss } from '../ui/ensure-flag-icons.js';
 import { countryName, withCountry } from '../../data/country-names.js';
 import { guestOrgs } from './guest-orgs.js';
-import { DUR, EASE } from '../ui/motion.js';
+import { DUR, EASE, MOTION } from '../ui/motion.js';
 import { refreshStickyPinObservers, isAccordionBusy } from '../accordions/list-accordion.js';
 import { markProgrammaticScroll } from '../ui/activities-search.js';
 import { buildSyncedMarqueeTimeline, marqueeSpeed } from '../ui/marquee-overflow.js';
@@ -1352,9 +1352,9 @@ export function bindInteractions(container, { autoReveal = true, incremental = f
         const owners = [...new Set(batch.map(r => /** @type {HTMLElement | null} */ (r.closest('.list-item'))).filter(Boolean))];
         owners.forEach(it => { it.style.contentVisibility = 'visible'; });
         if (owners[0]) void owners[0].offsetHeight;
-        owners.forEach(it => uncoverZebra(/** @type {HTMLElement} */ (it), DUR.reveal));
+        owners.forEach(it => uncoverZebra(/** @type {HTMLElement} */ (it), MOTION.MIN));
         revealRows(batch, {
-          dur: DUR.reveal, stagger: 0.12,  // Part 1：CSS transition（同 playClipReveal 的 reveal 時長/跨列 stagger）
+          dur: MOTION.MIN, stagger: 0.12,  // Part 1：CSS transition（同 playClipReveal 的 reveal 時長/跨列 stagger）
           onDone: () => owners.forEach(it => {
             it.style.contentVisibility = '';
             it.removeAttribute('data-pre-reveal');
@@ -1363,8 +1363,8 @@ export function bindInteractions(container, { autoReveal = true, incremental = f
       },
     });
   } else {
-    container.querySelectorAll('.list-item').forEach(it => uncoverZebra(/** @type {HTMLElement} */ (it), DUR.reveal));
-    revealRows(items, { dur: DUR.reveal, stagger: 0.12 });  // Part 1：同上（無 ScrollTrigger fallback 路徑）
+    container.querySelectorAll('.list-item').forEach(it => uncoverZebra(/** @type {HTMLElement} */ (it), MOTION.MIN));
+    revealRows(items, { dur: MOTION.MIN, stagger: 0.12 });  // Part 1：同上（無 ScrollTrigger fallback 路徑）
   }
   return null;
 }
@@ -2113,8 +2113,8 @@ export async function loadListInto(containerId, url, options = {}) {
         const rows = [...it.querySelectorAll('.list-reveal-row')];
         if (typeof gsap !== 'undefined') {
           // 斑馬底色（由下往上揭）與文字同拍同時長進場（user 2026-10-21）；遮罩在 buildOneBatch 蓋好、IO 隔幀才 fire＝起點已 commit
-          uncoverZebra(it, DUR.reveal);
-          if (rows.length) { revealRows(rows, { dur: DUR.reveal, stagger: 0.12, onDone: () => { it.style.contentVisibility = ''; it.removeAttribute('data-pre-reveal'); } }); return; }  // Part 1：CSS transition
+          uncoverZebra(it, MOTION.MIN);
+          if (rows.length) { revealRows(rows, { dur: MOTION.MIN, stagger: 0.12, onDone: () => { it.style.contentVisibility = ''; it.removeAttribute('data-pre-reveal'); } }); return; }  // Part 1：CSS transition
         }
         it.style.contentVisibility = '';
         it.removeAttribute('data-pre-reveal');

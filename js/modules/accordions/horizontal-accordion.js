@@ -8,7 +8,7 @@
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { DUR, EASE } from '../ui/motion.js';
-import { playClipPathExit, navChipHidden, navChipTween, NAV_CHIP_SHOWN, randomRevealDir } from '../ui/scroll-animate.js';
+import { playClipPathExit, navChipHidden, navChipTween, navChipDur, NAV_CHIP_SHOWN, randomRevealDir } from '../ui/scroll-animate.js';
 
 let accordionWrappers = [];
 
@@ -174,7 +174,7 @@ export function initRotatedAccordion(wrapper, { animateEntry = false } = {}) {
           return;
         }
         entryTweens = items.map((item, i) => navChipTween(item, hidden[i], NAV_CHIP_SHOWN, {
-          duration: DUR.reveal, ease: EASE.enter, delay: i * 0.08,
+          duration: navChipDur(hidden[i]), ease: EASE.enter, delay: i * 0.08,
           onComplete: () => { item.style.clipPath = ''; item.style.translate = ''; },
         }));
       }

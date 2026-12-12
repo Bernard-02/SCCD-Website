@@ -19,7 +19,7 @@
 // user 2026-08-10：進出場一律 clip-reveal，只有 10s shuffle 是位移）；規章區 4 連結亦各自 clip-reveal（見 playFooterExit）
 import { setupClipReveal, playRevealExit, revealHidden } from './scroll-animate.js';
 import { awaitLayoutReady } from './await-layout-ready.js';
-import { DUR, EASE } from './motion.js';
+import { DUR, EASE, durFor, revealDur } from './motion.js';
 import { prefersReducedMotion } from './reduce-motion.js';
 import { bindArrowSpin, randomSpinAngle } from './arrow-spin.js';   // footer 分類 tab／散佈卡 hover 抽新角、離開保持
 // footer logo 退場 2026-07-15 改 hero clip-reveal（area 遮罩＋inner yPercent），不再用 header bars 的
@@ -39,7 +39,7 @@ function playClipRevealScatter(items, stagger = { each: 0.08 }) {
   gsap.to(items, {
     xPercent: 0,
     yPercent: 0,
-    duration: DUR.reveal,
+    duration: (/** @type {number} */ _i, /** @type {Element} */ el) => revealDur(el),
     ease: EASE.enter,
     stagger,
     overwrite: true,
@@ -910,7 +910,7 @@ export async function initFooterScatter(scope, opts = {}) {
     if (animate && !prefersReducedMotion()) {
       playClipRevealScatter(items);
       // 已由上方 noteInnerEarly 藏好（四向隨機）→ 從那一邊滑回
-      if (noteInner) gsap.to(noteInner, { xPercent: 0, yPercent: 0, duration: DUR.reveal, ease: EASE.enter, overwrite: 'auto', clearProps: 'transform' });
+      if (noteInner) gsap.to(noteInner, { xPercent: 0, yPercent: 0, duration: revealDur(noteInner), ease: EASE.enter, overwrite: 'auto', clearProps: 'transform' });
     } else {
       gsap.set(items, { clearProps: 'transform' });   // 清掉 hideItemsClip 的 yPercent 沉沒 → 直接就位
       if (noteInner) gsap.set(noteInner, { clearProps: 'transform' });   // 切分頁時沉出去的，靜態重建也要回來
@@ -940,7 +940,7 @@ const cardBottom = () => SCCDHelpers.headerGeom().btnBottom + menuGap();
 // 在 logo 那側＝logo 底＋gap＝比 menu 側低 logoDrop（logo 底比鈕底低的量）
 const logoDrop = () => { const g = SCCDHelpers.headerGeom(); return g.logoTop + g.logoSm - g.btnBottom; };
 const cardFrameH = () => window.innerHeight - SCCDHelpers.headerGeom().btnBottom - menuGap() - cardBottom();
-const CARD_DUR = DUR.slow;   // 開／關同時長同曲線（EASE.enter：退場用 .in 起步慢會顯拖）
+const CARD_DUR = DUR.slow;   // 關卡的時長；開＝全站速度規則照卡高算（tweenReveal）。開關同曲線（EASE.enter：退場用 .in 起步慢會顯拖）
 // 矮螢幕整張等比縮（user 2026-10-20「縮卡，空間夠就不調」）：卡的版面高 h 放不進「不轉時的框」（卡頂被 logo 卡住：logo 底＋gap → 卡底）時
 // scale＝框高/h（下限 0.75＝字約 10.5px），繞中心縮＋y 補償讓視覺底仍在卡底線；空間夠＝1:1、y 0。
 // 縮到下限仍放不進：保住卡頂（logo 永遠不被蓋，user 的主訴）、底邊往下沉去蓋頁卡／視窗底緣。
@@ -1046,11 +1046,14 @@ function drawReveal(shell, h) {
 }
 function tweenReveal(shell, p, onComplete) {
   const h = shell.offsetHeight * (Number(gsap.getProperty(shell, 'scaleY')) || 1);
+  // 開＝全站速度規則（motion.js durFor：卡多高跑多久，user 2026-12-12）；關照舊 CARD_DUR。回傳時長給 logo 同拍用（emitProgress）
+  const duration = prefersReducedMotion() ? 0 : (p ? durFor(h) : CARD_DUR);
   gsap.to(_reveal, {
-    p, duration: prefersReducedMotion() ? 0 : CARD_DUR, ease: EASE.enter, overwrite: true,
+    p, duration, ease: EASE.enter, overwrite: true,
     onUpdate: () => { drawReveal(shell, h); syncFooterLogo(shell); coverHeaderBtns(shell); },
     onComplete: () => { onComplete(); syncFooterLogo(shell); coverHeaderBtns(shell); },
   });
+  return duration;
 }
 // 非桌面整屏 footer：header 的 mode／menu 鈕不退場，是被升上來的 footer 蓋過去（user 2026-11-19「不會退場是沒錯，但 footer 的 z index
 // 會比它們還高，遮蓋」；11-04～11-18 是鈕自己收起）。鈕跟 logo 同在 header 這個 stacking context（footer 要留在 logo 下）＝z 排不出
@@ -1085,8 +1088,8 @@ function syncFooterLogo(shell) {
 const clearReveal = (shell) => { shell.style.translate = ''; shell.style.clipPath = ''; };
 
 // logo 跟卡同拍縮小／還原（header.js footerLogoSize）
-function emitProgress(p) {
-  document.dispatchEvent(new CustomEvent('footer:progress', { detail: { p, duration: prefersReducedMotion() ? 0 : CARD_DUR, ease: EASE.enter } }));
+function emitProgress(p, duration) {
+  document.dispatchEvent(new CustomEvent('footer:progress', { detail: { p, duration, ease: EASE.enter } }));
 }
 
 export function openFooter() {
@@ -1115,8 +1118,7 @@ export function openFooter() {
     }
     drawReveal(shell, 0);
   }
-  tweenReveal(shell, 1, () => clearReveal(shell));
-  emitProgress(1);
+  emitProgress(1, tweenReveal(shell, 1, () => clearReveal(shell)));
   document.dispatchEvent(new CustomEvent('footer:open'));
 }
 
@@ -1129,16 +1131,15 @@ export function closeFooter() {
   hideBackdrop();
   setFooterBtnOpen(false);
   stopShuffleLoop();
-  emitProgress(0);
   _closePromise = new Promise((resolve) => {
     _closeDone = resolve;
-    tweenReveal(shell, 0, () => {
+    emitProgress(0, tweenReveal(shell, 0, () => {
       gsap.set(shell, { yPercent: OVERLAY_HIDE_YPERCENT, rotation: 0 });   // 回停放位
       shell.style.removeProperty('--card-trim');
       clearReveal(shell);
       document.body.classList.remove('footer-covering');
       finishClose();
-    });
+    }));
   });
   return _closePromise;
 }
@@ -1401,6 +1402,14 @@ function reinitVisibleFooters() {
     unwrapFooterAnim(f);
     initFooterScatter(f, { animate: true });   // 跨 1200 重建才播進場（避免拉寬過 1200 一片空白）；一般刷新走靜態
   });
+}
+
+// 換一套內容重建（進出連結頁：各自一套後台 footer，footer.js syncFooterSource）：同上剝包層，重渲染完再 init（靜態就位：footer 這時收著）
+export async function rebuildFooter(footer, render) {
+  stopShuffleLoop();
+  unwrapFooterAnim(footer);
+  await render(footer).catch((e) => console.warn('[footer] render failed', e));
+  initFooterScatter(footer);
 }
 
 let _footerLastNarrow = null;
