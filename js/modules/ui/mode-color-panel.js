@@ -248,6 +248,9 @@ function shouldShow() {
   if (routeHold) return false;
   const page = currentPage();
   if (page === 'create' || page === 'generate') return false;          // /create 由頁內 control 控
+  if (page === 'links') return false;                                   // 連結頁不給調色（user 2026-12-12；學生版固定 mode2 本來就不會出）
+  // 404 同 header 鈕都收（user 2026-12-12）。看舞台不看網址：找不到的網址 currentPage() 認不出是 404；router 換完 <main> 才放鉛筆＝這時已在
+  if (document.getElementById('error-404-stage')) return false;
   if (!document.querySelector('.theme-toggle-btn')) return false;       // mode-btn（header）還沒載入
   // 進站：等 header 鈕進場那一拍（header.js playHeaderEntrance 掛 html.header-entered）才出來＝跟 mode／menu／footer 鈕同拍同速
   //（user 2026-11-16：首頁 header 等 news 一起進，鉛筆卻在 header 一載入就先滑進來、而且比較快）
