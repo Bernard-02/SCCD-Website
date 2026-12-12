@@ -1,6 +1,10 @@
 // 連結頁（linktree）後台，兩套（user 2026-12-04）：public /links＝資料夾「連結頁 Links」（linktree＋linktree_categories）、
 // 學生版 /hello＝資料夾「學生連結頁 Student Links」（linktree_students＋linktree_students_categories）。
 // 每套＝連結＋分類兩張表、開 Public 讀取、一個編輯角色（登入後只看得到自己那套）。前台 js/modules/pages/links.js 讀它。
+// 2026-12-12 每套再加自己的 footer（user「兩個 links 的 footer 是可以 custom 的，不是 share 同一個」）：
+//   <links>_footer＝項目（欄位照抄全站 footer_items，少了「所屬分頁」）、<links>_footer_settings＝單筆，辦公時間。
+//   第一次建好時抄全站 footer「dept」分頁的項目＋說明文字當起點。前台 js/modules/ui/footer-content.js 讀它。
+//   不放進全站 footer_tabs：正式站舊前台會把每一筆分頁都排進全站 footer
 // 安全版：只「新增」——表／欄位／權限／角色已存在就跳過，不動已填的連結。
 //
 // 先看會做什麼：node scripts/setup-linktree.cjs --dry
@@ -35,7 +39,25 @@ const SORT = { field: 'sort', type: 'integer', schema: {}, meta: { interface: 'i
 const text = (field, label, note) => ({ field, type: 'string', schema: {}, meta: { interface: 'input', width: 'half', translations: zh(label), note } });
 const CAT_TEMPLATE = '{{nameZh}} {{nameEn}}';
 
+// footer 項目欄位＝全站 footer_items 的定義照抄（介面／條件／說明都一樣），拿掉 id（用本檔的 ID）與所屬分頁
+let FOOTER_FIELDS = [];
+const copyField = (x) => ({ field: x.field, type: x.type,
+  meta: Object.fromEntries(Object.entries(x.meta || {}).filter(([k]) => k !== 'id' && k !== 'collection')),
+  schema: { is_nullable: x.schema?.is_nullable ?? true, default_value: x.schema?.default_value ?? null } });
+const footerOf = (set) => ({ items: `${set.links}_footer`, settings: `${set.links}_footer_settings` });
+
 const collectionsOf = (set) => [
+  ...linkCollectionsOf(set),
+  { collection: footerOf(set).items, meta: { group: set.folder, sort: 3, icon: 'call_to_action', sort_field: 'sort', display_template: '{{labelZh}} {{labelEn}} {{url}}',
+      translations: zh('頁尾項目 Footer'),
+      note: `網站 ${set.path} 右下 footer 鈕打開的內容（只有這一頁用，跟全站頁尾分開）：新增一列＝多一項，拖曳左邊把手排順序；社群圖示會排成一列。存檔後重新整理網頁即生效。` },
+    fields: FOOTER_FIELDS },
+  { collection: footerOf(set).settings, meta: { group: set.folder, sort: 4, icon: 'schedule', singleton: true, translations: zh('頁尾辦公時間 Office Hours'),
+      note: `網站 ${set.path} footer 最下面那段（對齊右下 footer 鈕）。` },
+    fields: [{ field: 'note', type: 'text', schema: {}, meta: { interface: 'input-multiline', width: 'full', translations: zh('辦公時間'),
+      note: '第一行＝粗體標題，其餘照換行顯示；留空＝不顯示' } }] },
+];
+const linkCollectionsOf = (set) => [
   { collection: set.links, meta: { group: set.folder, sort: 1, icon: 'link', sort_field: 'sort', display_template: '{{titleZh}} {{titleEn}}', translations: zh('連結 Links'),
       note: `網站 ${set.path} 頁的連結：新增一列＝多一張卡，拖曳左邊把手排順序（同分類內照這個順序）。存檔後重新整理網頁即生效。` },
     fields: [SORT, text('titleEn', '標題（英）', '英文、中文可只填一個'), text('titleZh', '標題（中）', null), {
@@ -84,6 +106,13 @@ async function setupSet(set) {
     must(await api('POST', '/relations', { collection: set.links, field: 'category', related_collection: set.cats, schema: { on_delete: 'SET NULL' }, meta: {} }), '建分類關聯');
     console.log('✓ 加欄位：category（→ 分類）');
   }
+  // 3b) footer 社群圖示 → 檔案（同全站 footer_items：檔案刪掉＝欄位清空）
+  const fItems = footerOf(set).items;
+  if ((await api('GET', `/relations/${fItems}/iconFile`)).ok) console.log('↷ 關聯已存在：iconFile');
+  else {
+    must(await api('POST', '/relations', { collection: fItems, field: 'iconFile', related_collection: 'directus_files', schema: { on_delete: 'SET NULL' }, meta: {} }), '建圖示關聯');
+    console.log('✓ 建關聯：iconFile（→ 檔案）');
+  }
 
   // 4) Public 讀取：照 ui_labels 現有的公開讀取權限抄（同 setup-coming-soon.cjs）
   const names = cols.map(c => c.collection);
@@ -118,14 +147,36 @@ async function setupSet(set) {
     console.log(`✓ 建角色：${set.editor}（後台「使用者」新增帳號時選它）`);
   }
 
+  // 6) footer 起始內容：還空著才抄全站 footer「dept」分頁（項目＋說明文字）；之後各自改、不再同步
+  const { settings: fSettings } = footerOf(set);
+  const curItems = DRY ? [] : must(await api('GET', `/items/${fItems}?limit=1&fields=id`), '讀 footer 項目');
+  if (curItems.length) console.log('↷ footer 項目已有內容：不抄');
+  else {
+    const dept = must(await api('GET', '/items/footer_tabs?filter[key][_eq]=dept&fields=id,note'), '讀全站 footer 分頁')[0];
+    if (!dept) console.log('⚠ 全站 footer 找不到 dept 分頁：footer 項目留空');
+    else {
+      const keep = FOOTER_FIELDS.map(f => f.field).join(',');
+      const src = must(await api('GET', `/items/footer_items?filter[tab][_eq]=${dept.id}&sort=sort&limit=-1&fields=${keep}`), '讀全站 footer 項目');
+      if (src.length) must(await api('POST', `/items/${fItems}`, src), '抄 footer 項目');
+      console.log(`✓ 抄全站 footer dept 項目：${src.length} 項`);
+      const curNote = DRY ? null : must(await api('GET', `/items/${fSettings}?fields=note`), '讀辦公時間');
+      if (curNote?.note) console.log('↷ 辦公時間已有內容：不抄');
+      else { must(await api('PATCH', `/items/${fSettings}`, { note: dept.note || null }), '抄辦公時間'); console.log('✓ 抄辦公時間'); }
+    }
+  }
+
   if (!DRY) {
     const pub = await fetch(`${BASE}/items/${set.links}?fields=titleEn,url,category.nameEn`).then(r => r.json()).catch(e => ({ error: String(e) }));
     console.log('未登入讀到的值：', JSON.stringify(pub.data || pub));
+    const pubF = await fetch(`${BASE}/items/${fItems}?fields=type,labelEn&limit=3`).then(r => r.json()).catch(e => ({ error: String(e) }));
+    console.log('未登入讀到的 footer：', JSON.stringify(pubF.data || pubF));
   }
 }
 
 async function main() {
   console.log(DRY ? '── dry run：只讀取、不寫入 ──' : '── 寫入後台 ──');
+  const src = must(await api('GET', '/fields/footer_items'), '讀全站 footer_items 欄位');
+  FOOTER_FIELDS = src.filter(x => x.field !== 'id' && x.field !== 'tab').map(copyField);
   for (const set of SETS) await setupSet(set);
 }
 

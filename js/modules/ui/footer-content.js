@@ -16,13 +16,35 @@
  */
 
 import { CMS_API_BASE, cdnUrl, fetchCmsJson } from '../../config/api.js';
+import { currentPage } from '../../config/slugs.js';
 import { sitePath, SITE_BASE_PATHNAME } from './site-base.js';
 import { loadUiLabels } from './ui-labels.js';
 
 // 圖示檔案欄位深取 filename_disk（<uuid>.svg）→ 組 CloudFront URL 繞過弱機 /assets 逾時（見 CMS_CDN_BASE）。
-const TAB_FIELDS = 'key,nameZh,nameEn,note,markIcon.filename_disk,items.type,items.itemKey,items.labelZh,items.labelEn,' +
-  'items.textZh,items.textEn,items.phoneCountry,items.phoneNumber,items.phoneExt,items.iconFile.filename_disk,items.url';
+const ITEM_FIELDS = ['type', 'itemKey', 'labelZh', 'labelEn', 'textZh', 'textEn', 'phoneCountry', 'phoneNumber', 'phoneExt', 'iconFile.filename_disk', 'url'];
+const TAB_FIELDS = 'key,nameZh,nameEn,note,markIcon.filename_disk,' + ITEM_FIELDS.map((f) => `items.${f}`).join(',');
 const DEEP = encodeURIComponent(JSON.stringify({ items: { _sort: ['sort'] } }));
+
+// 連結頁各自一套 footer（user 2026-12-12「不是 share 同一個」）：後台在各自資料夾，<前綴>_footer＝項目、<前綴>_footer_settings＝辦公時間
+// （scripts/setup-linktree.cjs）。其餘頁＝全站 footer_tabs。footer 容器換頁不換 → 進出連結頁由 footer.js syncFooterSource 重建
+const LINK_FOOTERS = { links: 'linktree', 'student-links': 'linktree_students' };
+export const footerSource = () => LINK_FOOTERS[currentPage()] || 'site';
+
+// 連結頁那套包成「一個分頁」給下面同一套渲染（分頁列、legal 在連結頁由 links.css 藏）
+async function fetchLinkFooter(prefix) {
+  try {
+    const [items, settings] = await Promise.all([
+      fetchCmsJson(`${CMS_API_BASE}/${prefix}_footer?sort=sort&limit=-1&fields=${ITEM_FIELDS.join(',')}`),
+      fetchCmsJson(`${CMS_API_BASE}/${prefix}_footer_settings?fields=note`).catch(() => null),
+    ]);
+    if (!Array.isArray(items)) throw new Error('empty data');
+    items.forEach((it) => { it.iconUrl = cdnUrl(it.iconFile) || null; });
+    return { tabs: [{ key: prefix, nameEn: '', nameZh: '', note: settings?.note, items }], copyright: null };
+  } catch (err) {
+    console.warn('[footer] CMS fetch failed:', err && err.message);
+    return { tabs: [], copyright: null };
+  }
+}
 
 // 右下法務連結：固定站內頁；標籤吃後台 ui_labels（key 同 main-modular 分頁標題的 nav.<route 名>），這裡的字＝後台掛時的 fallback。
 // 2026-09-09：regulations 與 policy 合併為「Regulations & Policy」一頁（隱私政策併入 regulations.html）；
@@ -33,7 +55,8 @@ const LEGAL = [
   { key: 'nav.sitemap', labelEn: 'Site Map', labelZh: '網站導覽', url: 'sitemap.html' },
 ];
 
-let _dataPromise = null;
+/** @type {Map<string, Promise<any>>} */
+const _dataPromises = new Map();
 
 // copyright 設定（footer_settings 單例）：抓不到＝null（維持 HTML 靜態字），不拖累 tabs 主資料
 async function fetchCopyright() {
@@ -62,9 +85,9 @@ async function fetchFooterData() {
   }
 }
 
-function getFooterData() {
-  if (!_dataPromise) _dataPromise = fetchFooterData();
-  return _dataPromise;
+function getFooterData(source) {
+  if (!_dataPromises.has(source)) _dataPromises.set(source, source === 'site' ? fetchFooterData() : fetchLinkFooter(source));
+  return _dataPromises.get(source);
 }
 
 // icon URL 解析：CMS 是 http 絕對；本地路徑要 sitePath（inline style url() 依文件 base 解析、SPA 在 /pages/ 會錯）
@@ -230,8 +253,13 @@ export async function renderFooterContent(footerRoot) {
   const tabsBox = footerRoot.querySelector('.footer-tabs');
   if (!area || !tabsBox) return;
 
+  const source = footerSource();
+  footerRoot.dataset.footerSource = source;
   // ui_labels 失敗回 {}（不 reject）；header 已抓過＝吃 single-flight 快取
-  const [{ tabs, copyright }, labels] = await Promise.all([getFooterData(), loadUiLabels()]);
+  const [{ tabs, copyright }, labels] = await Promise.all([getFooterData(source), loadUiLabels()]);
+  // 抓的途中換了另一套（快速進出連結頁）＝那邊的重建會接手
+  if (footerRoot.dataset.footerSource !== source) return;
+  area.querySelectorAll('[data-footer-rendered]').forEach((n) => n.remove());
   if (!tabs || !tabs.length) return;
 
   // tab 標誌 viewBox 比例先量好（wordmark 才需要；社群 icon 走方框）

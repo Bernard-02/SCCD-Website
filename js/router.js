@@ -4,9 +4,9 @@
  */
 
 import { initPageModules, cleanupPageModules } from './main-modular.js';
-import { updateNavActive, clearNavActive, setNavActive, playPageIndicatorExit } from './header.js';
+import { updateNavActive, clearNavActive, setNavActive, playPageIndicatorExit, playHeaderChromeExit, playHeaderChromeEntrance } from './header.js';
 import { runPageExit } from './modules/ui/page-exit.js';
-import { initFooter } from './footer.js';
+import { initFooter, syncFooterSource } from './footer.js';
 import { playFooterExit, closeFooter, setFooterBtnRouteHidden } from './modules/ui/footer-scatter.js';
 import { holdModeColorPanel } from './modules/ui/mode-color-panel.js';
 import { SITE_BASE, SITE_BASE_PATHNAME, sitePath } from './modules/ui/site-base.js';
@@ -217,11 +217,19 @@ async function loadPage(route, search = '', fromUserNav = false) {
     // 有／沒有 footer 鈕的頁互換＝mode3 鉛筆的位置會跟著換（mode-color-panel.css 看 body.no-footer）：鉛筆也先收起，
     // 下面換完 class 才放＝在新位置跟 footer 鈕一起進場，不會被 footer 鈕當場往左推（user 2026-11-16）
     const pageExit = runPageExit(route);
-    const noFooter = ['generate', 'library', 'atlas', '404', 'links', 'student-links'].includes(route.page);
+    // 兩個連結頁手機也有 footer（整屏版、各自一套後台內容，只留資訊卡＋辦公時間：links.css；user 2026-12-12）；桌面那張散佈卡進不了 390 框＝照舊不給
+    const noFooter = ['generate', 'library', 'atlas', '404'].includes(route.page)
+      || (LINK_PAGES.includes(route.page) && SCCDHelpers.isDesktopLayout());
     // 直開內頁的第一次 loadPage 不算（body.no-footer 還沒設過、鉛筆也還沒進場）
-    const cornerSwap = (fromUserNav || swappedOnce) && noFooter !== document.body.classList.contains('no-footer');
+    // 去 404：header 鈕（404 頁內樣式藏）、鉛筆（mode-color-panel.js shouldShow 不給）都跟頁面同拍退場（user 2026-12-12；原本換完當下直接消失）
+    const to404 = route.page === '404' && !document.body.classList.contains('page-404');
+    const cornerSwap = (fromUserNav || swappedOnce) && (noFooter !== document.body.classList.contains('no-footer') || to404);
+    // 手機進出連結頁（桌面走 navigateTo 整頁載入）：header 那列跟頁面同拍退場、換完再進場（user 2026-12-12）。
+    // 看 body.page-links＝畫面上現在是哪種（中途被新 nav 作廢、header 收著時，下一次照樣補進場）
+    const linkSwap = fromUserNav && LINK_PAGES.includes(route.page) !== document.body.classList.contains('page-links');
     const [res] = await Promise.all([fetch(fetchUrl), pageExit, playFooterExit(), playPageIndicatorExit(),
-      noFooter ? setFooterBtnRouteHidden(true) : null, cornerSwap ? holdModeColorPanel(true) : null]);
+      noFooter ? setFooterBtnRouteHidden(true) : null, cornerSwap ? holdModeColorPanel(true) : null,
+      linkSwap || to404 ? playHeaderChromeExit() : null]);
     if (isStale()) return; // 中途有新 nav，放棄這次（不 cleanup 不 swap，讓新 nav 接手）
     if (!res.ok) throw new Error(`Failed to load ${route.htmlFile}`);
     const html = await res.text();
@@ -266,6 +274,8 @@ async function loadPage(route, search = '', fromUserNav = false) {
 
     // 更新 nav active state
     updateNavActive(route.page);
+    if (linkSwap) playHeaderChromeEntrance();   // updateNavActive 換好連結頁 class＝menu 鈕顯不顯已定
+    syncFooterSource();   // 進出連結頁＝footer 換成那頁自己那套（含上一頁／下一頁，不只點連結）
 
     // generate / library / atlas / 404 頁不顯示 footer
     const footerEl = document.getElementById('site-footer') || document.getElementById('site-footer-static');
@@ -439,7 +449,8 @@ export function navigateTo(url) {
   if (route !== NOT_FOUND_ROUTE && (crossesLayoutGroup(route.page) || crossesLinkPages(route.page))) {
     clearNavActive(route.page);
     setNavActive(route.page);
-    return Promise.allSettled([runPageExit(route), playFooterExit(), playPageIndicatorExit()]).then(() => {
+    return Promise.allSettled([runPageExit(route), playFooterExit(), playPageIndicatorExit(),
+      crossesLinkPages(route.page) ? playHeaderChromeExit() : null]).then(() => {
       sessionStorage.setItem(NAV_HANDOFF_KEY, '1');
       window.location.assign(sitePath(route.htmlFile) + pub.search + pub.hash);
     });

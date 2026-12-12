@@ -7,8 +7,16 @@
   /* header 只留 logo＋mode 鈕（menu 鈕、menu 面板藏）；學生版連 mode 鈕也藏（固定 mode2，theme-toggle.js applyModeForPage） */
   body.page-links #site-header header [data-bar="menu"],
   body.page-links #site-header header .mobile-header-btn:not(#mode-btn-mobile),
+  /* menu 鈕外的進場遮罩（header.js 包的）也藏：0 寬仍吃一個 gap＝mode 鈕對不到 menu 鈕的位置（user 2026-12-12） */
+  body.page-links #site-header header .header-bar-clip:has(> .mobile-header-btn:not(#mode-btn-mobile)),
   body.page-links .mobile-nav,
   body.page-student-links #mode-btn {
+    display: none !important;
+  }
+  /* footer（手機整屏版，router 只在桌面以外給；user 2026-12-12）：只留可自訂的資訊卡（照舊在捲動框裡捲）＋辦公時間
+     （本來就在捲動框外貼底＝legal 拿掉後底對齊 footer 鈕）。tab 列、legal＋標章＋copyright 不要（legal 塊進場時會被包一層遮罩） */
+  body.page-links .footer-tabs,
+  body.page-links :is(.footer-privacy, .clip-reveal-wrapper:has(> .footer-privacy)) {
     display: none !important;
   }
   /* 手機 mode 鈕外殼用 visibility：整顆拿掉＝這列沒東西撐高、logo 往上跳（同 404） */
@@ -16,9 +24,13 @@
     visibility: hidden !important;
   }
 
+  /* 內容整塊對齊畫面水平中線（user 2026-12-12）：上下 padding 同值＝放得下時剛好在視窗正中；放不下＝從 header 下方開始往下捲 */
   #links-page {
     min-height: 100svh;
-    padding: var(--mobile-content-top) var(--container-padding) var(--spacing-3xl);
+    padding: var(--mobile-content-top) var(--container-padding);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
   #links-content {
     display: grid;
@@ -26,6 +38,14 @@
     column-gap: var(--spacing-sm);   /* 同 curriculum 手機標籤↔卡片 */
     row-gap: var(--spacing-2xl);     /* 同 curriculum 必修↔選修 */
   }
+  /* 字級比 curriculum 大一級（user 2026-12-12）：s→md，字卡內距跟字級走 */
+  #links-content :is(.courses-mobile-row-label, .courses-grid-card) {
+    font-size: var(--font-size-md);
+    line-height: var(--line-height-md);
+  }
+  #links-content .courses-grid-card { padding: var(--card-pad-md); }
+  /* 英中距也跟字級走 md（courses.css 兩處都是 s） */
+  #links-content :is(.courses-mobile-row-label-type, .courses-grid-card) { row-gap: var(--space-en-zh-md); }
   /* 每個分類各自一個 subgrid：左欄同寬＝各列卡片左緣對齊；標籤釘在內容頂、捲到列尾被下一列推走（同 curriculum） */
   #links-content .courses-mobile-row {
     display: grid;
@@ -44,6 +64,7 @@
     /* 手機的設計變數（同 variables.css 手機段，這頁用到的幾個）；寫 px＝大螢幕根字級放大時也維持手機尺寸 */
     body.page-links {
       --font-size-s: 14px;
+      --font-size-md: 16px;
       --spacing-2xl: 48px;
       --spacing-3xl: 64px;
       --container-padding: 24px;
@@ -53,6 +74,18 @@
     #links-page {
       max-width: 390px;
       margin-inline: auto;
+    }
+    /* footer（iPad／橫向手機；桌面沒有）也收進同一個框、從 logo 底下開始、單欄＝同直向手機：矮橫向 footer 原本讓出最左的 logo 欄＋兩欄，
+       連結頁的 logo 在置中的框裡＝會壓到字。landscape.css 沒分層＝要 !important 才蓋得過 */
+    body.page-links .footer-shell {
+      padding-top: calc(var(--mobile-bottom-anchor) - 6px + 56px + var(--spacing-md)) !important;
+    }
+    body.page-links .footer-inner {
+      width: 100%;
+      max-width: 390px;
+      margin-inline: auto;
+      padding-left: var(--container-padding) !important;
+      grid-template-columns: minmax(0, 1fr) !important;
     }
     /* header 換手機那列（桌面列藏）；JS 端「場上是哪列」看 SCCDHelpers.usesMobileHeader() */
     body.page-links #site-header header > .site-container > .md\:flex { display: none !important; }

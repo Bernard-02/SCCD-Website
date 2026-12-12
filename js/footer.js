@@ -4,10 +4,20 @@
  */
 
 // footer-scatter：每次刷新 random 散佈 + collision resolution（v4，取代 v3 grid）
-import { initFooterScatter, ensureFooterBtn } from './modules/ui/footer-scatter.js';
+import { initFooterScatter, ensureFooterBtn, rebuildFooter } from './modules/ui/footer-scatter.js';
 // footer 內容（tab + 散佈項目）走 Directus footer_tabs/footer_items（2026-08-11）；渲染完才 init 散佈
-import { renderFooterContent } from './modules/ui/footer-content.js';
+import { renderFooterContent, footerSource } from './modules/ui/footer-content.js';
 import { sitePath } from './modules/ui/site-base.js';
+
+// 進出連結頁（各自一套後台 footer，user 2026-12-12）：footer 容器換頁不換 → 渲染的不是這頁那套就重建（router 換頁後呼叫；同一套不動、
+// 還沒渲染過＝initFooter 自己會照這頁渲）
+export function syncFooterSource() {
+  const src = footerSource();
+  document.querySelectorAll('footer.footer-shell, footer#site-footer-static').forEach((f) => {
+    const cur = /** @type {HTMLElement} */ (f).dataset.footerSource;
+    if (cur && cur !== src) rebuildFooter(f, renderFooterContent);
+  });
+}
 
 export function initFooter() {
   const footerContainer = document.getElementById('site-footer');
