@@ -280,9 +280,10 @@
   .class-division-btn > div:first-child {
     margin-bottom: var(--space-en-zh-s);
   }
-  /* about BFA/MDES 首行 .text-md：無 md 專屬 token，用 -s；特異度 0,3,0 贏過上面 0,2,1 */
+  /* about 組別鈕／DSD 子展覽 tab 首行 .text-md：英中距吃 md（user 2026-12-12 md 雙語統一 3px，原本沒 md token 借 s）；
+     特異度 0,3,0 贏過上面 0,2,1（那條留給 s 字級的系友城市鈕、DSD 場次列） */
   .class-division-btn > .text-md:first-child {
-    margin-bottom: var(--space-en-zh-s);
+    margin-bottom: var(--space-en-zh-md);
   }
   /* 分類 btn 斷行＝max-width 自然換行（非強制換行）；短的 bfa/mdes 免 cap（單行 hug） */
   /* 創作基礎短、恆單行（免 flex 在臨界寬擠成兩行） */
