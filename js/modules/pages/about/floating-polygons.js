@@ -434,9 +434,12 @@ export function initAboutPolygons() {
       s.from = s.cur.slice();   // 從當下的樣子接著變（變到一半又觸發也不跳）
       s.to = genShape(nextSides[i], s.R);
       s.cur = s.from.slice();
+      // 先砍舊的再開新的：overwrite:'auto' 要等新 tween 第一次 render 才砍舊的，那一拍舊 tween 先跑、
+      // 把 m 寫回它的進度（例 0.54）→ 新 tween 從那裡起算＝連點時形狀直接跳到新形狀的半路
+      gsap.killTweensOf(s, 'm,scale');
       s.m = 0;
-      gsap.to(s, { m: 1, duration: DUR.reveal, ease: EASE.move, overwrite: 'auto', onUpdate: () => blend(s) });
-      gsap.to(s, { scale: 0.7 + Math.random() * 0.7, duration: DUR.reveal, ease: EASE.move, overwrite: 'auto' });
+      gsap.to(s, { m: 1, duration: DUR.reveal, ease: EASE.move, onUpdate: () => blend(s) });
+      gsap.to(s, { scale: 0.7 + Math.random() * 0.7, duration: DUR.reveal, ease: EASE.move });
       s.heading = Math.random() * Math.PI * 2; // 方向隨機重擲（user 2026-08-10）
       s.speed = 18 + Math.random() * 14;
     });
