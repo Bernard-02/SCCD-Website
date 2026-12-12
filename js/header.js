@@ -102,7 +102,10 @@ function syncLinkPageClass(page) {
   document.body.classList.toggle('page-student-links', page === 'student-links');
 }
 function prepareHeaderEntrance(currentPage) {
-  if (typeof gsap === 'undefined' || prefersReducedMotion() || currentPage === 'create' || currentPage === 'generate') return;
+  if (typeof gsap === 'undefined') return;
+  // reload /create：mode 鈕首繪前就收好（之後 updateToggleBtnVisualState 再叫＝已收著、no-op），不在眼前滑出去
+  if (currentPage === 'create' || currentPage === 'generate') { animateHeaderModeBtnHide(0); return; }
+  if (prefersReducedMotion()) return;
   _logoReady = new Promise(r => { _logoReadyResolve = r; });
   footerHideLogo({ duration: 0, hid: revealHidden() });
   footerHideBars({ duration: 0 });
@@ -843,16 +846,17 @@ export function triggerGenerateLogo() {
 // 收著期間 getFooterHideTargets 排除它：footer-near / lightbox 的 show 才不會在 /create 把鈕放出來。
 let modeBtnCreateHidden = false;
 
-export function animateHeaderModeBtnHide() {
+export function animateHeaderModeBtnHide(duration = DUR.medium) {
   const modeBtn = /** @type {HTMLElement | null} */ (document.querySelector('#mode-btn'));
-  if (typeof gsap === 'undefined' || !modeBtn) return Promise.resolve();
+  // 已收著再收＝換方向會斜穿過遮罩露出來
+  if (typeof gsap === 'undefined' || !modeBtn || modeBtnCreateHidden) return Promise.resolve();
   modeBtnCreateHidden = true;
   const mask = ensureBarMask(modeBtn);
   if (mask) mask.style.overflow = 'clip';
   modeBtn.style.transition = 'none';
   const off = barHideOffset(pickBarDir(modeBtn), modeBtn, mask || modeBtn);
   return new Promise(resolve => {
-    gsap.to(modeBtn, { x: off.x, y: off.y, duration: DUR.medium, ease: EASE.exit, overwrite: 'auto', onComplete: resolve });
+    gsap.to(modeBtn, { x: off.x, y: off.y, duration, ease: EASE.exit, overwrite: 'auto', onComplete: resolve });
   });
 }
 
