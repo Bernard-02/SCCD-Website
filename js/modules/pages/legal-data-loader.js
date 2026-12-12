@@ -12,7 +12,7 @@
 import { CMS_API_BASE, fetchCmsJson } from '../../config/api.js';
 import { loadComingSoon, isComingSoon } from '../../config/coming-soon.js';
 import { normalizeBodyHtml } from './activities-data-loader.js';  // 富文本比照 admission-body：自動補 lang="zh-Hant" → ZH 區塊吃 ZH 行距
-import { navChipHidden, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
+import { navChipHidden, navChipDur, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { initListAccordion, refreshStickyPinObservers } from '../accordions/list-accordion.js';  // zebra 手風琴（Regulations & Policy / Support 共用 admission 那套）
@@ -558,12 +558,16 @@ export async function loadSitemap() {
     const bands = /** @type {HTMLElement[]} */ (Array.from(contentEl.querySelectorAll('.legal-map-pgroup:nth-child(odd)')));
     if (typeof gsap !== 'undefined' && targets.length && !prefersReducedMotion()) {
       // 出生已烙單邊 100% clip 全藏；layout 好才量寬高補 translate 向量（clip/translate 不動 layout → 迴圈讀寫不 thrash）
-      targets.forEach(el => gsap.set(el, navChipHidden(el, el.dataset.revealDir)));
+      const hid = targets.map(el => navChipHidden(el, el.dataset.revealDir));
+      targets.forEach((el, i) => gsap.set(el, hid[i]));
       const STAGGER_AMOUNT = 0.25;
+      // 時長＝全站速度規則＋EASE.enter（user 2026-12-12「sitemap 有點快，上面的段落文字也要調」；原一律 DUR.base＋EASE.wipe）：
+      // 說明段是滿寬的一大塊、左右進要走很遠＝比卡片久；卡片都小＝下限
+      const durs = hid.map(h => navChipDur(h));
       gsap.to(targets, {
         ...NAV_CHIP_SHOWN,
-        duration: DUR.base,
-        ease: EASE.wipe,   // 同 curriculum 灰卡
+        duration: (/** @type {number} */ i) => durs[i],
+        ease: EASE.enter,   // 同 curriculum 卡片
         stagger: { amount: STAGGER_AMOUNT },
         overwrite: true,
         clearProps: 'clipPath,translate',
@@ -571,8 +575,9 @@ export async function loadSitemap() {
       const each = targets.length > 1 ? STAGGER_AMOUNT / (targets.length - 1) : 0;   // GSAP amount＝首末間隔
       bands.forEach(b => {
         const first = /** @type {HTMLElement | null} */ (b.querySelector('.legal-map-card'));
+        const fi = Math.max(0, targets.indexOf(first));
         coverZebra(b, first?.dataset.revealDir === 'top');
-        uncoverZebra(b, DUR.base, Math.max(0, targets.indexOf(first)) * each);
+        uncoverZebra(b, durs[fi], fi * each);   // 底色跟該組第一張卡同拍同長
       });
       registerPageExit(() => new Promise(res => {
         // 斑馬帶反向收回（底色往起點那側縮，跟卡片同時長）

@@ -21,7 +21,7 @@ import { registerPageExit } from '../../ui/page-exit.js';
 import { ensureCardMask, fitCardToText, revealHidden } from '../../ui/scroll-animate.js';
 import { whenImgReady } from '../../ui/img-ready.js';
 import { loadAboutClasses } from './about-source.js';
-import { EASE } from '../../ui/motion.js';
+import { EASE, revealDur } from '../../ui/motion.js';
 
 // slot 間距：slot 0 起始貼左、slot 1/2 各往右平移 ~28%（從 32% 縮小）
 // 避免 slot 2 + landscape 圖寬度溢出 .division-images 容器右緣（container ~720px 在 1920w，slot2 64% + 462 = ~923 溢出 200px）
@@ -465,21 +465,25 @@ export function createClassImagesSlideshow(container, pool, opts = {}) {
       if (total === 0) { resolve(); return; }
       let done = 0;
       const onOne = () => { if (++done >= total) resolve(); };
+      // 進場（show）＝全站速度規則＋EASE.enter：每張照自己這次要滑的距離（user 2026-12-12；原 ANIM_DUR＋EASE.wipe＝圖那麼大也 0.5s、
+      // 起步慢中段衝）。退場（hide）、輪播換張照舊。時長在起跑當下才量（圖 decode 完才有尺寸）
+      const vars = (/** @type {Element} */ target) => mode === 'hide'
+        ? { ...revealHidden(), duration: ANIM_DUR, ease: EASE.wipe }
+        : { ...REVEAL_SHOWN, duration: revealDur(target), ease: EASE.enter };
       // 圖片：img 在 wrapper 遮罩內滑動。hide=每張獨立隨機 4 向、show=歸位。
       // show 先 gate 到 decode 完才滑入（whenImgReady），避免還沒載完就滑進空框、圖再閃出（user 2026-09-11）。
       // peekNav 等全部到齊才一起揭：外圈位置吃內圈寬，先揭的會被晚到的內圈推一下
       const allReady = peekNav && mode === 'show' ? Promise.all(imgWrappers.map(el => whenImgReady(el.firstElementChild))) : null;
       imgWrappers.forEach(el => {
         const inner = el.firstElementChild;
-        const run = () => gsap.to(inner, { ...(mode === 'hide' ? revealHidden() : REVEAL_SHOWN), duration: ANIM_DUR, ease: EASE.wipe, overwrite: 'auto', onComplete: onOne });
+        const run = () => gsap.to(inner, { ...vars(inner), overwrite: 'auto', onComplete: onOne });
         if (mode === 'show') (allReady || whenImgReady(inner)).then(run); else run();
       });
       if (clipText) gsap.to(clipText, { clipPath: mode === 'hide' ? randomHideClip() : SHOW_CLIP, duration: ANIM_DUR, ease: EASE.wipe, onComplete: onOne });
       // reveal text 卡：clip-reveal 隨機 4 向（整塊色卡在貼身遮罩內純位移，無 clip-path）
       if (revealText) {
         if (mode === 'show') fitTextCard(); // 揭露前貼合寬度（隱藏態量寬 OK，translate 不影響寬）
-        const to = mode === 'hide' ? revealHidden() : REVEAL_SHOWN;
-        gsap.to(textHlEl, { ...to, duration: ANIM_DUR, ease: EASE.wipe, overwrite: 'auto', onComplete: onOne });
+        gsap.to(textHlEl, { ...vars(textHlEl), overwrite: 'auto', onComplete: onOne });
       }
     });
   }

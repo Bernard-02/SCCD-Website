@@ -1148,9 +1148,10 @@ function buildDesktopEventTabs(root, items) {
 
   // box clip-reveal＝貼身遮罩內整塊色卡隨機四向平移（同 programs 說明卡）；三塊同時、不分梯次（user）
   const BOX_DUR = 0.5;
-  const tweenBoxes = (i, shown) => Promise.all(boxes[i].map(b => gsap.to(b, {
-    ...(shown ? { xPercent: 0, yPercent: 0 } : revealHidden()), duration: BOX_DUR, ease: EASE.wipe, overwrite: 'auto',
-  })));
+  // 進場＝全站速度規則＋EASE.enter（跟右邊的圖同一拍、同曲線；user 2026-12-12）；退場照舊 BOX_DUR＋wipe
+  const tweenBoxes = (i, shown) => Promise.all(boxes[i].map(b => gsap.to(b, shown
+    ? { xPercent: 0, yPercent: 0, duration: revealDur(b), ease: EASE.enter, overwrite: 'auto' }
+    : { ...revealHidden(), duration: BOX_DUR, ease: EASE.wipe, overwrite: 'auto' })));
   // 貼字寬 → box 欄跟著縮 → gallery 變寬 → 圖重排（adaptiveSlots 位置吃容器寬）
   const fit = (i) => {
     boxes[i].forEach(fitCardToText);

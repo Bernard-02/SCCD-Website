@@ -203,7 +203,10 @@ function playControlBarEntrance(onDone, mobile = false) {
     gsap.set(boxes, { clearProps: 'transform' });
     onDone?.();
   };
-  const tween = gsap.to(boxes, { x: 0, y: 0, duration: DUR.medium, ease: EASE.enter, stagger: delay, onComplete: finish });
+  // 時長＝全站速度規則（motion.js durFor；user 2026-12-12「create 的進場也同步一下，現在有點快」，原固定 DUR.medium）：
+  // 每盒照自己那個 unit 要滑的距離算（off＝unit 邊長的 110%）；同 unit 的兩塊距離相同＝時長相同、照樣一起動
+  const dur = (/** @type {number} */ i) => durFor(Math.hypot(off[i].x, off[i].y) / 1.1, !!off[i].x);
+  const tween = gsap.to(boxes, { x: 0, y: 0, duration: dur, ease: EASE.enter, stagger: delay, onComplete: finish });
   cancelControlBarEntrance = () => { tween.kill(); finish(); };
 }
 
@@ -215,12 +218,11 @@ function playLogoEntrance(mobile = false) {
   const box = document.getElementById(mobile ? 'canvas-container' : 'desktop-canvas-container');
   if (!box || typeof gsap === 'undefined' || prefersReducedMotion()) return;
   box.style.clipPath = 'inset(50%)';
-  let frames = 0, raf = 0, tween = null;
+  let frames = 0, raf = 0;
+  /** @type {Animation | null} */ let anim = null;
   const finish = () => {
     cancelAnimationFrame(raf);
-    tween?.kill();
-    const cv = box.querySelector('canvas');
-    if (cv) gsap.set(cv, { clearProps: 'transform' });
+    if (anim) { anim.onfinish = null; anim.cancel(); anim = null; }   // cancel＝位移效果拿掉、畫布回定位
     box.style.clipPath = '';
     cancelLogoEntrance = null;
   };
@@ -234,8 +236,13 @@ function playLogoEntrance(mobile = false) {
     const r = bb || { top: 0, left: 0, width: W, height: H };
     box.style.clipPath = `inset(${r.top - PAD}px ${W - r.left - r.width - PAD}px ${H - r.top - r.height - PAD}px ${r.left - PAD}px)`;
     const { xPercent, yPercent } = revealHidden();
-    tween = gsap.fromTo(cv, { x: xPercent / 100 * (r.width + 2 * PAD), y: yPercent / 100 * (r.height + 2 * PAD) },
-      { x: 0, y: 0, duration: durFor(xPercent ? r.width + 2 * PAD : r.height + 2 * PAD, !!xPercent), ease: EASE.enter, onComplete: finish });
+    const dx = xPercent / 100 * (r.width + 2 * PAD), dy = yPercent / 100 * (r.height + 2 * PAD);
+    // 走 WAAPI（合成器）不走 GSAP：進頁這一刻 p5 在初始化＋每格重畫，GSAP 靠主執行緒＝起跑那 30～60ms 常被吃掉，
+    // power3.out 最快的就是開頭＝第一格畫出來已經進來三成、看起來比 0.6s 快很多（user 2026-12-12「蠻快的，有 0.6s 嗎」；
+    // 逐幀量：九成 0.19s 就到，理論值 0.26s）。曲線＝library COVER_EASE 同一組（≈ EASE.enter）。動 translate 不動 transform＝不蓋掉畫布既有的 transform
+    anim = cv.animate([{ translate: `${dx.toFixed(2)}px ${dy.toFixed(2)}px` }, { translate: '0px 0px' }],
+      { duration: durFor(xPercent ? r.width + 2 * PAD : r.height + 2 * PAD, !!xPercent) * 1000, easing: 'cubic-bezier(0.165, 0.84, 0.44, 1)', fill: 'backwards' });
+    anim.onfinish = finish;
   };
   raf = requestAnimationFrame(start);
 }

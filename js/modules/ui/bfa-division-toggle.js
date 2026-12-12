@@ -16,7 +16,7 @@ import { registerPageExit } from './page-exit.js';
 import { registerPageCleanup } from './page-cleanup.js';
 import { ensureCardMask, fitCardToText, revealHidden, navChipHidden, NAV_CHIP_SHOWN, pickNavDir } from './scroll-animate.js';
 import { pauseVideoEl } from './pause-offscreen-video.js';
-import { DUR, EASE } from './motion.js';
+import { DUR, EASE, revealDur } from './motion.js';
 import { bindNavBtnFit } from './section-switch-helpers.js';
 
 export function initBFADivisionToggle() {
@@ -257,7 +257,7 @@ export function initBFADivisionToggle() {
         ensureCardMask(newText);
         fitCardToText(newText);   // 揭露前貼合寬度（隱藏態量寬 OK）
         gsap.set(newText, revealHidden());
-        gsap.to(newText, { ...REVEAL_SHOWN, duration: WORKS_ANIM_DUR, ease: EASE.wipe });
+        gsap.to(newText, { ...REVEAL_SHOWN, duration: revealDur(newText), ease: EASE.enter });   // 進場＝全站速度規則（同 Programs 說明卡）
       }
     }
 
@@ -650,9 +650,11 @@ export function initBFADivisionToggle() {
     const panel = activeWorksPanel();
     if (!panel) return;
     const text  = panel.querySelector('[data-works-hl]');
-    const video = worksVideoParts(panel);
-    if (video) gsap.to(video, { yPercent: 0, xPercent: 0, duration: WORKS_ANIM_DUR, ease: WORKS_VIDEO_EASE, overwrite: true });
-    if (text)  { ensureCardMask(text); fitCardToText(text); gsap.to(text, { ...REVEAL_SHOWN, duration: WORKS_ANIM_DUR, ease: EASE.wipe, overwrite: true }); }
+    const video = [...worksVideoParts(panel)];
+    // 進場＝全站速度規則（motion.js revealDur＋EASE.enter；user 2026-12-12「Works 的 yt box 進場很快」）：原本固定 0.5s＋power3.inOut，
+    // 影片盒那麼大、大半路程擠在中間 0.2s 衝完。影片＋playlist 同一組同方向一起動＝共用最久那個的時長。切 tab 的換片（上面）不是進場、照舊
+    if (video.length) gsap.to(video, { yPercent: 0, xPercent: 0, duration: Math.max(...video.map(el => revealDur(el))), ease: EASE.enter, overwrite: true });
+    if (text)  { ensureCardMask(text); fitCardToText(text); gsap.to(text, { ...REVEAL_SHOWN, duration: revealDur(text), ease: EASE.enter, overwrite: true }); }
   };
 
   // ─── Initial State ───────────────────────────────────────────
