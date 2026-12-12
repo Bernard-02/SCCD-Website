@@ -546,7 +546,7 @@ export function initTimeline() {
     listView.innerHTML =
       '<div class="tl-list-grid"><div class="tl-list-cell">' +
         '<div class="tl-list-rect timeline-card-inner"><div class="tl-list-content">' +
-          '<div class="tl-list-years list-scroll"></div>' +
+          '<div class="tl-list-years list-scroll" tabindex="0" role="region" aria-label="沿革年表 History timeline"></div>' +
         '</div></div>' +
       '</div></div>';
     area.appendChild(listView);

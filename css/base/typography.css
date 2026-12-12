@@ -302,6 +302,10 @@ html.mode-switching.mode-switching #canvas-container {
   outline: 2px solid var(--theme-fg);
   outline-offset: 2px;
 }
+/* 自己拿焦點的捲動框（裡面沒有可聚焦的元素、鍵盤要捲得到）：外框畫在框內，外層 overflow:hidden 才不會裁掉 */
+:is(.tl-list-years, #library-awards-scroll):focus-visible {
+  outline-offset: -2px;
+}
 /* 觸控／筆 tap 之後（helpers.js 掛 html.input-touch、keydown 拿掉）不畫外框：iPad 上 tap 也會命中 :focus-visible（user 2026-10-31） */
 html.input-touch :focus-visible {
   outline: none;

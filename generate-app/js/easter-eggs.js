@@ -171,6 +171,7 @@ function createSpecialEasterEggContainer() {
 
   // 創建圖片元素
   specialEasterEggImgElement = document.createElement('img');
+  specialEasterEggImgElement.alt = '';   // 裝飾圖（彩蛋動畫）：螢幕閱讀器略過
   // 根據裝置類型設定不同大小
   if (isMobileMode) {
     specialEasterEggImgElement.style.width = '55vw'; // 手機版：35vw
