@@ -12,6 +12,100 @@ function wheelRevealHidden() {
     return { xPercent: 0, yPercent: Math.random() < 0.5 ? 110 : -110 };
 }
 
+// mode3 不顯示色 bar 與它的 reset（user 2026-12-12）。兩個各自 clip-reveal 進出（遮罩各自的形狀、方向每次重抽：
+// 色 bar 只上下＝user 指定，又長又扁、左右要橫跨整條；它的 reset 四向；時長曲線同色環的進退場）。
+// 順序兩邊對稱——bar 只在 mode1／2 的畫面裡出現：
+//   進 mode3＝還在 mode2 的畫面先滑出（leaveRgbSplitThen，mode 鈕點下去先跑這段）→ 滑完才切 mode，
+//            三條 slider＋右邊兩顆鈕同時位移到置中；
+//   離開 mode3＝切完 mode、位移讓出位置 → 才滑進來。
+// 面板收著、手機版面、第一次同步＝直接切不播
+// 桌面、手機各一套（面板＋色 bar 內層＋reset icon）；會動的是當下版面那一套
+const rgbSplitGroup = (mobile) => {
+    const group = mobile ? document.querySelector('.mobile-custom-angle-controls') : document.getElementById('custom-angle-controls');
+    const parts = group ? [group.querySelector('.rgb-split-inner'), group.querySelector('.split-reset-img')] : [null];
+    const open = !!group && !parts.includes(null) && (mobile ? !group.classList.contains('hidden') : group.classList.contains('show'));
+    return { group, parts, open };
+};
+const rgbSplitHiddenAt = (i) => i === 0 ? { xPercent: 0, yPercent: Math.random() < 0.5 ? 110 : -110 } : wheelRevealHidden();
+let rgbSplitLeaving = false;   // 滑出中（還沒切 mode）
+let rgbSplitLeft = false;      // 已經滑出、等 mode 切過去（setRgbSplitShown 接手時不再播一次）
+
+// mode 鈕在 mode2 點下去（桌面 sketch.js、手機 mobile.js cycleModeButton）：色 bar 看得到就先滑出、滑完才 call done（切到 mode3）；
+// 看不到（面板沒開）就直接切
+function leaveRgbSplitThen(done) {
+    if (rgbSplitLeaving) return;   // 滑出中再點＝等這次切完
+    const { group, parts, open } = rgbSplitGroup(isMobileMode);
+    if (!open || group.classList.contains('no-split') || typeof gsap === 'undefined') { done(); return; }
+    rgbSplitLeaving = true;
+    gsap.killTweensOf(parts);
+    parts.forEach((el, i) => gsap.to(el, { ...rgbSplitHiddenAt(i), duration: 0.2, ease: 'power2.in' }));
+    gsap.delayedCall(0.2, () => { rgbSplitLeaving = false; rgbSplitLeft = true; done(); });
+}
+
+let rgbSplitSeq = 0;
+let rgbSplitShown;   // undefined＝還沒同步過（第一次不播）
+function setRgbSplitShown(show) {
+    if (rgbSplitShown === show) return;
+    const first = rgbSplitShown === undefined;
+    rgbSplitShown = show;
+    const seq = ++rgbSplitSeq;
+    const left = rgbSplitLeft;
+    rgbSplitLeft = false;
+    const hasGsap = typeof gsap !== 'undefined';
+    // 沒在用的那套版面直接同步（視窗拉寬縮窄換版面時狀態是對的）
+    const idle = rgbSplitGroup(!isMobileMode);
+    if (idle.group) idle.group.classList.toggle('no-split', !show);
+    if (hasGsap && !idle.parts.includes(null)) gsap.set(idle.parts, { xPercent: 0, yPercent: 0 });
+    const { group, parts, open } = rgbSplitGroup(isMobileMode);
+    if (!group || parts.includes(null)) return;
+    // 位移：桌面＝量高度差自己補間（下面 relayout）；手機＝那一列的高用 CSS 過渡收放（create.css），slider 跟著走
+    const movers = isMobileMode ? [] : [...group.querySelectorAll('.slider-container, .icon-pair')];
+    if (hasGsap) gsap.killTweensOf([...parts, ...movers]);
+    if (first || !open || !hasGsap) {
+        group.classList.toggle('no-split', !show);
+        if (hasGsap) { gsap.set(parts, { xPercent: 0, yPercent: 0 }); gsap.set(movers, { clearProps: 'transform' }); }
+        return;
+    }
+    const cssDur = (name, fallback) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || fallback;
+    const moveDur = isMobileMode ? cssDur('--dur-fast', 0.3) : cssDur('--dur-base', 0.4);
+    const topInBox = (el) => { let y = 0; for (let n = el; n && n.id !== 'rotation-box'; n = n.offsetParent) y += n.offsetTop; return y; };
+    const relayout = () => {
+        // 量「換排版前（含還沒跑完的位移）→ 換排版後」各自在控制盒裡的高度差，從舊位置滑到新位置
+        const before = movers.map(el => topInBox(el) + (gsap.getProperty(el, 'y') || 0));
+        group.classList.toggle('no-split', !show);
+        movers.forEach((el, i) => gsap.fromTo(el, { y: before[i] - topInBox(el) },
+            { y: 0, duration: moveDur, ease: 'power2.inOut', clearProps: 'transform' }));
+    };
+    if (!show) {
+        if (left) { relayout(); return; }   // 正常路徑：切 mode 前已經滑出
+        // 不是從 mode 鈕切進 mode3（沒先滑出）：補播一次再位移
+        parts.forEach((el, i) => gsap.to(el, { ...rgbSplitHiddenAt(i), duration: 0.2, ease: 'power2.in' }));
+        gsap.delayedCall(0.2, () => { if (seq === rgbSplitSeq) relayout(); });   // delayedCall 不吃 killTweensOf → 序號作廢
+        return;
+    }
+    // 滑出到一半就切回來（排版還沒換）＝從當下位置滑回去；已經藏好的＝重抽方向、等位移讓出位置再進
+    const wasGone = group.classList.contains('no-split');
+    if (wasGone) { parts.forEach((el, i) => gsap.set(el, rgbSplitHiddenAt(i))); relayout(); }
+    parts.forEach(el => gsap.to(el, { xPercent: 0, yPercent: 0, duration: 0.4, ease: 'power2.out', delay: wasGone ? moveDur : 0 }));
+}
+
+// RGB 字數分配 bar（桌面、手機各一條）：段長＝各色字數（flex-grow），三色都有字（≥3 字）才可調；不到 3 字＝灰、段長照比例。
+// 桌面：面板收合中不換外觀（同 slider：按 play 收起時不要瞬間變灰）；手機：能不能調同手機 slider 的條件
+function updateRgbSplit(controlsEnabled) {
+    const n = letters.length;
+    setRgbSplitShown(targetMode !== 'Wireframe');
+    const counts = n >= 3 ? splitCounts(n) : rgbRatio;
+    document.querySelectorAll('.rgb-split').forEach((bar) => {
+        const panel = bar.closest('.mobile-custom-angle-controls');
+        const usable = panel ? (n > 0 && !autoRotate && !isEasterEggActive) : controlsEnabled;
+        const reset = (panel || document).querySelector('.split-reset');
+        if (reset) reset.disabled = !(usable && n >= 3);
+        if (!panel && !usable) return;
+        bar.querySelectorAll('.rgb-seg').forEach((seg, i) => { seg.style.flexGrow = counts[i]; });
+        bar.classList.toggle('enabled', usable && n >= 3);
+    });
+}
+
 // --- 完全參照 ref.js:278-346 重寫 updateUI ---
 function updateUI() {
     const hasText = letters.length > 0;
@@ -359,6 +453,8 @@ function updateUI() {
                 }
             }
         });
+
+        updateRgbSplit(customControlsEnabled);
 
         // 更新滑桿數值標籤，並加上正號（使用陣列迴圈）
         // 如果正在 ease，顯示目標角度（正規化後的）；否則顯示當前角度

@@ -94,9 +94,9 @@
   --custom-area-padding-horizontal: calc(22px * var(--scale));
 
   /* 控制盒共用高度（rotation box 以 Custom 展開為準；mode／save 盒同用） */
-  --rotation-box-min-height: calc(120px * var(--scale));
+  --rotation-box-min-height: calc(132px * var(--scale));   /* 改這個數字要同步 utils.js updateDesktopScale 的 672（＝540＋這個） */
 
-  --icon-size: calc(32px * var(--scale)); /* 容器 32 補償 SVG 內容只佔 viewBox ~65%（視覺 ≈ 24） */
+  --icon-size: calc(24px * var(--scale)); /* 桌面右欄三顆（色 bar reset／shuffle／角度 reset）；圖案約佔 viewBox 75%（視覺 ≈ 18） */
   --button-icon-size: calc(48px * var(--scale)); /* Custom/Auto/Standard/Inverse 按鈕內的 icon */
 
   --slider-width: calc(315px * var(--scale));
@@ -213,7 +213,9 @@ body.create-kb-open #site-header {
 }
 
 /* 下方控制區 */
+/* 桌面控制盒的 thumb（三條角度 slider＋色 bar 的交界直條）高 12（user 2026-12-12；手機面板維持 #create-app 的 14） */
 .control-panel {
+  --slider-thumb-size: calc(12px * var(--scale));
   flex-shrink: 0;
   display: flex;
   flex-direction: row;
@@ -279,11 +281,12 @@ body.create-kb-open #site-header {
 .create-fake-caret {
   position: absolute;
   width: 1.5px;
-  background: currentColor;
+  background: currentColor;   /* ＝字色：mode1／2 輸入框字色同 #create-app；切 mode、mode3 換色都跟著走（原本 JS 對位時寫死 inline＝切完留舊色） */
   pointer-events: none;
   display: none;
   animation: create-caret-blink 1s steps(1) infinite;
 }
+#create-app.wireframe-mode .create-fake-caret { background: var(--wireframe-border); }
 :is(#input-box, #mobile-input-box):focus ~ .create-fake-caret { display: block; }
 /* 一律顯示大寫：value 由 handleInput 轉大寫，但輸入法組字中（handleInput 跳過）的字母會先以小寫出現（user 10-28） */
 :is(#input-box, #mobile-input-box) { text-transform: uppercase; }
@@ -654,12 +657,65 @@ html:not(.mode-switching) body.mode-color #create-app.wireframe-mode #colormode-
   pointer-events: none;
 }
 
+#split-reset-button,
 #random-button,
 #reset-button {
   width: var(--icon-size);
   height: var(--icon-size);
 }
+/* 桌面 Custom 區的列：slider 欄四列等高（色 bar 那列＝slider 列高）→ 四條之間的距離全部一樣、上下留白對稱
+   （user 2026-12-12；中途試過色 bar 多隔開一點，改回等距）。
+   右邊的鈕照同一組列排、三顆同一欄：色 bar 的 reset 在第一列（＝色 bar 中線）、shuffle＋角度 reset 一組在三條 slider 那三列置中。
+   數字到右邊鈕的距離維持原本的設定（user 2026-12-12：給色 bar 的 reset 另開一欄把那個距離撐寬被打回）。
+   mode3 色 bar 與它的 reset 不顯示（面板掛 .no-split，ui-state.js setRgbSplitShown 帶進退場）＝少一列，三條 slider 回到置中。
+   兩邊要同高才對得上列 → 面板不跟著外框拉高（align-self）、兩邊互相拉齊（stretch）。右邊不能比 slider 欄高（高的那邊決定列高）：
+   色 bar 的 reset 比一列高 → 負 margin 讓它不佔高度，照樣在列裡置中 */
+#custom-angle-controls {
+  --row-gap: calc(8px * var(--scale));   /* 四條之間的列距＝角度數字那一行（16.6）＋這個；兩邊的 grid 共用 */
+  align-self: center;
+  align-items: stretch;
+}
+.control-box .sliders-wrapper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);   /* 欄寬＝--slider-width、不被內容撐寬（slider 照舊在列裡被壓到讓出數字欄） */
+  grid-auto-rows: 1fr;
+  row-gap: var(--row-gap);
+}
+/* 桌面的列高＝角度數字那一行、不另加上下 margin（列距只由 --row-gap 決定） */
+.control-box .slider-container {
+  margin: 0;
+}
+.control-box .icon-buttons-wrapper {
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  row-gap: var(--row-gap);
+  align-items: center;
+}
+#split-reset-button {
+  grid-row: 1;
+  margin-block: calc(var(--icon-size) / -2);
+}
+.icon-pair {
+  grid-row: 2 / span 3;
+  display: flex;
+  flex-direction: column;
+  gap: calc(4px * var(--scale));
+}
+#custom-angle-controls.no-split :is(.rgb-split, #split-reset-button) {
+  display: none;
+}
+#custom-angle-controls.no-split .icon-pair {
+  grid-row: 1 / span 3;
+}
+/* 色 bar 的 reset：clip-reveal 遮罩＝圖案自己的範圍（reset.svg 圖案在 160 格裡的 bbox），動的是 img */
+.split-reset-clip {
+  display: block;
+  width: 100%;
+  height: 100%;
+  clip-path: inset(7.5% 10% 15% 15%);
+}
 
+#split-reset-button img,
 #random-button img,
 #reset-button img {
   width: 100%;
@@ -732,12 +788,13 @@ html:not(.mode-switching) body.mode-color #create-app.wireframe-mode #colormode-
    SVG 只有 viewBox 沒寬高＝無固有尺寸 → 高要寫定值、寬 auto 吃比例：▶／❚❚ 正方＝40×40；▶❚❚ 255:150＝68 超內寬 →
    夾到 60（contain 等比＝圖案 60×35、框 60×40）。寬上限用 cqw（鈕＝size container，寬由盒高×aspect 決定、不看內容）：
    寫 % 會跟貼身遮罩互相依賴＝算成 0 */
-/* 寬上限寫死＝鈕內寬：鈕被 #rotation-box 撐成盒內高正方（120 − 2×18 盒內距 ＝ 84）、再扣鈕 padding 10×2 與 border 2×2 ＝ 60。
+/* 寬上限寫死 60：原本＝盒高 120 時的鈕內寬（盒內高 84 − 鈕 padding 10×2 − border 2×2）。2026-12-12 盒高加到 132、
+   user「icon 本身不調整大小」→ 不再跟盒高算（跟著算＝▶❚❚ 從 60 長到 68）。
    原 100cqw 靠鈕當 size container：Safari 對 <button> 的 container query 不可靠→ ▶❚❚ 68 寬沒被夾、右緣被換圖遮罩切掉（iPad 實測，user 2026-10-31） */
 .custom-button-rotate img {
   width: auto;
   height: calc(40px * var(--scale));
-  max-width: calc(var(--rotation-box-min-height) - 2 * var(--control-box-padding) - 20px * var(--scale) - 4px);
+  max-width: calc(60px * var(--scale));
 }
 
 /* --- 個別按鈕尺寸 --- */
@@ -934,9 +991,10 @@ html:not(.mode-switching) body.mode-color #create-app.wireframe-mode #colormode-
    custom／▶❚❚ 只有 active（100%）才淡，未選（50%）維持 hover 回 100%（上方規則） */
 @media (min-width: 768px) and (orientation: landscape) {
   #create-app .control-box .custom-slider.enabled:hover,
+  #create-app .control-box .rgb-split.enabled:hover,
   #create-app #colormode-box:not(.disabled) #colormode-button:hover,
   #create-app #save-box:not(.disabled):hover #save-button:not(:disabled),
-  #create-app .control-box :is(.colorwheel-play-button, #random-button, #reset-button):not(:disabled):hover,
+  #create-app .control-box :is(.colorwheel-play-button, #split-reset-button, #random-button, #reset-button):not(:disabled):hover,
   #create-app .control-box :is(.custom-button-custom, .custom-button-rotate).active:not(:disabled):hover {
     filter: opacity(0.6);
   }
@@ -1009,6 +1067,57 @@ html:not(.mode-switching) body.mode-color #create-app.wireframe-mode #colormode-
 #create-app .control-box .custom-slider:not(.enabled)::-moz-range-thumb {
   cursor: var(--cursor-not-allowed);
 }
+
+/* --- RGB 字數分配 bar（三條 slider 上方；mode3 不顯示＝.no-split）---
+   起點＝slider 起點；終點＝角度數字最寬（"+344"＝Inter-Medium 2.61em）時的字尾（user 2026-12-12 定案；中途試過只到 slider 尾端）。
+   slider 實寬＝--slider-width − gap − 數字欄 40，數字置中 → 字尾＝--slider-width − 20 ＋ 半個字寬。
+   段長＝各色字數（ui-state.js updateRgbSplit 寫 flex-grow），交界鈕＝0 寬 flex item、跟著段長走 */
+.rgb-split {
+  align-self: center;   /* 列高＝slider 列（.sliders-wrapper 等高列），bar 在列裡置中 */
+  overflow: clip;       /* clip-reveal 遮罩＝bar 自己的框（進出 mode3 動 .rgb-split-inner） */
+  width: calc(var(--slider-width) - 20px * var(--scale) + var(--slider-label-font-size) * 1.305);
+  height: var(--slider-thumb-size);
+  touch-action: none;   /* iPad 拖曳不捲頁 */
+  cursor: var(--cursor-not-allowed);
+  opacity: 0.2;   /* 不到 3 字＝disabled，同 slider */
+}
+.rgb-split.enabled {
+  cursor: var(--cursor-pointer);
+  opacity: 1;
+}
+.rgb-split-inner {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+}
+.rgb-seg {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--slider-height);
+  background: var(--lib-fg);
+  transition: flex-grow var(--dur-micro) var(--ease-standard);   /* 一格一格跳、但不硬切 */
+}
+/* 交界鈕＝同 slider thumb 的 4×14 直條、黑／白（user 2026-12-12 四選一定案） */
+.rgb-handle {
+  position: relative;
+  flex: 0 0 0;
+  align-self: stretch;
+}
+.rgb-handle::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: var(--slider-thumb-width);
+  height: var(--slider-thumb-size);
+  background: var(--lib-fg);
+}
+/* 三段固定三原色、不看 mode：這條只在 mode1／2 的畫面裡出現（進 mode3 前先滑出，見 ui-state.js leaveRgbSplitThen） */
+.rgb-split.enabled .rgb-seg:nth-child(1) { background: var(--r-color); }
+.rgb-split.enabled .rgb-seg:nth-child(3) { background: var(--g-color); }
+.rgb-split.enabled .rgb-seg:nth-child(5) { background: var(--b-color); }
 
 /* --- 通用 Class --- */
 /* scope 到 #create-app：未 scope 的 .hidden { display:none !important } 會壓過 site header 的 md:flex、桌面 nav 塌掉 */
@@ -1198,6 +1307,7 @@ html:not(.mode-switching) body.mode-color #create-app.wireframe-mode #colormode-
      上下＝第一／三條 slider 的 thumb 外緣→盒緣也是 sm：列高比 thumb 高 → 上下 padding 扣掉半個差 */
   .mobile-custom-angle-controls .controls-inner {
     --ca-row-h: calc(var(--slider-label-font-size) * 1.5);   /* 角度數字列高（.angle-input 字級×行高，比 thumb 14 高） */
+    --ca-row-gap: calc(0.5rem * var(--scale));               /* 四條（色 bar＋三條 slider）之間；右欄同一組列（user 2026-12-12 收緊，原 0.7rem） */
     --ca-pad: calc(var(--spacing-sm) * var(--scale));
     display: flex;
     flex-direction: row;
@@ -1227,8 +1337,44 @@ html:not(.mode-switching) body.mode-color #create-app.wireframe-mode #colormode-
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: calc(0.7rem * var(--scale));
+    gap: var(--ca-row-gap);
     min-width: 0;
+  }
+
+  /* RGB 字數分配 bar（同桌面，user 2026-12-12「手機上也要有」）：第一列，列高＝slider 列 → 四條等距；右欄的 reset 那一格同高。
+     mode3 不顯示（面板掛 .no-split）：這一列的高＋它後面的 gap 用同面板開合的曲線收掉（slider 跟著上移、色條同時長出來＝logo 容器高線性），
+     bar 與 reset 本身的 clip-reveal 由 ui-state.js setRgbSplitShown／leaveRgbSplitThen 帶 */
+  .mobile-custom-angle-controls :is(.rgb-row, .split-reset-row) {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    height: var(--ca-row-h);
+    transition: height var(--dur-fast) ease, margin-bottom var(--dur-fast) ease;
+  }
+  .mobile-custom-angle-controls.no-split :is(.rgb-row, .split-reset-row) {
+    height: 0;
+    margin-bottom: calc(-1 * var(--ca-row-gap));
+  }
+  .mobile-custom-angle-controls.no-split :is(.rgb-row, .split-reset) {
+    visibility: hidden;   /* 整列（含觸控區）；滑出後才掛，不會看到它憑空消失 */
+  }
+  /* 觸控區＝整列再往上下各半個列距（bar 本身只有 thumb 高；拖曳綁在這一列，sketch.js） */
+  .mobile-custom-angle-controls .rgb-row {
+    touch-action: none;
+  }
+  .mobile-custom-angle-controls .rgb-row::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--ca-row-gap) / -2) 0;
+  }
+  /* 終點＝角度數字最寬時的字尾（同桌面）：數字欄 38、字置中 → 欄右緣往回 19 − 半個字寬 */
+  .mobile-custom-angle-controls .rgb-split {
+    width: calc(100% - 19px * var(--scale) + var(--slider-label-font-size) * 1.305);
+  }
+  .mobile-custom-angle-controls .rgb-split:not(.enabled),
+  .mobile-custom-angle-controls .split-reset:disabled img {
+    opacity: 0.5;   /* 不到 3 字：同手機 slider 的 disabled */
   }
 
   .mobile-custom-angle-controls .slider-container {
@@ -1260,15 +1406,25 @@ html:not(.mode-switching) body.mode-color #create-app.wireframe-mode #colormode-
 
   /* icon 欄寬＝icon 本身（不含 44 觸控框，user 2026-11-05「以 icon 本身寬度為主」）。
      兩顆一組、在盒裡垂直置中（user 2026-11-16，原本 space-between 頂到上下）；兩個圖案之間看得到的距離＝色條→▶（--cp-pad＝sm）：
-     gap 扣掉 svg 自帶的留白——shuffle 圖案底在 viewBox 133.3/160（img 高 0.4 鈕）、reset 圖案頂在 16.5/160（img 0.44 鈕） */
+     gap 扣掉 svg 自帶的留白——shuffle 圖案底在 viewBox 133.3/160（img 高 0.34 鈕）、reset 圖案頂在 16.5/160（img 0.37 鈕）。
+     三顆的大小（user 2026-12-12 縮一級：shuffle 0.5×0.4 → 0.42×0.34、reset 0.44 → 0.37；改這幾個數字要同步下面 .icon-pair 的 gap） */
   .mobile-custom-angle-controls .icon-buttons-wrapper {
     display: flex;
     flex-direction: column;
-    justify-content: center;
     align-items: center;
-    gap: calc(var(--spacing-sm) - var(--mobile-btn-size) * (0.4 * 26.7 + 0.44 * 16.5) / 160);
+    gap: var(--ca-row-gap);   /* 同 slider 欄：第一格＝色 bar 的 reset（對色 bar 那列），其餘＝下面那一組 */
     flex: none;
     width: auto;
+  }
+  .mobile-custom-angle-controls .split-reset-row {
+    justify-content: center;
+  }
+  /* shuffle＋角度 reset：吃掉三條 slider 那段高、在裡面垂直置中 */
+  .mobile-custom-angle-controls .icon-pair {
+    flex: 1;
+    justify-content: center;
+    align-items: center;
+    gap: calc(var(--spacing-sm) - var(--mobile-btn-size) * (0.34 * 26.7 + 0.37 * 16.5) / 160);
   }
 
   /* 鈕＝icon 大小（排版不被 44 框撐開）；觸控區 44×44 用 ::after 外擴 */
@@ -1289,15 +1445,15 @@ html:not(.mode-switching) body.mode-color #create-app.wireframe-mode #colormode-
   }
 
   .mobile-custom-angle-controls .icon-buttons-wrapper #mobile-random-img {
-    width: calc(var(--mobile-btn-size) * 0.5);
-    height: calc(var(--mobile-btn-size) * 0.4);
+    width: calc(var(--mobile-btn-size) * 0.42);
+    height: calc(var(--mobile-btn-size) * 0.34);
     object-fit: contain;
     flex: none;
   }
 
-  .mobile-custom-angle-controls .icon-buttons-wrapper #mobile-reset-img {
-    width: calc(var(--mobile-btn-size) * 0.44);
-    height: calc(var(--mobile-btn-size) * 0.44);
+  .mobile-custom-angle-controls .icon-buttons-wrapper :is(#mobile-reset-img, .split-reset-img) {
+    width: calc(var(--mobile-btn-size) * 0.37);
+    height: calc(var(--mobile-btn-size) * 0.37);
     object-fit: contain;
     flex: none;
   }

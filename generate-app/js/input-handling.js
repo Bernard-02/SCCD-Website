@@ -162,6 +162,7 @@ function handleInput(event) {
 
     // 最終，移除所有空格和換行符，得到用於生成 Logo 的純字母陣列
     let previousLettersLength = letters.length;
+    const previousText = letters.join('');
     letters = validInput.replace(/[\s\n]/g, "").split("");
 
     // 控制 Placeholder 的 fade in/out
@@ -197,15 +198,18 @@ function handleInput(event) {
       targetPlaceholderAlpha = 0; // Fade out（剛輸入文字時隱藏）
     }
 
-    // 每次手動輸入文字時，都停止自動旋轉並重置角度
-    if (!isEasterEggActive) {
-      autoRotate = false;
-      isAutoRotateMode = false; // 確保退出自動模式
-      // 重置桌面版按鈕icon
-      updateRotateIcon();
+    // 文字有變＝停止自動旋轉、角度 ease 回 0、RGB 字數分配回均分（user 2026-12-12；原本角度瞬間歸零、custom 偏移不動）。
+    // easeAnglesToZero 要先叫：它照舊的字數與分組把自轉角併進各色偏移
+    if (letters.join('') !== previousText) {
+      if (!isEasterEggActive) {
+        autoRotate = false;
+        isAutoRotateMode = false; // 確保退出自動模式
+        updateRotateIcon();
+      }
+      easeAnglesToZero();
+      rgbRatio = RGB_EVEN;
+      rotationAngles = new Array(letters.length).fill(0);
     }
-    rotationAngles = new Array(letters.length).fill(0);
-    originalRotationAngles = [...rotationAngles]; // 儲存一份乾淨的初始角度
 
     // 更新字體大小
     adjustInputFontSize();
@@ -312,6 +316,5 @@ function updateFakeCaret() {
         caret.style.left = `${ta.offsetLeft + mark.offsetLeft - ta.scrollLeft}px`;
         caret.style.top = `${ta.offsetTop + mark.offsetTop - ta.scrollTop}px`;
         caret.style.height = `${mark.offsetHeight}px`;
-        caret.style.backgroundColor = cs.color;   // 同字色（手機版面字色寫在 textarea、不在父層 currentColor）
     });
 }

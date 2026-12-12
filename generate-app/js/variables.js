@@ -18,10 +18,11 @@ let createKbOpen = false;
 let autoRotate = false;
 let rotationFactor = 0;
 let rotationAngles = [];
-let originalRotationAngles = [];
-let shouldResetToZero = false;
-let resetEaseSpeed = 0.035;
 const baseSpeeds = [0.125, -0.125, 0.25]; // R, G, B 各自的基礎旋轉速度（Logo 與 Placeholder 共用）
+
+// RGB 字數分配 bar 設的比例 [R, G, B]（加總 1；draw-logo.js splitCounts 照它分字）。預設均分，文字一變就回預設
+const RGB_EVEN = [1 / 3, 1 / 3, 1 / 3];
+let rgbRatio = RGB_EVEN;
 
 // --- 旋轉相關常數 ---
 const MIN_LETTERS_FOR_CHANNELS = [1, 2, 3]; // R, G, B 所需的最小字母數

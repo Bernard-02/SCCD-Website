@@ -70,7 +70,7 @@
         <section class="display-area desktop-only">
             <!-- 左側：文字輸入區域 -->
             <div class="input-container">
-                <textarea id="input-box" placeholder="TYPE&#10;AND&#10;ENTER" maxlength="40" rows="3" spellcheck="false" autocorrect="off" autocapitalize="characters" autocomplete="off" enterkeyhint="go"></textarea>
+                <textarea id="input-box" aria-label="輸入文字產生標誌 Type letters to generate a logo" placeholder="TYPE&#10;AND&#10;ENTER" maxlength="40" rows="3" spellcheck="false" autocorrect="off" autocapitalize="characters" autocomplete="off" enterkeyhint="go"></textarea>
             </div>
 
             <!-- 右側：p5.js Canvas 容器 -->
@@ -121,6 +121,11 @@
                         <!-- 自訂角度控制 (由 JS 控制顯隱) -->
                         <div class="control-group" id="custom-angle-controls">
                             <div class="sliders-wrapper">
+                                <!-- RGB 字數分配：段長＝各色字數，拖交界＝相鄰兩色換字（sketch.js 綁拖曳、ui-state.js updateRgbSplit 寫段長）。
+                                     外層＝clip-reveal 遮罩（bar 自己的框），進出 mode3 時動裡面那層 -->
+                                <div class="rgb-split" id="rgb-split" role="group" aria-label="RGB 字數分配 RGB letter split">
+                                    <div class="rgb-split-inner"><span class="rgb-seg"></span><span class="rgb-handle"></span><span class="rgb-seg"></span><span class="rgb-handle"></span><span class="rgb-seg"></span></div>
+                                </div>
                                 <div class="slider-container">
                                     <input type="range" id="r-slider" class="custom-slider" min="-360" max="360" value="0" aria-label="紅色旋轉角度 Red rotation angle">
                                     <input type="text" id="r-angle-label" class="angle-input" value="0" autocomplete="off" aria-label="紅色旋轉角度 Red rotation angle">
@@ -135,12 +140,17 @@
                                 </div>
                             </div>
                             <div class="icon-buttons-wrapper">
-                                <button id="random-button" class="image-button" type="button" aria-label="Randomize angles">
-                                    <img id="random-img" src="../website-icons/shuffle.svg" alt="">
+                                <button id="split-reset-button" class="image-button split-reset" type="button" aria-label="Reset letter split">
+                                    <span class="split-reset-clip"><img id="split-reset-img" class="split-reset-img" src="../website-icons/reset.svg" alt=""></span>
                                 </button>
-                                <button id="reset-button" class="image-button" type="button" aria-label="Reset angles">
-                                    <img id="reset-img" src="../website-icons/reset.svg" alt="">
-                                </button>
+                                <div class="icon-pair">
+                                    <button id="random-button" class="image-button" type="button" aria-label="Randomize angles">
+                                        <img id="random-img" src="../website-icons/shuffle.svg" alt="">
+                                    </button>
+                                    <button id="reset-button" class="image-button" type="button" aria-label="Reset angles">
+                                        <img id="reset-img" src="../website-icons/reset.svg" alt="">
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -178,7 +188,7 @@
                 <!-- autocapitalize="characters"＝螢幕鍵盤預設大寫（產生器只吃 A–Z，user 10-28「應該是輸入大寫」）；不用 inputmode="email"：
                      iOS email 鍵盤會無視 autocapitalize、也擋不住中文選字。autocomplete／autocorrect／spellcheck 關＝盡量不出候選字列
                      （iOS QuickType 最終看使用者系統設定）。實體鍵盤走 input-handling.js 鍵位對映＝中文輸入法也直接打英文 -->
-                <textarea id="mobile-input-box" placeholder="TYPE AND ENTER" enterkeyhint="done" maxlength="40" spellcheck="false" autocorrect="off" autocapitalize="characters" autocomplete="off"></textarea>
+                <textarea id="mobile-input-box" aria-label="輸入文字產生標誌 Type letters to generate a logo" placeholder="TYPE AND ENTER" enterkeyhint="done" maxlength="40" spellcheck="false" autocorrect="off" autocapitalize="characters" autocomplete="off"></textarea>
             </div>
 
             <!-- Custom 調整區 -->
@@ -186,27 +196,40 @@
                 <div class="controls-inner">
                     <div class="sliders-box">
                         <div class="sliders-wrapper">
+                            <!-- RGB 字數分配（同桌面；mode3 不顯示）。.rgb-row＝這一列（觸控區＋mode3 收合），.rgb-split＝clip-reveal 遮罩 -->
+                            <div class="rgb-row">
+                                <div class="rgb-split" role="group" aria-label="RGB 字數分配 RGB letter split">
+                                    <div class="rgb-split-inner"><span class="rgb-seg"></span><span class="rgb-handle"></span><span class="rgb-seg"></span><span class="rgb-handle"></span><span class="rgb-seg"></span></div>
+                                </div>
+                            </div>
                             <div class="slider-container">
-                                <input type="range" id="mobile-r-slider" class="custom-slider" min="-360" max="360" value="0">
+                                <input type="range" id="mobile-r-slider" class="custom-slider" min="-360" max="360" value="0" aria-label="紅色旋轉角度 Red rotation angle">
                                 <input type="text" id="mobile-r-angle-label" class="angle-input" value="0" readonly aria-label="紅色旋轉角度 Red rotation angle">
                             </div>
                             <div class="slider-container">
-                                <input type="range" id="mobile-g-slider" class="custom-slider" min="-360" max="360" value="0">
+                                <input type="range" id="mobile-g-slider" class="custom-slider" min="-360" max="360" value="0" aria-label="綠色旋轉角度 Green rotation angle">
                                 <input type="text" id="mobile-g-angle-label" class="angle-input" value="0" readonly aria-label="綠色旋轉角度 Green rotation angle">
                             </div>
                             <div class="slider-container">
-                                <input type="range" id="mobile-b-slider" class="custom-slider" min="-360" max="360" value="0">
+                                <input type="range" id="mobile-b-slider" class="custom-slider" min="-360" max="360" value="0" aria-label="藍色旋轉角度 Blue rotation angle">
                                 <input type="text" id="mobile-b-angle-label" class="angle-input" value="0" readonly aria-label="藍色旋轉角度 Blue rotation angle">
                             </div>
                         </div>
                     </div>
                     <div class="icon-buttons-wrapper">
-                        <button id="mobile-random-button" class="image-button" type="button" aria-label="Randomize angles">
-                            <img id="mobile-random-img" src="../website-icons/shuffle.svg" alt="">
-                        </button>
-                        <button id="mobile-reset-button" class="image-button" type="button" aria-label="Reset angles">
-                            <img id="mobile-reset-img" src="../website-icons/reset.svg" alt="">
-                        </button>
+                        <div class="split-reset-row">
+                            <button id="mobile-split-reset-button" class="image-button split-reset" type="button" aria-label="Reset letter split">
+                                <span class="split-reset-clip"><img id="mobile-split-reset-img" class="split-reset-img" src="../website-icons/reset.svg" alt=""></span>
+                            </button>
+                        </div>
+                        <div class="icon-pair">
+                            <button id="mobile-random-button" class="image-button" type="button" aria-label="Randomize angles">
+                                <img id="mobile-random-img" src="../website-icons/shuffle.svg" alt="">
+                            </button>
+                            <button id="mobile-reset-button" class="image-button" type="button" aria-label="Reset angles">
+                                <img id="mobile-reset-img" src="../website-icons/reset.svg" alt="">
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>

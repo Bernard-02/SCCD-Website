@@ -349,34 +349,11 @@ function setup() {
         return;
       }
 
-      // 從 Rotate 模式切換到 Custom 模式
+      // 從 Rotate 模式切換到 Custom 模式：停在當下的角度
       isAutoRotateMode = false;
       autoRotate = false;
-
-      // 先將所有角度正規化到 -180° 到 180° 範圍（選擇最短路徑）
-      for (let i = 0; i < rotationAngles.length; i++) {
-        if (rotationAngles[i] !== undefined) {
-          // 正規化到 -180° 到 180°（最短路徑）
-          rotationAngles[i] = normalizeAngle(rotationAngles[i]);
-        }
-      }
-
-      // 重置桌面版按鈕icon
       updateRotateIcon();
-
-      // 使用新的 ease 系統平滑回到 0°（使用陣列迴圈）
-      for (let i = 0; i < 3; i++) {
-        const diff = getShortestRotation(rotationOffsets[i], 0);
-        targetRotationOffsets[i] = rotationOffsets[i] + diff;
-        targetSliderValues[i] = 0;
-      }
-
-      // 啟動新的 ease 動畫（Custom 模式的 ease）
-      isEasingCustomRotation = true;
-      isEasingSlider = true;
-      // 同時標記需要 ease 回 0°（處理 rotationAngles）
-      shouldResetToZero = true;
-
+      holdAnglesForCustom();
       updateUI();
     }
   });
@@ -390,9 +367,11 @@ function setup() {
     // standard → inverse → color → standard，跟 header mode-btn 一樣
     const _siteCycle = { Standard: 'inverse', Inverse: 'color', Wireframe: 'standard' };
     const _nextSiteMode = _siteCycle[targetMode] || 'standard';
-    if (typeof window.sccdSetMode === 'function') {
-      window.sccdSetMode(_nextSiteMode);
-    }
+    if (typeof window.sccdSetMode !== 'function') return;
+    // 進 mode3：色 bar 與它的 reset 先在 mode2 的畫面滑出、滑完才切（user 2026-12-12；mode3 的畫面裡不該看到它，
+    // 跟「離開 mode3 是切完才滑進來」對稱）
+    if (_nextSiteMode === 'color') leaveRgbSplitThen(() => window.sccdSetMode('color'));
+    else window.sccdSetMode(_nextSiteMode);
   });
 
   // Color Wheel Play/Pause 按鈕
@@ -485,7 +464,7 @@ function setup() {
   const sliderValueAt = (el, clientX) => {
     if (!sliderThumbW) { // thumb 寬是 calc(var)，量一次實值（原生 range 的值域對應 track 扣掉半顆 thumb 的兩端）
       const probe = document.createElement('div');
-      probe.style.width = 'var(--slider-thumb-size)';
+      probe.style.width = 'var(--slider-thumb-width)';   // 寬不是高（-size）：拿高去算＝靠兩端時 thumb 跟游標差幾 px
       el.parentElement.appendChild(probe);
       sliderThumbW = probe.offsetWidth;
       probe.remove();
@@ -525,6 +504,47 @@ function setup() {
     const release = () => { pressed = false; };
     el.addEventListener('pointerup', release);
     el.addEventListener('pointercancel', release);
+  });
+
+  // RGB 字數分配 bar：按下＝抓最近的交界、跟手一格一格（一格＝一個字）。交界只動相鄰兩色；碰到另一個交界就連它一起推
+  //（每色最少 1 字＝單色最多 n−2），同一次拖曳拉回來，被推走的交界跟著回到原位
+  // 桌面、手機各一條。手機的觸控區是整列（.rgb-row，比 bar 高），位置照 bar 自己的框換算
+  document.querySelectorAll('.rgb-split').forEach((bar) => {
+    const hit = bar.closest('.rgb-row') || bar;
+    let drag = null;
+    const slotAt = (x) => {
+      const r = bar.getBoundingClientRect();
+      return (x - r.left) / r.width * drag.n;
+    };
+    const moveRgbSplit = (e) => {
+      if (!drag) return;
+      const { n, start, k } = drag;
+      const x = Math.round(slotAt(e.clientX));
+      const b = start.slice();
+      if (k === 0) { b[0] = Math.min(Math.max(x, 1), n - 2); b[1] = Math.max(start[1], b[0] + 1); }
+      else { b[1] = Math.min(Math.max(x, 2), n - 1); b[0] = Math.min(start[0], b[1] - 1); }
+      rgbRatio = [b[0], b[1] - b[0], n - b[1]].map(v => v / n);
+      updateUI();
+    };
+    hit.addEventListener('pointerdown', (e) => {
+      const n = letters.length;
+      if (n < 3 || isAutoRotateMode || isEasterEggActive || !bar.classList.contains('enabled') || bar.closest('.no-split')) return;
+      e.preventDefault();
+      hit.setPointerCapture(e.pointerId);
+      const c = splitCounts(n);
+      const start = [c[0], c[0] + c[1]];
+      drag = { n, start, k: 0 };
+      const x = slotAt(e.clientX);   // 連續位置比遠近：兩個交界只差一格時才分得出點在哪邊
+      drag.k = Math.abs(x - start[0]) <= Math.abs(x - start[1]) ? 0 : 1;
+      moveRgbSplit(e);
+    });
+    hit.addEventListener('pointermove', moveRgbSplit);
+    const endRgbSplit = () => { drag = null; };
+    hit.addEventListener('pointerup', endRgbSplit);
+    hit.addEventListener('pointercancel', endRgbSplit);
+  });
+  document.querySelectorAll('.split-reset').forEach((btn) => {
+    btn.addEventListener('pointerdown', () => { rgbRatio = RGB_EVEN; updateUI(); });
   });
 
   // --- 為角度輸入框綁定事件 ---
@@ -615,22 +635,8 @@ function setup() {
         // 從 Rotate 模式切換到 Custom 模式
         isAutoRotateMode = false;
         autoRotate = false;
-        for (let i = 0; i < rotationAngles.length; i++) {
-          if (rotationAngles[i] !== undefined) {
-            rotationAngles[i] = normalizeAngle(rotationAngles[i]);
-          }
-        }
         updateRotateIcon();
-        // 使用陣列迴圈處理 R/G/B
-        for (let i = 0; i < 3; i++) {
-          const diff = getShortestRotation(rotationOffsets[i], 0);
-          targetRotationOffsets[i] = rotationOffsets[i] + diff;
-          targetSliderValues[i] = 0;
-        }
-
-        isEasingCustomRotation = true;
-        isEasingSlider = true;
-        shouldResetToZero = true;
+        holdAnglesForCustom();
         updateUI();
       }
     });
@@ -1435,11 +1441,8 @@ function getShortestRotation(currentAngle, targetAngle) {
     return normalizeAngle(diff);
 }
 
-// --- 新增：重設角度偏移的輔助函數 ---
-// play / pause（rotate 鈕、手機 rotate 鈕、Enter 共用）。play 時 custom 偏移角先 ease 歸零、到位才開轉
-// （draw-logo 偏移角距 targetRotationOffsets <1° 才累積旋轉）。user 2026-10-01：原本 resetRotationOffsets 瞬間歸零；
-// 走最近的 0（±360 倍數，logo 與 thumb 同向）＋固定 0.4s（同 slider 點擊 ease），不用 0.08 lerp（大角度要等 ~1s）
-let playZeroTween = null;
+// play / pause（rotate 鈕、Enter 共用；手機 rotate 鈕＝mobile.js toggleAutoRotate）。play＝從當下的角度直接開轉、
+// custom 偏移角留著（user 2026-12-12；原本先 ease 歸零才轉）。進行中的角度 ease 在自轉模式不跑＝停在當下
 function togglePlay() {
   if (!isAutoRotateMode) {
     isAutoRotateMode = true;
@@ -1447,38 +1450,40 @@ function togglePlay() {
   } else {
     autoRotate = !autoRotate;
   }
-  if (autoRotate) {
-    const from = rotationOffsets.slice();
-    const to = from.map(o => o + getShortestRotation(o, 0));
-    isEasingCustomRotation = false;
-    isEasingSlider = false;
-    if (playZeroTween) playZeroTween.kill();
-    const apply = (vals) => vals.forEach((v, i) => {
-      rotationOffsets[i] = currentSliderValues[i] = targetSliderValues[i] = v;
-      if (sliders[i]) sliders[i].value(v);
-      if (mobileSliders[i]) mobileSliders[i].value(v);
-    });
-    if (typeof gsap === 'undefined') { apply([0, 0, 0]); targetRotationOffsets = [0, 0, 0]; }
-    else {
-      targetRotationOffsets = to.slice();
-      const p = { t: 0 };
-      playZeroTween = gsap.to(p, {
-        t: 1, duration: 0.4, ease: 'power3.out',
-        onUpdate: () => apply(from.map((f, i) => f + (to[i] - f) * p.t)),
-        onComplete: () => { apply([0, 0, 0]); targetRotationOffsets = [0, 0, 0]; playZeroTween = null; },
-      });
-    }
-  }
   updateRotateIcon();
   updateUI();
 }
 
-function resetRotationOffsets() {
-    // 使用陣列迴圈重置所有 sliders
-    for (let i = 0; i < 3; i++) {
-      if (sliders[i]) sliders[i].value(0);
-    }
-    updateSliders(); // 確保全域變數也被更新
+// 各色的自轉累積角併進該色的偏移（同色的字同角）＝畫面不動、之後只剩偏移一個值。
+// 要在換掉 rotationAngles／rgbRatio 之前叫（照舊的分組取各色的角）
+function foldAutoRotation() {
+  const c = splitCounts(rotationAngles.length);
+  const first = [0, c[0], c[0] + c[1]];
+  for (let g = 0; g < 3; g++) {
+    rotationOffsets[g] = normalizeAngle(rotationOffsets[g] + (c[g] ? rotationAngles[first[g]] || 0 : 0));
+  }
+  rotationAngles.fill(0);
+}
+
+// 從 play／pause 切回 custom：停在當下的角度、不歸零（user 2026-12-12），slider 與角度數字跟到停下來的角度
+function holdAnglesForCustom() {
+  foldAutoRotation();
+  isEasingCustomRotation = false;
+  isEasingSlider = false;
+  rotationOffsets.forEach((v, g) => {
+    targetRotationOffsets[g] = currentSliderValues[g] = targetSliderValues[g] = v;
+    if (sliders[g]) sliders[g].value(v);
+    if (mobileSliders[g]) mobileSliders[g].value(v);
+  });
+}
+
+// 文字變動：角度全部 ease 回 0（走 Reset 鈕那套 ease、最近的 0）＝不瞬跳
+function easeAnglesToZero() {
+  foldAutoRotation();
+  targetRotationOffsets = [0, 0, 0];
+  targetSliderValues = [0, 0, 0];
+  isEasingCustomRotation = true;
+  isEasingSlider = true;
 }
 
 // clip-reveal 用：把 save icon 包進 overflow:clip 容器，讓 icon 能由下緣升起 / 沉入而被乾淨剪裁。
@@ -1652,15 +1657,6 @@ function keyPressed() {
     // 阻止瀏覽器預設行為 (例如在 textarea 中換行)
     return false;
   }
-  else if (_p5.keyCode === _p5.BACKSPACE) {
-    // 按下 BACKSPACE 時，停止自動旋轉並重設狀態
-    autoRotate = false;
-    isAutoRotateMode = false;
-    resetRotationOffsets();
-    rotationAngles = [...originalRotationAngles];
-    // inputBox.input() 會在之後觸發，所以這裡只需更新樣式
-    updateUI();
-  }
 }
 
 // 色彩選擇器相關函數已移至 js/color-picker.js
@@ -1695,15 +1691,14 @@ window.keyPressed = null;
 function resetCreateAppUserState() {
   letters = [];
   rotationAngles = [];
-  originalRotationAngles = [];
   rotationOffsets = [0, 0, 0];
   targetRotationOffsets = [0, 0, 0];
+  rgbRatio = RGB_EVEN;
   currentSliderValues = [0, 0, 0];
   targetSliderValues = [0, 0, 0];
   isEasingCustomRotation = false;
   isEasingSlider = false;
   rotationFactor = 0;
-  shouldResetToZero = false;
   isAutoRotateMode = false;
   isCustomMode = false;
   autoRotate = false;

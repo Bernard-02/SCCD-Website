@@ -78,6 +78,20 @@ function drawPlaceholder(pg) {
   pg.pop();
 }
 
+// 字母依序分三色：每色先保底 1 字，剩下 n−3 字照 rgbRatio 分（最大餘數、同餘數 R→G→B）。
+// 預設均分時＝原本的 floor／餘數分法；bar 拖完存的比例在同字數下算回來剛好是拖出來的字數。不到 3 字＝前面的色各 1 字
+function splitCounts(n) {
+  if (n < 3) return [n > 0 ? 1 : 0, n > 1 ? 1 : 0, 0];
+  const w = rgbRatio.map(r => Math.max(0, r * n - 1));
+  const sum = w[0] + w[1] + w[2] || 1;
+  const ideal = w.map(x => x / sum * (n - 3));
+  const c = ideal.map(x => Math.floor(x + 1e-9));
+  const left = n - 3 - c[0] - c[1] - c[2];
+  [0, 1, 2].sort((i, j) => (ideal[j] - c[j]) - (ideal[i] - c[i]) || i - j)
+    .slice(0, left).forEach(i => c[i]++);
+  return c.map(x => x + 1);
+}
+
 // --- 核心 Logo 繪製邏輯 (直接從 ref.js 移植，簡化版) ---
 function drawLogo(pg, alphaMultiplier = 255) {
   let totalLetters = letters.length;
@@ -91,11 +105,7 @@ function drawLogo(pg, alphaMultiplier = 255) {
   // 計算每個字母應佔的角度
   let angleStep = 360 / totalLetters;
 
-  // 簡單地將字母分為三組
-  let sectionSize = _p5.floor(totalLetters / 3);
-  let remainder = totalLetters % 3;
-  let rCount = sectionSize + (remainder > 0 ? 1 : 0);
-  let gCount = sectionSize + (remainder > 1 ? 1 : 0);
+  const [rCount, gCount] = splitCounts(totalLetters);
 
   // 將原點移動到畫布中心
   pg.push();
@@ -109,51 +119,10 @@ function drawLogo(pg, alphaMultiplier = 255) {
     pg.blendMode(mode === "Inverse" ? _p5.SCREEN : _p5.MULTIPLY);
   }
 
-  // --- 旋轉效果 ---
-  // 開啟時立即開始，關閉時立即停止
-  // play 後 custom 偏移角 ease 歸零期間先不轉，到位才開轉（togglePlay，user 2026-10-01）。
-  // 門檻 1° 不等 lerp 收到 EASE_THRESHOLD：尾段肉眼看不到、卻要多等近 1 秒才開轉
-  if (autoRotate && rotationOffsets.every((o, i) => Math.abs(o - targetRotationOffsets[i]) < 1)) {
-    rotationFactor = 1;
-  } else {
-    rotationFactor = 0;
-  }
+  // 自轉：play 就從當下的角度接著轉（custom 偏移角留著，user 2026-12-12；原本先 ease 歸零才轉）
+  rotationFactor = autoRotate ? 1 : 0;
 
-  // 如果需要重設角度到 0°，使用 ease 效果平滑過渡
-  if (shouldResetToZero) {
-    let allReachedZero = true;
-
-    // 處理 rotationAngles（Auto 模式的旋轉）
-    for (let i = 0; i < totalLetters; i++) {
-      if (rotationAngles[i] !== undefined) {
-        // 使用 lerp 讓角度平滑回到 0°
-        rotationAngles[i] = _p5.lerp(rotationAngles[i], 0, 0.08);
-
-        // 檢查是否已經很接近 0°
-        if (_p5.abs(rotationAngles[i]) > EASE_THRESHOLD) {
-          allReachedZero = false;
-        }
-      }
-    }
-
-    // 處理手動偏移（Custom 模式的 offset）- 使用陣列迴圈
-    for (let i = 0; i < 3; i++) {
-      rotationOffsets[i] = _p5.lerp(rotationOffsets[i], 0, 0.08);
-      // 檢查 offset 是否也接近 0°
-      if (_p5.abs(rotationOffsets[i]) > EASE_THRESHOLD) {
-        allReachedZero = false;
-      }
-    }
-
-    // 如果所有角度都接近 0° 了，完全重設並停止
-    if (allReachedZero) {
-      rotationAngles = [...originalRotationAngles];
-      rotationOffsets.fill(0); // 重設所有 offset 為 0
-      shouldResetToZero = false;
-    }
-  }
-
-  // Custom 模式的 ease 動畫（用於 Random 和 Reset 按鈕）
+  // Custom 模式的 ease 動畫（Random／Reset 鈕、文字變動的 easeAnglesToZero）
   if (isEasingCustomRotation && !isAutoRotateMode && !isEasterEggActive) {
     let allReachedTarget = true;
 
@@ -239,12 +208,8 @@ function drawLogo(pg, alphaMultiplier = 255) {
       }
 
     // --- 更新每個字母的旋轉角度 ---
-    // 只有在不是 ease 回 0° 的狀態下，才累積旋轉角度
-    if (!shouldResetToZero) {
-      let rotationSpeed = baseSpeeds[colorIndex] * rotationFactor;
-      if (rotationAngles[i] === undefined) { rotationAngles[i] = 0; }
-      rotationAngles[i] += rotationSpeed;
-    }
+    if (rotationAngles[i] === undefined) { rotationAngles[i] = 0; }
+    rotationAngles[i] += baseSpeeds[colorIndex] * rotationFactor;
 
     // --- 應用手動偏移 ---
     // 使用陣列直接取得對應的 rotation offset

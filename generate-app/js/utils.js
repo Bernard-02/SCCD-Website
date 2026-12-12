@@ -161,10 +161,10 @@ function updateDesktopScale() {
     // → 構圖算大了、bar 貼到可視區底下（user 2026-10-31 iPad Air 橫向）。create.html <main> 同步改 100dvh。雙指縮放中（scale>1）不算
     const vv = window.visualViewport;
     const H = (vv && vv.scale < 1.05) ? Math.min(window.innerHeight, vv.height) : window.innerHeight;
-    // SCCD 字底（logo 中線＋字高 70/2）～bar 底（create.css --create-bar-bottom）之間塞得下顯示區 540＋控制盒 120。
+    // SCCD 字底（logo 中線＋字高 70/2）～bar 底（create.css --create-bar-bottom）之間塞得下顯示區 540＋控制盒 132（--rotation-box-min-height）。
     // 置中範圍（create.css）從 SCCD 中線起、比這裡多 35 → 顯示區頂至少在中線＋17.5，輸入字不會跟 SCCD 字標重疊
     const barBottom = parseFloat(getComputedStyle(app).getPropertyValue('--create-bar-bottom')) || 48;
-    s = Math.min(s, (H - (window.SCCDHelpers.headerGeom().mid + 35) - barBottom) / 660);
+    s = Math.min(s, (H - (window.SCCDHelpers.headerGeom().mid + 35) - barBottom) / 672);
   }
   deskScale = Math.max(0.3, s);
   app.style.setProperty('--scale', deskScale.toFixed(3));
@@ -259,6 +259,7 @@ function updateIconsForMode() {
   if (colormodeIcon) swapIconSrc(colormodeIcon.elt, colormodeIconSrc);
   if (randomImg) randomImg.attribute('src', randomIconSrc);
   if (resetImg) resetImg.attribute('src', resetIconSrc);
+  document.querySelectorAll('.split-reset-img').forEach((img) => img.setAttribute('src', resetIconSrc));
   // 只在下載動畫未執行時更新下載按鈕icon（避免干擾動畫）
   if (saveImg && !isDownloading) saveImg.attribute('src', downloadIconSrc);
 

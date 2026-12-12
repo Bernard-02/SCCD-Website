@@ -458,6 +458,12 @@ function cycleModeButton() {
   // 否則手機版只切 local targetMode，body .mode-* class 沒換 → header 顏色不變、mode-color 整套不啟動
   const _siteCycle = { Standard: 'inverse', Inverse: 'color', Wireframe: 'standard' };
   const _nextSiteMode = _siteCycle[targetMode] || 'standard';
+  // 進 mode3：色 bar 與它的 reset 先在 mode2 的畫面滑出、滑完才切（同桌面，ui-state.js leaveRgbSplitThen）
+  if (_nextSiteMode === 'color') leaveRgbSplitThen(() => switchMobileMode(_nextSiteMode));
+  else switchMobileMode(_nextSiteMode);
+}
+
+function switchMobileMode(_nextSiteMode) {
   if (typeof window.sccdSetMode === 'function') {
     window.sccdSetMode(_nextSiteMode);
   }
@@ -607,23 +613,7 @@ function switchToCustomMode() {
   isAutoRotateMode = false;
   autoRotate = false;
 
-  // 正規化角度
-  for (let i = 0; i < rotationAngles.length; i++) {
-    if (rotationAngles[i] !== undefined) {
-      rotationAngles[i] = normalizeAngle(rotationAngles[i]);
-    }
-  }
-
-  // 計算回到 0° 的最短路徑（使用陣列迴圈）
-  for (let i = 0; i < 3; i++) {
-    const diff = getShortestRotation(rotationOffsets[i], 0);
-    targetRotationOffsets[i] = rotationOffsets[i] + diff;
-    targetSliderValues[i] = 0;
-  }
-
-  isEasingCustomRotation = true;
-  isEasingSlider = true;
-  shouldResetToZero = true;
+  holdAnglesForCustom();   // 停在當下的角度
 
   // 不自動顯示調整區，由用戶通過按鈕控制
 
@@ -639,7 +629,6 @@ function toggleAutoRotate() {
   if (!isAutoRotateMode) {
     isAutoRotateMode = true;
     autoRotate = true;
-    resetRotationOffsets();
 
     // 手機版：隱藏 Custom 調整區並清理 Layout
     if (isMobileMode && mobileElements.customAngleControls) {
@@ -674,9 +663,6 @@ function toggleAutoRotate() {
   } else {
     // 已經在 Auto 模式，只是 toggle
     autoRotate = !autoRotate;
-    if (autoRotate) {
-      resetRotationOffsets();
-    }
   }
 
   updateRotateIcon();
