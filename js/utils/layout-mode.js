@@ -20,6 +20,13 @@
     ['page.library', 'page.atlas', 'page.generate'].forEach(function (k) { if (/^[a-z0-9-]+$/.test(saved[k])) names.push(saved[k]); });
   } catch (e) { /* 讀不到 storage＝用預設 */ }
   var MOBILE_PAGES = new RegExp('/(' + names.join('|') + ')(\\.html)?/?$');
+  // 連結頁（route links／student-links，檔名 links／hello）：同上，slug 後台可改
+  var linkNames = ['links', 'hello'];
+  try {
+    var savedL = JSON.parse(localStorage.getItem('sccd-slugs') || '{}') || {};
+    ['page.links', 'page.student-links'].forEach(function (k) { if (/^[a-z0-9-]+$/.test(savedL[k])) linkNames.push(savedL[k]); });
+  } catch (e) { /* 同上 */ }
+  var LINK_PAGES = new RegExp('/(' + linkNames.join('|') + ')(\\.html)?/?$');
 
   // 一個 term 同時看「橫向」跟 hover＝版型判斷（純互動的 @media (hover: hover) 不帶方向、不會動到）：
   // 「橫向且沒 hover」那項拿掉、桌面那串去掉尾端的 hover 條件
@@ -33,13 +40,27 @@
 
   var capable = window.matchMedia('(hover: none)').matches && Math.max(screen.width, screen.height) >= 1024;
   var byWidth = capable && !MOBILE_PAGES.test(location.pathname);
+
+  // 連結頁＝手機版貼在畫面中間（links.css）。桌面／iPad 橫拿原本是「桌面排版＋手機 header」，footer 給不了（桌面那張散佈卡進不了 390 框）。
+  // user 2026-12-13「footer 在 linktree 上都要加上去」、選「同 iPad 那套 390 框整屏版」→ 這兩種在連結頁把方向一律當直的：
+  // 寬 ≥768＝直拿 iPad 版（footer、header、底界線都是 iPad 那套）、<768＝直向手機版。不分方向＝橫向手機版那段也不會吃到。
+  // 只動有 hover 的裝置與 iPad：手機照舊（直向／橫向手機版本來就有 footer）。進出連結頁＝整頁載入（router.js crossesLinkFrame）
+  var linkCapable = window.matchMedia('(hover: hover)').matches || capable;
+  var linkFrame = linkCapable && LINK_PAGES.test(location.pathname);
+  // (max-width: 0px)／(min-width: 0px)＝恆假／恆真，放在 and 串裡也合法（not all and … 的否定照樣成立）
+  function portraitOnly(q) {
+    if (!/orientation/.test(q)) return q;
+    return q.replace(/\(\s*orientation:\s*landscape\s*\)/g, '(max-width: 0px)')
+      .replace(/\(\s*orientation:\s*portrait\s*\)/g, '(min-width: 0px)');
+  }
+  var transform = linkFrame ? portraitOnly : byWidth ? widthOnly : null;
   var seen = new WeakSet();
 
   function walk(rules) {
     for (var i = 0; i < rules.length; i++) {
       var r = rules[i];
       if (r instanceof CSSMediaRule) {
-        var q = r.media.mediaText, w = widthOnly(q);
+        var q = r.media.mediaText, w = transform(q);
         if (w !== q) r.media.mediaText = w;
       }
       if (r.cssRules && r.cssRules.length) walk(r.cssRules);
@@ -49,10 +70,12 @@
   window.SCCDLayout = {
     capable: capable,   // 沒 hover 的大螢幕（iPad）
     byWidth: byWidth,   // 這份文件的版型只看寬度
-    mq: function (q) { return byWidth ? widthOnly(q) : q; },
+    linkCapable: linkCapable,   // 這台的連結頁會改判成直的（有 hover 或 iPad）
+    linkFrame: linkFrame,       // 這份文件就是（改判過的）連結頁
+    mq: function (q) { return transform ? transform(q) : q; },
     // 還沒處理過的樣式表補做：首繪前（head 的）、body 讀完（頁面 <main> 裡的 <style>）、SPA 換頁後（新 <main>、動態載入的頁面 CSS）
     apply: function () {
-      if (!byWidth) return;
+      if (!transform) return;
       for (var i = 0; i < document.styleSheets.length; i++) {
         var s = document.styleSheets[i];
         if (seen.has(s)) continue;

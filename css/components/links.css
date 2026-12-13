@@ -13,7 +13,7 @@
   body.page-student-links #mode-btn {
     display: none !important;
   }
-  /* footer（手機整屏版，router 只在桌面以外給；user 2026-12-12）：只留可自訂的資訊卡（照舊在捲動框裡捲）＋辦公時間
+  /* footer（整屏版；桌面／iPad 橫拿的連結頁由 layout-mode.js 改判成直拿 iPad 版＝同一套，user 2026-12-13）：只留可自訂的資訊卡（照舊在捲動框裡捲）＋辦公時間
      （本來就在捲動框外貼底＝legal 拿掉後底對齊 footer 鈕）。tab 列、legal＋標章＋copyright 不要（legal 塊進場時會被包一層遮罩） */
   body.page-links .footer-tabs,
   body.page-links :is(.footer-privacy, .clip-reveal-wrapper:has(> .footer-privacy)) {
@@ -69,13 +69,18 @@
       --spacing-3xl: 64px;
       --container-padding: 24px;
     }
+    /* footer 鈕貼框的右緣、不是視窗角落（user 2026-12-13「以手機的寬度為主」）＝跟 header mode 鈕同一條線。
+       框外單邊＝(視窗寬 − 390) / 2；mode3 鉛筆連結頁不出（mode-color-panel.js shouldShow），不用跟 */
+    body.page-links .footer-btn-mask {
+      right: calc(max(0px, (100vw - 390px) / 2) + var(--container-padding));
+    }
     /* 手機畫面寬（390）置中：header 那列與內容同一框 */
     body.page-links #site-header header > .site-container,
     #links-page {
       max-width: 390px;
       margin-inline: auto;
     }
-    /* footer（iPad／橫向手機；桌面沒有）也收進同一個框、從 logo 底下開始、單欄＝同直向手機：矮橫向 footer 原本讓出最左的 logo 欄＋兩欄，
+    /* footer（iPad／橫向手機；桌面也是，見上）也收進同一個框、從 logo 底下開始、單欄＝同直向手機：矮橫向 footer 原本讓出最左的 logo 欄＋兩欄，
        連結頁的 logo 在置中的框裡＝會壓到字。landscape.css 沒分層＝要 !important 才蓋得過 */
     body.page-links .footer-shell {
       padding-top: calc(var(--mobile-bottom-anchor) - 6px + 56px + var(--spacing-md)) !important;

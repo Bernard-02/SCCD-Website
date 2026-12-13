@@ -217,7 +217,8 @@ async function loadPage(route, search = '', fromUserNav = false) {
     // 有／沒有 footer 鈕的頁互換＝mode3 鉛筆的位置會跟著換（mode-color-panel.css 看 body.no-footer）：鉛筆也先收起，
     // 下面換完 class 才放＝在新位置跟 footer 鈕一起進場，不會被 footer 鈕當場往左推（user 2026-11-16）
     const pageExit = runPageExit(route);
-    // 兩個連結頁手機也有 footer（整屏版、各自一套後台內容，只留資訊卡＋辦公時間：links.css；user 2026-12-12）；桌面那張散佈卡進不了 390 框＝照舊不給
+    // 兩個連結頁也有 footer（整屏版、各自一套後台內容，只留資訊卡＋辦公時間：links.css；user 2026-12-12）。
+    // 桌面／iPad 橫拿的連結頁也改成 iPad 那套（layout-mode.js linkFrame，user 2026-12-13）；這裡留著＝萬一沒改判到（真桌面排版）就照舊不給
     const noFooter = ['generate', 'library', 'atlas', '404'].includes(route.page)
       || (LINK_PAGES.includes(route.page) && SCCDHelpers.isDesktopLayout());
     // 直開內頁的第一次 loadPage 不算（body.no-footer 還沒設過、鉛筆也還沒進場）
@@ -433,9 +434,13 @@ function crossesLayoutGroup(page) {
   const L = window.SCCDLayout;
   return !!L && L.capable && L.byWidth === TOUCH_MOBILE_PAGES.includes(page);
 }
-// 連結頁桌面用手機那列 header（links.css）：桌面進出連結頁也整頁載入＝新頁重播 header 進場，不會兩列當場硬換（user 2026-12-04）
+// 連結頁在有 hover 的裝置與 iPad 一律當直的排（layout-mode.js linkFrame：iPad 直拿那套＝手機 header＋整屏 footer；user 2026-12-13）
+// ＝樣式表是整份文件改寫過的 → 進出連結頁整頁載入（新頁也重播 header 進場，不會兩列當場硬換；user 2026-12-04）。手機照常 SPA
 const LINK_PAGES = ['links', 'student-links'];
-const crossesLinkPages = (page) => !SCCDHelpers.isMobileLayout() && LINK_PAGES.includes(page) !== LINK_PAGES.includes(currentRoute?.page || '');
+function crossesLinkPages(page) {
+  const L = window.SCCDLayout;
+  return !!L && L.linkCapable && L.linkFrame !== LINK_PAGES.includes(page);
+}
 
 export function navigateTo(url) {
   const u = new URL(url, window.location.origin);
@@ -555,6 +560,8 @@ export function initRouter() {
   // 瀏覽器上一頁/下一頁
   window.addEventListener('popstate', () => {
     const route = resolveRoute(window.location.pathname) || NOT_FOUND_ROUTE;
+    // 上一頁跨進／跨出連結頁：樣式表的改寫要跟著換＝整頁重載（網址列已是目標頁）
+    if (route !== NOT_FOUND_ROUTE && crossesLinkPages(route.page)) { window.location.reload(); return; }
     loadPage(route, readLocation(route).search);
   });
 
@@ -574,7 +581,7 @@ export function initRouter() {
   const start = (route) => {
     const here = readLocation(route);
     // head 的 layout-mode.js 把這份文件的版型組猜錯了（後台改過 slug、這台第一次來還不認得）→ 改開真實檔案，檔名一定認得
-    if (crossesLayoutGroup(route.page)) {
+    if (crossesLayoutGroup(route.page) || crossesLinkPages(route.page)) {
       const pub = toPublic(route.page, here.search, here.hash);
       window.location.replace(sitePath(route.htmlFile) + pub.search + pub.hash);
       return;
