@@ -196,7 +196,7 @@ router 換頁時 `runPageExit(route)` await 完成才繼續 cleanup + swap。
 - **內文**：P1 (1rem) / P2 / P3
 - **手機 nav／tab 鈕字級一律 `--font-size-s`（14px；user 2026-11-19「都 14」，三種手機版型都是）**：底 bar nav、第二層 tab 列（about division／curriculum 年級／activities 子分頁）、library 分頁 tab 與篩選選項（分類／國家／年份）、World 分類 tab・主持就職鈕、alumni nav・城市 tab、DSD 子展覽 tab、footer tab。新的 nav／tab 鈕照吃，別再各自寫 xs／md。不算在內：World 職業 chip（篩選 chip，xs）、footer tab 以外的 footer 文字（xs）
 - **字重**：一律寫 token `var(--font-weight-regular|semibold|bold)`（variables.css 唯一來源；CSS／JS inline／Tailwind `font-bold`・`font-regular` 都指向它），**勿寫死數字**；bold＝600（2026-10-26，中英皆是）。Google Fonts link 的 Inter／Bitter／Noto Sans・Serif 也只載 `wght@400..600` 當保險（各頁 head ＋ library-panels.js `SERIF_FONTS_HREF`；新頁 head 照抄），bold 要超過 600 得連 link 一起改；typography.css `font-synthesis-weight: none` 擋假粗體、`b, strong` 吃 bold token。例外：/create 用本地 Inter-Medium（固定 500，不動）
-- **英文字距**（2026-10-26）＝Inter 官方 dynamic metrics：typography.css base layer `*` 依各元素字級算（`exp()`＋`1em / 1px`，不支援的瀏覽器退回 -0.011em），字越大越緊（96px -0.022em、16px -0.011em）；元件自己寫的字距照舊贏。中文維持 0：標 `lang="zh-Hant"` 的自動歸零，沒標的大字中文明列在同一段（新的 xl 以上中文元素要標 lang 或補進清單）
+- **英文字距**（2026-10-26）＝Inter 官方 dynamic metrics：typography.css base layer `*` 依各元素字級算（`exp()`＋`1em / 1px`，不支援的瀏覽器退回 -0.011em），字越大越緊（96px -0.022em、16px -0.011em）；元件自己寫的字距照舊贏。中文維持 0：標 `data-zh` 的自動歸零，沒標的大字中文明列在同一段（新的 xl 以上中文元素要標 `data-zh` 或補進清單）
 - **大字中文縮 88%**（2026-10-26）：xl 以上（`text-xl/2xl/3xl` class、h1/h2、`.about-hero-name`）的中文改吃 `'Noto Sans TC Title'`＝`css/base/fonts-zh-title.css`（Google 宣告快照＋`size-adjust: 88%`，字檔同網址）、Inter 不動；規則在 typography.css「大字中文」。新的大字中文用 CSS 自訂字級（沒 text-* class）的要補進那條；自己寫 font-family 的大字（library）要把 Title 插在 Inter 後。⚠️ 選擇器用 `[class~="text-xl"]` 不用 `.text-xl`（h3/h4 的 @apply 會把規則抄過去）。純中文的大字卡縮完墨跡偏下 → 上內距挪 `--zh-ink-nudge`（0.03em）給下內距；上內距不夠減（3xl／2xl 上下是 0）＝減到 0、差額加倍給下內距（hero.css 中文大標、404、DSD `fitCardToInk`），新的純中文大字卡照做
 
 ### 間距
@@ -365,7 +365,8 @@ xs (8px) / sm (16px) / md (24px) / lg (32px) / xl (48px) / 2xl (64px) / 3xl (96p
 ## 編碼規範
 
 ### HTML
-- `lang="zh-Hant"`、語義化標籤、雙語顯示（英 + 中）
+- `<html lang="zh-Hant">`、語義化標籤、雙語顯示（英 + 中）
+- **無障礙檢測（Freego，2026-12-13 起照這幾條寫，不然標章檢測會被擋）**：① 中文元素的 CSS 掛勾（中文行高／字距）用 **`data-zh`**（JS＝`el.dataset.zh = ''`），**不要在元素上寫 `lang="zh-Hant"`**（跟整頁的語言宣告一樣＝被擋）；英文段落要標就標 `lang="en"`。② CSS 與 inline style 的 **`font-size` 不直接寫 px**：icon 尺寸（`.icon` 是 1em 見方）用 `var(--icon-px-N)`（variables.css；固定 px、不跟根字級放大），文字用 rem 或既有字級 token。③ 每個 `<svg>`（含程式與 Lottie 產生的）要有 `aria-label`；純裝飾的再加 `aria-hidden="true"`。④ 不留空的 `<h1>`～`<h6>`（之後才填字的用 `<p>`＋填字時掛 `role="heading"`），每頁至少一個標題。⑤ 有 `<label for>` 的欄位，label 裡要有字（icon label 放 `.sr-only` 文字）。Freego 每類只報第一個，改完用同規則自己全掃
 - **新頁面 head**：output.css 的 link 後面接 `layout-mode.js`（見「iPad 版型模式」，照既有頁面抄）
 - **新頁面必備兩個容器**：
   - `<main id="page-content">` — router 替換目標
