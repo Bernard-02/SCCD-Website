@@ -2116,11 +2116,10 @@ async function initAwardsPanel(onEntranceDoneCallback) {
 
 // 媒體名 + 國家顯示：全站同一表示法（country-names.js withCountry；中文媒體名同英文＝只印一行）。EN 半形括號帶前導 &ensp;
 //（一般 ASCII 空格在粗體小字級太窄看起來像沒空格，改用 en space 加大間距，同 press-item-subtitle-wrap 舊版 EN+ZH 合併行的 &ensp; 慣例）
-// 媒體從媒體庫選（後台 media_outlets，library_press.media M2O；user 2026-11-19）；還沒搬的列退回舊打字欄 mediaEn／mediaZh／country
+// 媒體從媒體庫選（後台 media_outlets，library_press.media M2O；user 2026-11-19）
 const mediaWithCountry = row => {
-  const m = row.media ? { en: row.media.nameEn, zh: row.media.nameZh, country: row.media.country }
-    : { en: row.mediaEn, zh: row.mediaZh, country: row.country };
-  return withCountry(m.country, m.en || '', m.zh || '', '&ensp;');
+  const m = row.media || {};
+  return withCountry(m.country, m.nameEn || '', m.nameZh || '', '&ensp;');
 };
 
 // Directus library_press row → 前台 press item shape（對應 field-key 差異 + 組 asset URL）。

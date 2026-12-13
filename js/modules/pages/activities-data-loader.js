@@ -606,7 +606,7 @@ export function buildGuestHtml(g, { showGuestCountry = true, showGuestAffiliatio
   const gAkaEn = g.akaEn || '';
   const gAkaZh = g.akaZh || '';
   const gCountry = g.country || ''; // ISO code（fallback JSON 大寫 / Directus 小寫）；舊 shape 才是顯示字串
-  const gOrgs = guestOrgs(g); // 單位清單（多 org repeater 優先、退 legacy 單欄；見 guest-orgs.js）；每筆各自一排 org + 國家
+  const gOrgs = guestOrgs(g); // 單位清單（見 guest-orgs.js）；每筆各自一排 org + 國家
   const gIsAlumni = g.isAlumni === 'on' || g.isAlumni === true || g.isAlumni;
   // user 2026-06-10 #2：title 與「國家」用 grid 2 欄分開對齊（國家欄固定寬 → 所有 row 的國家落在同一起始 x）；
   //   國家包進 .list-title-marquee，太長超出欄寬就 marquee（不換行不擠壓 title 欄）。

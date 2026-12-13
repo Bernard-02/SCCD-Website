@@ -3,7 +3,7 @@
  * 處理師資頁面的詳情頁：真桌面＝固定色卡（library 灰卡同款，ui/desk-card.js）；手機／矮橫向＝右側滑入 slide-in
  *
  * 清單＝後台 faculty_sections（老師底下的 O2M，user 2026-12-04 比照 SCAID：標題、順序、筆數都自己定），
- * 每個清單一個 section 渲染到 #faculty-detail-sections（scripts/setup-faculty-sections.cjs）。
+ * 每個清單一個 section 渲染到 #faculty-detail-sections。
  *
  * Header 處理：比照 activities-lightbox / library-viewer 透過 lightbox-shell
  * 把 header bars 用 clip-path 收掉（logo 不動），確保 overlay 上只剩 logo 浮在最上

@@ -14,6 +14,8 @@
 // 先 --dry：「沒有國家的新單位」多半是職稱 → 先在後台職業庫加上再真的跑。
 // 安全版：表／欄位／關聯／權限已存在就跳過；已搬過的列不重搬；pool 已有同名的直接沿用、不改它。
 // 舊欄位只藏不刪（前台上線新版前舊站還在讀）；確定上線後 --drop-legacy 刪掉（先自動備份成 JSON）。
+// ⚠️ 2026-12-13：SPEC 裡現有的表都搬完、舊欄位也都刪了（備份在 repo 外 ../SCCD-後台舊欄位備份/）＝這些表不用再跑。
+//    本檔留著是給「之後新的表要接人名庫／單位庫」用：SPEC 加一行再跑。
 //
 // 先看會做什麼：node scripts/setup-people-pool.cjs <collection> --dry
 // 真的做：      node scripts/setup-people-pool.cjs <collection>
@@ -46,8 +48,7 @@ const SPEC = {
   atlas_industry: [worldOrg('nameEn', 'nameZh')],
   faculty: [
     { kind: 'person', label: '老師', hide: ['nameEn', 'nameZh', 'akaEn', 'akaZh', 'country'] },
-    // titleItems 已退場（2026-11-22 改手打「校內職級」internalTitles，見 setup-faculty-titles.cjs）：faculty 只剩 --drop-legacy 可跑，重跑會把它建回來
-    { kind: 'mixed', src: 'titles', alias: 'titleItems', junction: 'faculty_title_items', label: '職稱／職級', en: 'titleEn', zh: 'titleZh', hide: ['titles'] },
+    // 校內職級＝手打的 internalTitles（2026-11-22；原本的 titleItems 清單 2026-12-13 已刪，別加回來）
     { kind: 'mixed', src: 'occupations', alias: 'occupationItems', junction: 'faculty_occupation_items', label: '校外職業/單位', en: 'occupationEn', zh: 'occupationZh', hide: ['occupations'] },
   ],
 }[COL] || [{ kind: 'credits', src: 'guests', label: '講者／來賓', hide: GUEST_HIDE }];
