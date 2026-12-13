@@ -15,7 +15,7 @@
  */
 
 import { keepOnOrientationReload, takeOrientationRestore } from '../ui/orientation-restore.js';
-import { renderCoursesGrid, deselectActiveCard, resetCoursesMapState, selectCardBySlugInPanel, highlightCardBySlugInPanel } from './courses-map.js';
+import { renderCoursesGrid, resetCoursesMapState, selectCardBySlugInPanel, highlightCardBySlugInPanel } from './courses-map.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { setActiveNavBtn, bindNavBtnFit, bindFrameScrollSplit, bindNavBtnHover, bindLandscapeNavGate, isNavSpinDesktop } from '../ui/section-switch-helpers.js';
 import { navChipHidden, pickNavDir, NAV_CHIP_SHOWN, cullByViewport, revealHidden } from '../ui/scroll-animate.js';
@@ -444,7 +444,7 @@ export function initCoursesSectionSwitch(fromUserNav = false, unlock) {
       const openCard = () => {
         respy();
         waitForGridRevealed(panel).then(() => {
-          const card = highlightCardBySlugInPanel(initialProgram, itemSlug);
+          highlightCardBySlugInPanel(initialProgram, itemSlug);
           // slide-in 完全滑入才解除 deep-link 操作鎖；找不到卡（slug 對不上）＝不開，直接解
           setTimeout(() => { if (!selectCardBySlugInPanel(initialProgram, itemSlug, unlock)) unlock(); }, OPEN_DELAY_MS);
         });

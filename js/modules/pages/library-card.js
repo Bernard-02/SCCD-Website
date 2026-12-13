@@ -376,7 +376,7 @@ export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb,
 
     // Occluders：灰色主矩形（用座標） + 其他顏色矩形（用 cfgCache） + panel title 標籤
     const sec = grayEl.closest('section');
-    const sw  = sec.offsetWidth, sh = sec.offsetHeight;
+    const sw  = sec.offsetWidth;
     const grayCfg = { cx: grayCx(sw), cy: centerY(), w: MAIN_W, h: MAIN_H, rot: 0 };
     const myZ = parseInt(el.style.zIndex) || 1;
     const otherCfgs = allEls

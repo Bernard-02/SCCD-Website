@@ -6,7 +6,6 @@
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { registerPageExit } from '../ui/page-exit.js';
 import { DUR, EASE } from '../ui/motion.js';
-import { setSpotlightLogo } from '../ui/theme-toggle.js';
 import { loadCourses } from '../pages/courses-source.js';
 import { loadSummerCamp } from '../pages/summer-camp-source.js';
 import { loadActivityCollection, loadPermanentExhibitions } from '../pages/activities-source.js';

@@ -82,12 +82,9 @@
       background: var(--theme-bg);
       z-index: 40;
       /* 不透明帶自己吃事件：header 已放行，帶下被蓋住的內容不可被點穿。要露在帶上的元素本就 z>40 或同 z 後出（照常可點）；
-         .is-hidden 滑出畫面、app 頁 display:none ＝不擋 */
+         app 頁 display:none ＝不擋 */
       pointer-events: auto;
       transition: transform var(--dur-base) ease;
-    }
-    .mobile-header-bg.is-hidden {
-      transform: translateY(-100%);
     }
     body.overflow-hidden .mobile-header-bg {
       display: none;

@@ -23,8 +23,6 @@ let dragging = false;
 let dragStartClientY = 0;
 let dragStartScrollY = 0;
 let rafPending = false;
-let cachedDocH = 0;
-let cachedWinH = 0;
 let cachedThumbH = 0;
 let cachedMaxThumbTop = 0;
 let cachedMaxScrollY = 0;
@@ -95,8 +93,6 @@ function recompute() {
 
   if (docH <= winH + 1) {
     // 沒得 scroll → 隱藏
-    cachedDocH = docH;
-    cachedWinH = winH;
     cachedMaxScrollY = 0;
     thumbEl.style.display = 'none';
     return;
@@ -106,8 +102,6 @@ function recompute() {
   const maxThumbTop = winH - thumbH;
   const maxScrollY = docH - winH;
 
-  cachedDocH = docH;
-  cachedWinH = winH;
   cachedThumbH = thumbH;
   cachedMaxThumbTop = maxThumbTop;
   cachedMaxScrollY = maxScrollY;

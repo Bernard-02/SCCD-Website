@@ -1,5 +1,4 @@
 import { DUR, EASE, revealDur } from './motion.js';
-import { sitePath } from './site-base.js';
 import { runLottieWhenVisible, logoSource } from './lottie-visibility.js';
 import { prefersReducedMotion } from './reduce-motion.js';
 import { revealHidden } from './scroll-animate.js';
@@ -361,17 +360,6 @@ function applyOverlayLogo(open, isSlideInPanel, fade) {
   if (mode !== 'color' && !isSlideInPanel && typeof window.__sccdReloadMobileLogo === 'function') {
     window.__sccdReloadMobileLogo({ fade });
   }
-}
-
-// 首頁 hover WATCH 的 spotlight overlay：logo 比照 full lightbox 開關（開＝白線框 crossfade、關＝立即還原；user 2026-10-02）。
-// 真 overlay 開著由 checkSlideInState 接管。logoType 同 applyOverlayLogo，但不重載手機 logo（桌面 hover 才觸發）。
-/** @param {boolean} open */
-export function setSpotlightLogo(open) {
-  if (isSlideInOpen || overlayLogoActive === open) return;
-  overlayLogoActive = open;
-  const mode = getStoredMode();
-  switchHeaderLogo(mode === 'color' ? 'wireframe' : open ? 'wireframe-inverse' : mode === 'inverse' ? 'inverse' : 'standard', { fade: open });
-  if (mode === 'color') applyColorVars();
 }
 
 export function initThemeToggle() {

@@ -103,9 +103,6 @@ const MAX_REGEN_PER_LAYOUT = 120;   // 2026-09-27 上下兩區版面上區變矮
 let shuffleTimer = null;
 let shuffleCtx = null;          // { area, anchors, obstacles, items, fallbackLayout }
 let hoveredAnchor = null;       // 游標下的散佈卡：shuffle 釘住它、其他卡避開（bindAnchorHover 維護）
-// 目前「該在」的 verified 版面（init 或最近一次 shuffle 的終點）。退場 kill 掉 glide 會把 anchor 凍在半路（互疊），
-// 復位時套回這個，不能沿用凍住的位置（user 2026-09-27：shuffle 中點 footer 連結，回來卡片疊在一起）
-let currentLayout = null;
 
 function rand(min, max) {
   return Math.random() * (max - min) + min;
@@ -427,9 +424,6 @@ function shuffleAll(area, anchors, obstacles, items, fallbackLayout) {
     return;
   }
   if (!fresh) applyPlacement(fallbackLayout);
-  currentLayout = !fresh ? fallbackLayout : pinned
-    ? [...fresh, { anchor: pinned, cx: gsap.getProperty(pinned, 'left'), cy: gsap.getProperty(pinned, 'top'), rot: gsap.getProperty(pinned, 'rotation') }]
-    : fresh;
 
   const to = moving.map((a) => ({
     left: gsap.getProperty(a, 'left'),
@@ -899,7 +893,6 @@ export async function initFooterScatter(scope, opts = {}) {
 
   // 套 initial layout
   applyPlacement(fallbackLayout);
-  currentLayout = fallbackLayout;
 
   // 等 1 frame 讓 gsap.set 位置 settle 後再 reveal
   await new Promise((r) => requestAnimationFrame(r));

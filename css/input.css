@@ -60,10 +60,6 @@
 /* 5. Custom Utilities */
 @layer utilities {
   /* 字級 utility 全在 tailwind.config.js extend.fontSize 定義，勿在此自訂 */
-  .pt-7xl {
-    padding-top: var(--spacing-7xl);
-  }
-
   /* seam-guard：會變色的子塊疊在同形不同色底上、又在旋轉盒內時掛——旋轉 AA 邊緣會漏出 1px 底色 rim
      解＝往外多畫 1px（background:inherit 跟著 inline hover 色走）；前提：自身或祖先有 transform，z-index:-1 才沉到內容下仍蓋過底層
      已掛：about Programs 頂 chip 色塊、Degree 說明卡 row */

@@ -46,9 +46,6 @@ const FILTER_PREFIXES = {
   partners: ['wsg', 'ind', 'ec'],
 };
 
-// 線端點不要直接插到字上，保留 px 間距
-const LINE_END_GAP = 22;
-
 // 四向 clip-reveal 藏位（user 2026-11-21 全站四向）：每顆各抽一次，x／y 取自同一次抽（分開抽會湊出斜向）。回 GSAP 函式值
 /** @param {Element[]} els */
 function hidden4(els) {
@@ -201,17 +198,9 @@ const PARTNER_TYPES = {
 // ── Layout 參數（px）─ Rugby ball (橢圓) 中央 + Saturn ring 外環 ───────────
 // 非城市 (A/B/C) uniform scatter 在橢圓內（橄欖球型，兩端漸尖，中間胖）
 // 城市 (D) 走外環 orbit（看上方 city orbit 區段）
-// HW > HH 對比越大 → 越像橄欖球；要再扁長就拉大 HW_FRAC、縮小 HH_FRAC
-// 散佈區 = 幾乎鋪滿整個內容區（user 要求 430 標籤平均分佈、用滿上下與邊緣，不要擠成中間一坨）。
-// HW 1.12 / HH 1.0 讓散佈橢圓填滿 viewport（scale 0.78 後仍在畫面內），鬆弛 clamp 收回 viewport 邊。
-const ELLIPSE_HW_FRAC   = 1.12;   // 半長軸 = halfW × 1.12（鋪到左右邊）
-const ELLIPSE_HH_FRAC   = 1.0;    // 半短軸 = halfH × 1.0（鋪到上下邊，用掉原本空白的頂/底）
-// 視覺向上偏置（補償左下角 filter 按鈕造成的下方視覺重心）；鋪滿後幾乎置中，僅留微小上偏
-const CLUSTER_Y_BIAS    = -15;
 const CITY_DIST_FROM_CENTER_MIN_FRAC = 0.85;  // city orbit 暫定位置（最終被 orbit 覆寫）
 const CITY_EDGE_PAD     = 4;
 const CITY_MIN_SPACING  = 110;
-const ITEM_MIN_SPACING  = 80;             // （保留給城市等其他用途的參考值；A/C 改用 box-aware 鬆弛）
 const RELAX_ITERATIONS  = 12;             // jittered grid 已均勻 → box-aware 鬆弛只需少量迭代修寬字重疊
 
 // ── Zoom ────────────────────────────────────────────────
@@ -6040,7 +6029,6 @@ export async function initAtlas(options = {}) {
   // 取代 10-01「先線後點」＝線先收 0.35s 城市才動、11-04 城市併入變黑擦塊窗）。這一拍不在 morphToList 的時間軸裡：
   // buildMapPreExitTl，11-21 起跟國家底下那批出現同一刻起跑、兩個都跑完才配對建時間軸 → 下面三個「位移這拍」的起點從 0 算
   const M_FADE_START = 0;      // 非第一頁 chip 靠攏+fade＝Phase C（城市→decolorize→才位移，與 item 同波）
-  const M_FADE_DUR   = 0.45;
   const M_FADE_RANGE = 0.25;   // fade 微 stagger 散開
   const M_NAV_START  = 0;      // 正向 Phase C：filter + item 同波起飛（同 M_ITEM_START＝城市→decolorize 後才動）
   const M_NAV_STEP   = 0;      // user 08-31 選 B：nav btn 不階梯、同一刻起飛＝同時到位（0.12 階梯拉開 ~0.48s 跟 option C 俐落感不搭）
@@ -6082,7 +6070,6 @@ export async function initAtlas(options = {}) {
   const CHROME_TEXT_OUT = 0.22;   // chrome 起飛前：文字 clip 收掉、box 上只剩純色塊
   const CHROME_TEXT_IN  = 0.32;   // chrome 落地後：文字以新形態 clip reveal 回 box（左→右閱讀方向）
   const FLY_DUR = DUR.slow;   // 色塊飛行
-  const REVEAL_DUR = 0.4;     // 展（mask 掃開）
   const RESTORE_DUR = 0.7;    // restore-first：篩選回初始態的前置窗（filter 內部 clip/線動畫 ~0.65s）
   const RESTORE_ZOOM_DUR = 0.45;   // zoom/pan 復位時長＝也當 restoreDelay：退場敘事等 zoom 縮完那刻才起跑（user 09-08：放大切換時城市線「回到 default 才收」、不要 0.7 padding 的死時間讓線全冒出來乾等）
 
