@@ -20,10 +20,10 @@
 ```
 ├── index.html                  # 首頁（含 #site-footer-static 靜態 footer + intro overlay）
 ├── pages/                      # 所有內頁（SPA router 把 <main> 內容 swap 進來）
-│   ├── about / faculty / courses / works / activities / admission / awards
-│   ├── degree-show / degree-show-detail
+│   ├── about / faculty / curriculum / activities / admission
+│   ├── degree-show-detail（畢業展內頁；清單在 activities）
 │   ├── alumni / library / atlas / create
-│   ├── donate(route: support) / regulations / sitemap / links / student-links / 404（檔名≠對外網址：slug 見「網址 slug」）
+│   ├── donate(route: support) / regulations / sitemap / links / hello(route: student-links) / 404（檔名≠對外網址：slug 見「網址 slug」）
 │   ├── header.html             # async fetch 載入到 #site-header
 │   └── footer.html             # async fetch 載入到 #site-footer（SPA 容器）
 ├── css/
@@ -55,8 +55,8 @@
 │   ├── p5.min.js               # local p5 build
 │   └── Panel Icon/ Easter Egg/ # 資源
 ├── data/                       # 前台還在讀的本地 JSON：Lottie logo、alumni*（尚未上 CMS）、accessibility.json（網站地圖）。fallback 快照 2026-10-04 全退場
-├── data-source/                # 匯入管線的來源檔（xlsx、ui-labels.json 新增 key 預設值、about-* 匯入源）；前台不讀
-├── scripts/                    # 內容批量匯入（import-*.cjs 直接讀 data-source/ 的 xlsx／json 寫進 Directus）＋ 部署（make-upload-package.ps1 → minify-package.cjs）＋ 媒體／icon 同步工具
+├── data-source/                # ui-labels.json（新增 ui_labels key 的預設值，scripts/add-ui-label-keys.cjs 讀）；前台不讀
+├── scripts/                    # 後台建表／補 key（setup-*.cjs、add-ui-label-keys.cjs、merge-pool.cjs）＋ 部署（make-upload-package.ps1 → minify-package.cjs）＋ 媒體／icon 同步工具；一次性的匯入／遷移腳本跑完就刪（見 git 歷史）
 ├── images/  assets/            # 圖片與其他資源
 ├── js/config/slugs.js          # 對外網址 slug 唯一來源（頁面清單＋預設 slug＋後台 site_slugs 覆寫；見「網址 slug」）
 ├── js/config/api.js            # Directus API base 唯一注入點（CMS_API_BASE / CMS_ASSETS_BASE / CMS_CDN_BASE）＋ 共用 cdnUrl / cdnUrls / fetchCmsJson / saveLKG / readLKG
@@ -133,7 +133,7 @@ router 換頁時 `runPageExit(route)` await 完成才繼續 cleanup + swap。
 > 架構細節、schema 建法、permission 設定的權威文件＝`docs/SPA-接-Directus-Headless-最佳實踐.md`。
 
 ### 架構
-- **主機**：學校 IT 提供的 Lightsail（Bitnami）**只跑後台** Directus（Apache reverse proxy `/cms/*` → Node :8055 ＋ MySQL——實測是 MySQL 非 PostgreSQL）。前台靜態檔**不在** Lightsail：開發預覽＝GitHub Pages（bernard-02.github.io/SCCD-Website，push main 自動上線）；正式網域 sccd.usc.edu.tw＝S3 + CloudFront（coming soon 版 SPA 已上線；首次上線與重新上傳流程見《docs/前台上線流程-S3-CloudFront.md》）
+- **主機**：學校 IT 提供的 Lightsail（Bitnami）**只跑後台** Directus（Apache reverse proxy `/cms/*` → Node :8055 ＋ MySQL——實測是 MySQL 非 PostgreSQL）。前台靜態檔**不在** Lightsail：開發預覽＝GitHub Pages（bernard-02.github.io/SCCD-Website，push main 自動上線）；正式網域 sccd.usc.edu.tw＝S3 + CloudFront（完整版已上線；哪幾塊顯示 COMING SOON 由後台開關決定，見「部署」；上傳流程見《docs/前台上線流程-S3-CloudFront.md》）
 - **API base**：`js/config/api.js` 是唯一注入點——`CMS_API_BASE = https://sccdadmin.usc.edu.tw/items`、`CMS_ASSETS_BASE = .../assets`、`CMS_CDN_BASE = https://d2df28pyzslt2v.cloudfront.net/Directus`（2026-11-10 起；舊 sccdtest DNS 已撤）。換網域只改這一檔（scripts/ 各自寫死同一網域，要一起換）
 - **檔案交付分流**（2026-08-31 起）：圖片＋PDF 走 `CMS_CDN_BASE`（CloudFront 直吃 S3，用即時 `filename_disk` 組 key、不寫死副檔名——離線 webp 轉檔自動跟上；繞過弱機 `/assets` S3 逾時掉圖問題）；`/assets` 只剩下載附件（要漂亮檔名）；影片＝HLS CloudFront 網址直貼
 - **鐵則**：SPA 100% 保留（Directus 只給 JSON）；schema 在後台 GUI 建（不寫 code）；Public role 必須開 Read（沒開 = 前台 fetch 全 401）；collection 名 = endpoint 名
@@ -149,9 +149,9 @@ router 換頁時 `runPageExit(route)` await 完成才繼續 cleanup + swap。
 2. single-flight cache：cache 存 Promise，同頁多個消費者共用一次請求
 3. 圖片欄位 = Directus 檔案 → `cdnUrl()` 組 URL；**沒圖＝不顯示／灰底（`var(--lib-bg)`），不放本地佔位圖**
 - **尚未上 Directus**：alumni 整頁（`data/alumni*.json`）、網站地圖（`data/accessibility.json`）；其餘頁面已全接（atlas workshops/industry 已改讀 atlas_workshops / atlas_industry）
-- **人名庫／單位庫／職業庫**（後台 `people`／`organizations`／`job_titles`，2026-11-17 全站接上）：**全站的人名、單位、職稱一律從這三個 pool 選，其餘照舊打字**（user「只有那三個資料庫的 data 才是選取，剩下的都是 key 的」；例外＝老師詳情的清單（faculty_sections）、老師的校內職級、library 得獎人（都是學生）照打字）。各處形狀＝`scripts/setup-people-pool.cjs` 的 SPEC：活動講者（11 個 collection，含論壇場次、畢業展場次）＝`<col>.people` M2M＋每場職稱／單位（`<col>_people_titles`／`_people_orgs`＝同一人不同場可掛不同職稱、單位）；主辦單位＝`library_awards.orgs`／`admission_summer_camp.orgs`；world 四張表一列一單位＝`org` M2O（分類＝哪張表、國家跟著單位）；師資＝`faculty.person` M2O＋兩欄（user 2026-11-22）：**校內職級**＝`internalTitles` 手打清單（英／中可多筆：教授、副教授級專業技術人員、主任、執行秘書、創辦人…，不從職業庫選）→ 前台 `titles`；**校外職業/單位**＝`occupationItems`（M2A，職業庫或單位庫混排、照順序）→ `occupations`。兼任卡片＝校內職級接校外職業/單位取前 2 組；World 離職教師副標＝校外職業/單位第一筆。取代 11-21 的 `rank` 下拉＋「職稱／職級」`titleItems`（rank 與 ui_labels `faculty.rank.*` 已刪）。搬法＝`scripts/setup-faculty-titles.cjs`：第一步 2026-11-22 已跑（titleItems 只藏）；**新版前台上線後才跑 `--drop`**（刪 titleItems＋junction＋職業庫裡沒人用的職級條目）。前台在各 source 攤回舊 shape（`guest-orgs.js` `poolGuests`／`poolOrgs`、faculty-source `fromPool`、atlas-source `orgOf`），渲染不動；單位才有國家。pool 端的「出現在哪裡」群組看得到誰在用，關聯 RESTRICT＝還有人用就刪不掉；合併重複＝`node scripts/merge-pool.cjs <pool> "<留下 英|中>" "<併掉 英|中>" …`（用到的地方從後台關聯自動找、全部改指＋補空欄＋刪掉併掉那筆）。**媒體庫**（`media_outlets`，user 2026-11-19）＝報導的媒體也從 pool 選：`library_press.media` M2O（SPEC 的 `org` 類給 `pool`／`field`；建庫＋搬資料＝`node scripts/setup-people-pool.cjs library_press`，先 `--dry`），前台 library-panels.js `mediaWithCountry` 先讀 `media`、還沒搬的列退回舊 mediaEn／mediaZh／country；合併同上（pool 名 `media_outlets`）。舊欄位（guests／organizers／company*／faculty 名字・titles・occupations…）目前只藏不刪＝前台新版（GitHub＋S3）都上線後才跑 `--drop-legacy`（自動備份到 repo 外 `../SCCD-後台舊欄位備份/`），連同 Flow「guests→aka/國家欄同步」一起拿掉
+- **人名庫／單位庫／職業庫**（後台 `people`／`organizations`／`job_titles`，2026-11-17 全站接上）：**全站的人名、單位、職稱一律從這三個 pool 選，其餘照舊打字**（user「只有那三個資料庫的 data 才是選取，剩下的都是 key 的」；例外＝老師詳情的清單（faculty_sections）、老師的校內職級、library 得獎人（都是學生）照打字）。各處形狀＝`scripts/setup-people-pool.cjs` 的 SPEC：活動講者（11 個 collection，含論壇場次、畢業展場次）＝`<col>.people` M2M＋每場職稱／單位（`<col>_people_titles`／`_people_orgs`＝同一人不同場可掛不同職稱、單位）；主辦單位＝`library_awards.orgs`／`admission_summer_camp.orgs`；world 四張表一列一單位＝`org` M2O（分類＝哪張表、國家跟著單位）；師資＝`faculty.person` M2O＋兩欄（user 2026-11-22）：**校內職級**＝`internalTitles` 手打清單（英／中可多筆：教授、副教授級專業技術人員、主任、執行秘書、創辦人…，不從職業庫選）→ 前台 `titles`；**校外職業/單位**＝`occupationItems`（M2A，職業庫或單位庫混排、照順序）→ `occupations`。兼任卡片＝校內職級接校外職業/單位取前 2 組；World 離職教師副標＝校外職業/單位第一筆。取代 11-21 的 `rank` 下拉＋「職稱／職級」`titleItems`（rank、ui_labels `faculty.rank.*`、titleItems＋junction 都已刪，2026-12-13；遷移腳本已刪、見 git 歷史）。前台在各 source 攤回舊 shape（`guest-orgs.js` `poolGuests`／`poolOrgs`、faculty-source `fromPool`、atlas-source `orgOf`），渲染不動；單位才有國家。pool 端的「出現在哪裡」群組看得到誰在用，關聯 RESTRICT＝還有人用就刪不掉；合併重複＝`node scripts/merge-pool.cjs <pool> "<留下 英|中>" "<併掉 英|中>" …`（用到的地方從後台關聯自動找、全部改指＋補空欄＋刪掉併掉那筆）。**媒體庫**（`media_outlets`，user 2026-11-19）＝報導的媒體也從 pool 選：`library_press.media` M2O（SPEC 的 `org` 類給 `pool`／`field`；建庫＋搬資料＝`node scripts/setup-people-pool.cjs library_press`，先 `--dry`），前台 library-panels.js `mediaWithCountry` 讀 `media`；合併同上（pool 名 `media_outlets`）。**舊欄位（guests 與它的搜尋欄／organizers／company*／媒體打字欄／faculty 名字・titles…）2026-12-13 已全刪**（19 張表；備份在 repo 外 `../SCCD-後台舊欄位備份/`），Flow「guests→aka/國家欄同步」一併拿掉，前台讀舊欄位的退路（`guestOrgs` 的單欄 org、媒體打字欄）也拿掉了。setup-people-pool.cjs 留著＝之後新的表要接人名庫／單位庫時 SPEC 加一行再跑
 - **legal 三頁後台**（2026-10-04 整理；遷移腳本已刪、見 git 歷史）：`regulations`（規章與政策＝頁面說明＋① 學系規章表格＋② 政策列）、`donate`（捐贈＝頁面說明＋捐贈項目；route 名仍叫 support）、`accessibility_statement`（網站地圖的聲明）。可展開的列共用 標題／最後更新／內文（富文本），文字列另有小節、規章列另有分類表格；後台介面預設繁中。舊 `support`／`policy_and_statements` 與 regulations 舊欄位已刪（2026-10-04 `--cleanup`）
-- **師資詳情的清單可自訂**（2026-12-04，比照 SCAID）：每位老師底下 O2M 子表 `faculty_sections`（`faculty.sections`，list-o2m）＝一個清單一列：標題英／中＋`entries` repeater（year＋textEn／textZh），老師表單裡新增、改名、拖曳排序，標題不再寫死。說明「一行＝一欄」：有年份＝年份｜第一行（跨兩欄）｜其餘（原經歷列）、沒年份＝第一行（跨兩欄）｜第二行｜其餘（原學歷列），英中同行號對齊（faculty-slide-in.js `renderEntryRow`；faculty-source 抓 `sections.*`＋`deep[sections][_sort]=sort`）。舊四欄 educations／journey／experiences／awards 已轉成清單（學歷／歷程／經歷／榮譽，國家照 withCountry 接在名稱後）並只藏不刪＝正式站舊版前台還在讀；**新版前台上線後跑 `node scripts/setup-faculty-sections.cjs --drop`**。⚠️ `faculty.id` 是 uuid：新的子表外鍵要 uuid；O2M alias 建了、關聯沒建起來＝`fields=*` 整個 500（12-04 踩過，腳本已會自動拿掉）
+- **師資詳情的清單可自訂**（2026-12-04，比照 SCAID）：每位老師底下 O2M 子表 `faculty_sections`（`faculty.sections`，list-o2m）＝一個清單一列：標題英／中＋`entries` repeater（year＋textEn／textZh），老師表單裡新增、改名、拖曳排序，標題不再寫死。說明「一行＝一欄」：有年份＝年份｜第一行（跨兩欄）｜其餘（原經歷列）、沒年份＝第一行（跨兩欄）｜第二行｜其餘（原學歷列），英中同行號對齊（faculty-slide-in.js `renderEntryRow`；faculty-source 抓 `sections.*`＋`deep[sections][_sort]=sort`）。舊四欄 educations／journey／experiences／awards 已轉成清單（學歷／歷程／經歷／榮譽，國家照 withCountry 接在名稱後），2026-12-13 已從後台刪掉（建表與轉換的腳本也刪了、見 git 歷史）。⚠️ `faculty.id` 是 uuid：新的子表外鍵要 uuid；O2M alias 建了、關聯沒建起來＝`fields=*` 整個 500（12-04 踩過）
 - **連結頁（linktree，2026-12-04）兩版**：public `/links`（route links）＋學生版 `/hello`（route student-links、檔名 hello.html，slug hello，noindex）。後台各一個資料夾＝連結表＋分類表（`linktree`／`linktree_categories`、`linktree_students`／`linktree_students_categories`；連結＝標題英／中＋網址＋分類 M2O，兩張都拖曳排序），各一個只看得到自己那套的編輯角色（「連結頁編輯」／「學生連結頁編輯」，帳號在後台「使用者」加）；建＝`scripts/setup-linktree.cjs`（SETS 兩套，只新增）。版型＝curriculum 直向手機那套（左欄分類＝必修／選修標籤、右欄 `.courses-grid-card`），≥768＝手機版直接貼在中間（user 12-04）：390 寬一框置中（header 也換手機那列、套手機設計變數 px 值），左右空白＝body 的 mode 底色；JS 判「場上是哪列 header」用 `SCCDHelpers.usesMobileHeader()`（手機排版或 body.page-links；header 進場／收放、lightbox-shell getHeaderTargets 都看它）；桌面進出連結頁＝整頁載入（router `crossesLinkPages`，新頁重播 header 進場）。`js/modules/pages/links.js` `initLinks(page)`＋`css/components/links.css`（body `.page-links`／`.page-student-links`＝HTML 先寫＋header.js `syncLinkPageClass`，冷載入在 prepareHeaderEntrance 前掛＝正式站 index 殼也對）。本機／GitHub Pages 用真實檔名（`pages/hello.html`），`/hello`、`/links` 只在正式站。public＝logo＋mode 鈕（menu 藏）；學生版＝只有 logo、固定 mode2：theme-toggle.js `applyModeForPage` 對 student-links 套 inverse 但不寫 sessionStorage（離開回訪客自己的 mode），HTML html／body 先寫 `mode-inverse` 防冷載入閃白。兩頁 router noFooter；外部網址開新分頁、前台只收 http(s)／mailto／tel；沒分類的排最後；menu、網站導覽都不列
 - activities 的 `'/data/xxx.json'` 字串只剩 section 識別字（檔案已刪、不會被 fetch），見 activities-data-loader.js 檔頭
 - **影片**：自架（user 明確排除 YouTube）——S3 + CloudFront HLS，原生 `<video>` 播放。⚠️ 播放必須 no-cors（加 crossOrigin 會炸，見 memory）
@@ -159,7 +159,7 @@ router 換頁時 `runPageExit(route)` await 完成才繼續 cleanup + swap。
 
 ### 內容更新方式（給後台編輯者）
 - **日常編輯**：Directus 後台 GUI（老師登入改文案／傳圖／拖 sort 欄排序），前台重新整理即生效；後台 label 全繁中、雙語欄位英上中下
-- **批量匯入**：`scripts/import-*.cjs` 直接讀 `data-source/` 的 xlsx／json 寫入 Directus（舊 Excel 模板產生／解析管線 2026-11-02 已刪）；匯入來源檔放 `data-source/`（新增 ui_labels key 的預設值＝`data-source/ui-labels.json`）
+- **批量匯入**：當初灌內容的 9 支匯入腳本（師資、課程、系友、得獎、暑期營、about）與來源 xlsx／json 2026-12-13 已刪（寫的是人名庫之前的舊欄位，重跑會寫錯；要參考看 git 歷史）；`scripts/import-site-assets.cjs`（新 icon 在後台建 slot）照留。之後要批量灌＝照當下的後台欄位另寫。新增 ui_labels key＝`data-source/ui-labels.json` 加預設值後跑 `node scripts/add-ui-label-keys.cjs`
 - 前台沒有本地快照要同步：後台改完硬重整即生效
 
 ## 設計系統
@@ -421,8 +421,8 @@ JS random scatter + collision resolution 8 items + 每次 shuffle 即時 generat
 
 ### 部署
 - **開發預覽**＝GitHub Pages：push main 自動上線（bernard-02.github.io/SCCD-Website）。⚠️「線上是舊版」通常＝改動沒 commit；CSS 改了要先 `npm run build:css` 再 commit
-- **正式前台**＝S3 + CloudFront（sccd.usc.edu.tw，尚未切換，流程見《docs/前台上線流程-S3-CloudFront.md》）；**後台** Directus 在 Lightsail `/cms`（reverse proxy → Node :8055）
-- **上傳包**＝`scripts/make-upload-package.ps1`：build:css → 鏡像前台檔（排除本機 mp4）→ `minify-package.cjs` 壓縮包內 JS/CSS/JSON（esbuild 逐檔 transform、不 bundle、不改頂層名稱；只動上傳包拷貝，repo 原始碼與 GitHub Pages 預覽保持未壓縮）。壓縮後約 4.0MB → 1.5MB
+- **正式前台**＝S3 + CloudFront（sccd.usc.edu.tw，已上線；流程見《docs/前台上線流程-S3-CloudFront.md》）；**後台** Directus 在 Lightsail `/cms`（reverse proxy → Node :8055）
+- **上傳包**＝`scripts/make-upload-package.ps1`：build:css → 鏡像前台檔（排除本機 mp4）→ `minify-package.cjs` 壓縮包內 JS/CSS/JSON（esbuild 逐檔 transform、不 bundle、不改頂層名稱；只動上傳包拷貝，repo 原始碼與 GitHub Pages 預覽保持未壓縮）。壓縮後約 5.1MB → 2.0MB。⚠️ `scripts/*.ps1` 要存成**帶 BOM 的 UTF-8**：Windows PowerShell 5.1 把沒有 BOM 的檔當 ANSI 讀，中文註解會把引號吃掉＝整支解析失敗、而且舊的上傳包原封不動留著（2026-12-13 踩過）
 - **「即將上線」＝後台開關（2026-11-22，取代另出一版 coming soon 上傳包的 ver1 流程；正式站直接傳完整版）**：後台「全站設定 → 即將上線 Coming Soon」（單筆設定 `coming_soon`）每個勾選框一個區塊，欄位名＝前台 key：`activities`／`admission`＝該頁 hero 留著、下面內容區換成 COMING SOON 一屏（main-modular.js，換完的 DOM＝舊 ver1 的 HTML、各頁 init 自己早退不抓資料）、`library_album`＝Library 相簿面板只留標題＋Coming Soon；首頁浮卡（floating-items.js）與網站導覽分頁卡（legal-data-loader.js `isSoonEntry`）跟著同一份。唯一入口＝`js/config/coming-soon.js`：先 `await loadComingSoon()` 再問 `isComingSoon(key)`（不設短逾時硬闖；抓不到＝用 localStorage 上次的值，連上次都沒有＝當作勾了）。**只在正式站（`CLEAN_URL_HOSTS`）生效**，預覽（GitHub Pages／本機）永遠完整版；預覽要看勾選後的樣子＝網址加 `?comingsoon=1`（同分頁有效）。多一個可勾的區塊＝`scripts/setup-coming-soon.cjs` 的 FIELDS 加一行重跑＋前台接 `isComingSoon('<欄位名>')`
 - user 不熟 devops，部署話題先建心智模型再給步驟
 
