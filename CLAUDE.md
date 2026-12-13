@@ -367,6 +367,7 @@ xs (8px) / sm (16px) / md (24px) / lg (32px) / xl (48px) / 2xl (64px) / 3xl (96p
 ### HTML
 - `<html lang="zh-Hant">`、語義化標籤、雙語顯示（英 + 中）
 - **無障礙檢測（Freego，2026-12-13 起照這幾條寫，不然標章檢測會被擋）**：① 中文元素的 CSS 掛勾（中文行高／字距）用 **`data-zh`**（JS＝`el.dataset.zh = ''`），**不要在元素上寫 `lang="zh-Hant"`**（跟整頁的語言宣告一樣＝被擋）；英文段落要標就標 `lang="en"`。② CSS 與 inline style 的 **`font-size` 不直接寫 px**：icon 尺寸（`.icon` 是 1em 見方）用 `var(--icon-px-N)`（variables.css；固定 px、不跟根字級放大），文字用 rem 或既有字級 token。③ 每個 `<svg>`（含程式與 Lottie 產生的）要有 `aria-label`；純裝飾的再加 `aria-hidden="true"`。④ 不留空的 `<h1>`～`<h6>`（之後才填字的用 `<p>`＋填字時掛 `role="heading"`），每頁至少一個標題。⑤ 有 `<label for>` 的欄位，label 裡要有字（icon label 放 `.sr-only` 文字）。Freego 每類只報第一個，改完用同規則自己全掃
+- **標章自我評量（人工抽頁，2026-12-13）另外四條**：⑥ **每頁 DOM 裡剛好一個 `<h1>`**（藏起來的也算）：hero 只有 `.hero-title` 是 h1，中文、手機那組、COMING SOON 字卡＝`<p class="h1 …">`（`.h1`＝h1 的字級粗細＋大字中文字型，typography.css）；字卡可能被拿掉的頁（DSD）用 sr-only h1。⑦ 標題不跳級：卡片／清單標題用 `<p role="heading" aria-level="N">`（N 接上一層），標籤別寫 h5 再掛 role=presentation（評量看標籤）。⑧ 會自己動的跑馬燈在鍵盤聚焦時要停（首頁 news＝`:focus-visible` 停 `animation-play-state`）。⑨ 文字對比 ≥4.5:1：黑／白上的 opacity dim 最低 0.55（0.4 不過）。⑩ 文字框／滑桿這類滑鼠點也會命中 `:focus-visible` 的，平常關外框的話要把 id／class 補進 typography.css 的 `html.input-tab …:focus-visible`（Tab 進來才畫，helpers.js 掛 class）；收著、在畫面外的面板要 `inert`（例：mobile-menu.js 選單）
 - **新頁面 head**：output.css 的 link 後面接 `layout-mode.js`（見「iPad 版型模式」，照既有頁面抄）
 - **新頁面必備兩個容器**：
   - `<main id="page-content">` — router 替換目標
