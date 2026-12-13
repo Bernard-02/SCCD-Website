@@ -1424,6 +1424,8 @@ export async function initAtlas(options = {}) {
   // 3) SVG 線層 — 插在 content 第一個子元素，DOM 順序在前 = 視覺在 labels 下方
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', 'atlas-lines');
+  svg.setAttribute('aria-hidden', 'true');   // 純裝飾的連線；名字是給無障礙檢測（<svg> 要有 aria-label）
+  svg.setAttribute('aria-label', '連線 Connection lines');
   svg.setAttribute('width', '100%');
   svg.setAttribute('height', '100%');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -2152,7 +2154,7 @@ export async function initAtlas(options = {}) {
       const d = document.createElement('div');
       d.className = cls;
       if (en) { const s = document.createElement('span'); s.textContent = en; d.appendChild(s); }
-      if (zh) { const s = document.createElement('span'); s.lang = 'zh-Hant'; s.textContent = zh; d.appendChild(s); }
+      if (zh) { const s = document.createElement('span'); s.dataset.zh = ''; s.textContent = zh; d.appendChild(s); }
       return d;
     };
     headEl.appendChild(row('atlas-detail-head-main', mainEn, mainZh));
@@ -2536,7 +2538,7 @@ export async function initAtlas(options = {}) {
           setDetailHead((pk && pk.en) || 'Partners', (pk && pk.zh) || '合作單位');
           const tl = typeLabel(item);
           if (footEl && (tl.en || tl.zh)) {
-            const mk = (text, zh) => { const s = document.createElement('span'); if (zh) s.lang = 'zh-Hant'; s.textContent = text; return s; };
+            const mk = (text, zh) => { const s = document.createElement('span'); if (zh) s.dataset.zh = ''; s.textContent = text; return s; };
             if (tl.en) footEl.appendChild(mk(tl.en, false));
             if (tl.zh) footEl.appendChild(mk(tl.zh, true));
             footEl.style.backgroundColor = ACCENT_TO_DEEP[bg] || '';

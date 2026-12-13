@@ -108,7 +108,7 @@ const LIGHTBOX_HTML = `
          尺寸＝lightbox 返回鍵 --lb-icon-btn（真桌面 48／icon 32、其餘 44／28；原固定 48＝手機跟 lightbox 不一樣，user 2026-10-29） -->
     <button id="share-lightbox-close" aria-label="關閉 Close" style="position:absolute; top:0; left:0; width:var(--lb-icon-btn, 44px); height:var(--lb-icon-btn, 44px); margin:calc(var(--lb-icon-btn, 44px) / -2) 0 0 calc(var(--lb-icon-btn, 44px) / -2); padding:0; border:0; background:none; overflow:clip; transition:transform var(--dur-fast) var(--ease-standard);">
       <span id="share-back-inner" style="display:flex; align-items:center; justify-content:center; width:100%; height:100%; background:var(--color-black); color:var(--color-white);">
-        <span class="icon icon-arrow-left" style="font-size:calc(var(--lb-icon-btn, 44px) - 16px);"></span>
+        <span class="icon icon-arrow-left" style="--i:calc(var(--lb-icon-btn, 44px) - 16px);font-size:var(--i);"></span>
       </span>
     </button>
     </div>

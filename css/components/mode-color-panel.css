@@ -147,7 +147,7 @@ body.footer-card-open #mode-color-panel { z-index: 9996; }
 }
 /* icon＝盒 −28（48/20、44/16）：跟鉛筆／chevron 一起縮。原本固定 20＝手機上只有它沒縮、線條比 chevron 粗一截（user 2026-11-16）。
    格維持 20、icon 置中（間距推導見 .mcp-cap-row） */
-.mcp-cap-play { width: 20px; margin-left: 17px; font-size: calc(var(--mcp-h) - 28px); }
+.mcp-cap-play { --mcp-icon: calc(var(--mcp-h) - 28px); width: 20px; margin-left: 17px; font-size: var(--mcp-icon); }
 /* ❚❚（pause.svg：160 方框、兩條 stroke 28 在 x 26–118）換圖遮罩裁到圖案自己的寬、不沿用方框（user 2026-10-26，
    同 /create ❚❚）；class 在換圖藏好時才換 → 遮罩跟著換 */
 .mcp-cap-play [data-icon-clip-wrap]:has(.icon-pause) { clip-path: inset(0 26.25% 0 16.25%); }
@@ -156,7 +156,7 @@ body.footer-card-open #mode-color-panel { z-index: 9996; }
   outline: 2px solid currentColor;
   outline-offset: -4px;
 }
-.mcp-cap-toggle { width: var(--mcp-h); font-size: calc(var(--mcp-h) - 16px); }   /* 格＝收起時的圓鈕本身；icon＝盒 −16（48/32、44/28） */
+.mcp-cap-toggle { --mcp-icon: calc(var(--mcp-h) - 16px); width: var(--mcp-h); font-size: var(--mcp-icon); }   /* 格＝收起時的圓鈕本身；icon＝盒 −16（48/32、44/28） */
 /* 朝右 chevron（展開時往右收回）：沿用 chevron_left_lightbox（site-assets.js 會換成後台檔），比鉛筆小一階（盒 −24）
    ⚠️ 翻向畫在 ::before、本體不帶 rotate/scale：clipRevealIconSwap 用 GSAP tween 本體，GSAP 會把獨立 rotate/scale
    併進 transform → chevron 先朝錯向滑入才跳正 */
@@ -165,7 +165,7 @@ body.footer-card-open #mode-color-panel { z-index: 9996; }
   position: relative;
   /* 格內左移 3（貼身遮罩 fit-content 置中＝寬 +6 → 左移一半）：只 chevron 有、鉛筆仍正中（class 在 swap 藏好時才換＝不跳）；間距見 .mcp-cap-row */
   margin-right: 6px;
-  font-size: calc(var(--mcp-h) - 24px);
+  --mcp-icon: calc(var(--mcp-h) - 24px); font-size: var(--mcp-icon);
   background-color: transparent;
   -webkit-mask-image: none;
           mask-image: none;

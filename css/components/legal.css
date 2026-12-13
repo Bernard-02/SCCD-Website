@@ -230,9 +230,9 @@
   .legal-zebra-card ol:last-child { margin-bottom: 0; }
   .legal-zebra-card li { font-size: var(--font-size-s); }
   .legal-zebra-card p { margin-bottom: 0; font-size: var(--font-size-s); }
-  .legal-zebra-card p[lang="zh-Hant"],
-  .legal-zebra-card li[lang="zh-Hant"] { line-height: var(--line-height-zh-s); }
-  .legal-zebra-card p:not([lang]):has(+ p[lang="zh-Hant"]) { margin-bottom: var(--space-en-zh-body); }
+  .legal-zebra-card p[data-zh],
+  .legal-zebra-card li[data-zh] { line-height: var(--line-height-zh-s); }
+  .legal-zebra-card p:not([data-zh]):has(+ p[data-zh]) { margin-bottom: var(--space-en-zh-body); }
   .legal-zebra-card a { font-weight: var(--font-weight-bold); }
 
   /* ── 規章表格（一個 accordion 內全部規章；桌面 3 欄無小標：類別 ｜ 規章名 ｜ 承辦單位）──
@@ -293,9 +293,9 @@
   .legal-reg-cat > span,
   .legal-reg-name > span,
   .legal-reg-unit > span { display: block; }
-  .legal-reg-cat > span[lang="zh-Hant"],
-  .legal-reg-name > span[lang="zh-Hant"],
-  .legal-reg-unit > span[lang="zh-Hant"] { line-height: var(--line-height-zh-s); }
+  .legal-reg-cat > span[data-zh],
+  .legal-reg-name > span[data-zh],
+  .legal-reg-unit > span[data-zh] { line-height: var(--line-height-zh-s); }
   .legal-reg-cat > span:not(:last-child),
   .legal-reg-name > span:not(:last-child),
   .legal-reg-unit > span:not(:last-child) { margin-bottom: var(--space-en-zh-s); }
@@ -419,7 +419,7 @@
     font-size: var(--font-size-s);
   }
   :is(.legal-map-desc, .legal-page-desc) p:not(:last-child) { margin-bottom: var(--space-en-zh-body); }
-  :is(.legal-map-desc, .legal-page-desc) p[lang="zh-Hant"] { line-height: var(--line-height-zh-s); }
+  :is(.legal-map-desc, .legal-page-desc) p[data-zh] { line-height: var(--line-height-zh-s); }
   /* 同主頁自成一組 .legal-map-pgroup＝主卡＋.legal-map-subs（分頁卡），組間才有大距。
      手機窄：單欄、組內直排（雙欄 ~160px 會把卡片標題擠爆） */
   /* 斑馬（user 2026-10-26，卡片設計不變）：每組一條底色帶、組與組相接（grid 不留列距、間距改成組自己的 padding），

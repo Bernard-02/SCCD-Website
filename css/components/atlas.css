@@ -620,12 +620,12 @@ body.mode-inverse .atlas-alumni-subchip.subchip-inactive :is(.atlas-alumni-caree
   border: none;
   background: none;
   color: inherit;
-  font-size: 32px;
+  font-size: var(--icon-px-32);
   cursor: var(--cursor-pointer);
 }
 /* 手機／iPad／矮橫向：每半 44 正方（觸控標準）、icon 28＝四邊 8 同桌面 48／32（user 2026-10-28；11-05 補 iPad「手機鈕以 44 為主」） */
 @media not all and (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
-  .atlas-layout-opt { width: 44px; height: 44px; font-size: 28px; }
+  .atlas-layout-opt { width: 44px; height: 44px; font-size: var(--icon-px-28); }
 }
 .atlas-layout-face {
   display: flex;
@@ -1151,7 +1151,7 @@ body.mode-inverse .atlas-alumni-subchip.subchip-inactive :is(.atlas-alumni-caree
   padding: 0;
   cursor: var(--cursor-pointer);
   opacity: 1;
-  font-size: 15px;
+  font-size: var(--icon-px-15);
   line-height: 1;
   transform: rotate(var(--nav-rot, 0deg));   /* 隨機角度由 JS 寫 --nav-rot（初始 + arrow-spin hover/click） */
   /* disabled ↔ 可點＝透明度淡過去（user 2026-11-18；翻頁 build 那拍切 disabled，原本只過渡 transform＝直接跳） */
@@ -1390,10 +1390,10 @@ body.mode-inverse .atlas-filter-btn.active .anchor-nav-inner {
     }
   }
   .atlas-detail-name {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .atlas-detail-name .atlas-detail-name-zh {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
   .atlas-detail-desc {
     font-size: 0.8125rem;

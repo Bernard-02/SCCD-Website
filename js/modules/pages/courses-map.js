@@ -304,6 +304,12 @@ function openCourseSlideIn(card, onOpened) {
   const zhD = document.getElementById('courses-detail-desc-zh');
   if (enT) enT.textContent = titleEn;
   if (zhT) zhT.textContent = titleZh;
+  // 標題是 <p>＋role：色卡沒開時裡面是空的，空的 <h2> 過不了無障礙檢測（Freego HM1130100C）→ 有字才當標題
+  [enT, zhT].forEach((t) => {
+    if (!t) return;
+    if (t.textContent.trim()) { t.setAttribute('role', 'heading'); t.setAttribute('aria-level', '2'); }
+    else { t.removeAttribute('role'); t.removeAttribute('aria-level'); }
+  });
   if (enD) enD.textContent = descEn;
   if (zhD) zhD.textContent = descZh;
 

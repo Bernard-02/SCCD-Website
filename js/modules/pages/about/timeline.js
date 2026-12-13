@@ -147,13 +147,13 @@ export function initTimeline() {
         const splitDivision = (txt) => {
           const m = /^(.*?)\s*([⺀-鿿豈-﫿].*)$/.exec(txt || '');
           return m && m[1]
-            ? `<span class="tl-division-en">${m[1]}</span> <span class="tl-division-zh" lang="zh-Hant">${m[2]}</span>`
+            ? `<span class="tl-division-en">${m[1]}</span> <span class="tl-division-zh" data-zh>${m[2]}</span>`
             : txt;
         };
         const head = en.division && en.division !== curDivision
           ? `<h5 class="mb-sm tl-division-head">${splitDivision(en.division)}</h5>` : '';
         if (en.division) curDivision = en.division;
-        cur.descriptions.push(`${head}<div class="font-regular mb-en-zh-body">${en.en}</div><div class="font-regular" lang="zh-Hant">${en.zh}</div>`);
+        cur.descriptions.push(`${head}<div class="font-regular mb-en-zh-body">${en.en}</div><div class="font-regular" data-zh>${en.zh}</div>`);
       });
     });
     return items;
@@ -600,7 +600,7 @@ export function initTimeline() {
             return '<div class="tl-list-block">' + heading +
               '<div class="tl-list-cols">' +
                 `<div class="tl-list-en">${en}</div>` +
-                `<div class="tl-list-zh" lang="zh-Hant">${zh}</div>` +
+                `<div class="tl-list-zh" data-zh>${zh}</div>` +
               '</div></div>';
           }).join('');
           return '<div class="tl-list-year-row">' +
@@ -609,7 +609,7 @@ export function initTimeline() {
           '</div>';
         }).join('');
         return '<div class="tl-era-group">' +
-          `<div class="tl-era-label text-s font-bold"><span class="tl-era-en">${era.title}</span> <span class="tl-era-zh" lang="zh-Hant">${era.label}</span></div>` +
+          `<div class="tl-era-label text-s font-bold"><span class="tl-era-en">${era.title}</span> <span class="tl-era-zh" data-zh>${era.label}</span></div>` +
           `<div class="tl-era-body">${rows}</div>` +
         '</div>';
       }).join('');

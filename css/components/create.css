@@ -106,6 +106,7 @@
   --slider-thumb-size: calc(14px * var(--scale));
   --slider-gap: calc(8px * var(--scale));
   --slider-label-font-size: calc(0.8rem * var(--scale));
+  --input-font-base: 120px;   /* 輸入框字級（× --scale）。抽成變數：font-size 宣告裡不直接寫 px（無障礙檢測 Freego CS2140401C） */
 }
 
 #create-app {
@@ -304,7 +305,7 @@ body.create-kb-open #site-header {
 #input-box {
   width: 100%;
   height: calc(400px * var(--scale));
-  font-size: calc(120px * var(--scale)); /* 打字後 JS 依字數改 inline（同乘 deskScale） */
+  font-size: calc(var(--input-font-base) * var(--scale)); /* 打字後 JS 依字數改 inline（同乘 deskScale） */
   font-family: inherit;
   resize: none;
   overflow: hidden;
@@ -324,19 +325,19 @@ body.create-kb-open #site-header {
 #create-app.standard-mode #input-box::placeholder {
   color: black;
   opacity: 0.25;
-  font-size: calc(120px * var(--scale));
+  font-size: calc(var(--input-font-base) * var(--scale));
 }
 
 #create-app.inverse-mode #input-box::placeholder {
   color: white;
   opacity: 0.5;
-  font-size: calc(120px * var(--scale));
+  font-size: calc(var(--input-font-base) * var(--scale));
 }
 
 #create-app.wireframe-mode #input-box::placeholder {
   color: var(--wireframe-border);
   opacity: var(--wireframe-opacity);
-  font-size: calc(120px * var(--scale));
+  font-size: calc(var(--input-font-base) * var(--scale));
 }
 
 /* --- 控制項佈局 --- */

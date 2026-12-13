@@ -133,10 +133,10 @@ export async function loadDegreeShowDetail() {
       // hero 標題包進 .dshow-title-inner 供過長時 marquee（結構同 list marquee；短標題不觸發、維持單行）
       const setHeroTitle = (el, text) => {
         if (!el) return;
-        // 空標題（只填了 EN 或只填了 ZH）→ display:none：否則 hero-animation 的 [data-hero-hl] 迴圈會照樣
-        // 給空元素套 accent 底色 = 一塊空色卡（user 2026-08-17「只渲染有填寫的標題」）。display:none 讓它
-        // 不顯色卡、hero 動畫也因 offsetParent null 跳過。年份走 textContent 且必有值、不經此。
-        if (!text) { el.style.display = 'none'; return; }
+        // 空標題（只填了 EN 或只填了 ZH）→ 整個拿掉：否則 hero-animation 的 [data-hero-hl] 迴圈會照樣
+        // 給空元素套 accent 底色 = 一塊空色卡（user 2026-08-17「只渲染有填寫的標題」）。原本是 display:none，
+        // 但空的 <h1> 留在 DOM＝無障礙檢測不收（2026-12-13）。年份走 textContent 且必有值、不經此。
+        if (!text) { el.remove(); return; }
         el.style.display = '';
         const span = document.createElement('span');
         span.className = 'dshow-title-inner';
@@ -209,7 +209,7 @@ export async function loadDegreeShowDetail() {
           eventsList.innerHTML = listEvents.map((ev) => {
             const cityHtml = (ev.cityEn || ev.city) ? `<div class="mt-xs">
                     ${ev.cityEn ? `<p class="dsd-mq-line text-s text-black font-regular mb-en-zh-s"><span class="dsd-mq-inner">${ev.cityEn}</span></p>` : ''}
-                    ${ev.city ? `<p class="dsd-mq-line text-s text-black font-regular" lang="zh-Hant"><span class="dsd-mq-inner">${ev.city}</span></p>` : ''}
+                    ${ev.city ? `<p class="dsd-mq-line text-s text-black font-regular" data-zh><span class="dsd-mq-inner">${ev.city}</span></p>` : ''}
                   </div>` : '';
             const guestsHtml = renderEventGuests(ev.guests);
             return `
@@ -222,13 +222,13 @@ export async function loadDegreeShowDetail() {
                 <div class="dsd-mq-col">
                   <div class="dsd-mq-hover">
                     ${ev.nameEn ? `<p class="dsd-mq-line text-s text-black font-bold mb-en-zh-s"><span class="dsd-mq-inner">${ev.nameEn}</span></p>` : ''}
-                    <p class="dsd-mq-line text-s text-black font-bold" lang="zh-Hant"><span class="dsd-mq-inner">${ev.name || ''}</span></p>
+                    <p class="dsd-mq-line text-s text-black font-bold" data-zh><span class="dsd-mq-inner">${ev.name || ''}</span></p>
                   </div>
                   ${guestsHtml ? `<div class="mt-xs">${guestsHtml}</div>` : ''}
                 </div>
                 <div class="dsd-mq-col dsd-mq-col--loc dsd-mq-hover">
                   ${ev.locationEn ? `<p class="dsd-mq-line text-s text-black font-bold mb-en-zh-s"><span class="dsd-mq-inner">${ev.locationEn}</span></p>` : ''}
-                  <p class="dsd-mq-line text-s text-black font-bold" lang="zh-Hant"><span class="dsd-mq-inner">${ev.location || ''}</span></p>
+                  <p class="dsd-mq-line text-s text-black font-bold" data-zh><span class="dsd-mq-inner">${ev.location || ''}</span></p>
                   ${cityHtml}
                 </div>
               </div>
@@ -1044,7 +1044,7 @@ async function renderEventGalleries(data) {
 function eventBoxesHtml(ev, phone = false) {
   const txt = (t) => phone ? `<span class="dsd-mq-inner">${t}</span>` : t;
   const mq = phone ? 'dsd-mq-line ' : '';
-  const pair = (en, zh) => (en || zh) ? `<div>${en ? `<p class="${mq}font-bold${zh ? ' mb-en-zh-s' : ''}">${txt(en)}</p>` : ''}${zh ? `<p class="${mq}font-bold" lang="zh-Hant">${txt(zh)}</p>` : ''}</div>` : '';
+  const pair = (en, zh) => (en || zh) ? `<div>${en ? `<p class="${mq}font-bold${zh ? ' mb-en-zh-s' : ''}">${txt(en)}</p>` : ''}${zh ? `<p class="${mq}font-bold" data-zh>${txt(zh)}</p>` : ''}</div>` : '';
   const stack = (...parts) => { const h = parts.join(''); return h && `<div class="flex flex-col gap-xs">${h}</div>`; };
   const guests = (Array.isArray(ev.guests) ? ev.guests : [])
     .map(g => { const l = fmtGuestLines(g); return pair(l.en, l.zh); });
@@ -1550,7 +1550,7 @@ function renderEventGuests(guests) {
     const { en, zh } = fmtGuestLines(g);
     if (!en && !zh) return '';
     // .dsd-mq-hover＝每位講者各自一個 hover marquee 單元（見下 bindMarqueeReturn）：多位長名講者時只捲 hover 的那位。
-    return `<div class="dsd-mq-hover">${en ? `<p class="dsd-mq-line text-s text-black font-regular mb-en-zh-s"><span class="dsd-mq-inner">${en}</span></p>` : ''}${zh ? `<p class="dsd-mq-line text-s text-black font-regular" lang="zh-Hant"><span class="dsd-mq-inner">${zh}</span></p>` : ''}</div>`;
+    return `<div class="dsd-mq-hover">${en ? `<p class="dsd-mq-line text-s text-black font-regular mb-en-zh-s"><span class="dsd-mq-inner">${en}</span></p>` : ''}${zh ? `<p class="dsd-mq-line text-s text-black font-regular" data-zh><span class="dsd-mq-inner">${zh}</span></p>` : ''}</div>`;
   }).join('');
   return `<div class="dsd-event-guests flex flex-col gap-[0.25rem]">${rows}</div>`;
 }

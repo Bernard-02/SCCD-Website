@@ -61,10 +61,10 @@
     letter-spacing: -0.011em;
     letter-spacing: calc((-0.0223 + 0.185 * exp(-0.1745 * (1em / 1px))) * 1em);
   }
-  /* 中文維持 0：只需列 xl 以上的中文（小字字距 ≤0.2px 看不出來）；標了 lang="zh-Hant" 的（:not(html)：html 本身就帶 lang，漏了＝全站歸零）＋沒標 lang 的明列；-zh／-cn class 名不可靠（mb-en-zh-*＝間距、DSD 英文標題叫 hero-text-cn）。
+  /* 中文維持 0：只需列 xl 以上的中文（小字字距 ≤0.2px 看不出來）；標了 data-zh 的（:not(html) 是舊寫法 lang="zh-Hant" 留下的、保特異度用）＋沒標的明列；-zh／-cn class 名不可靠（mb-en-zh-*＝間距、DSD 英文標題叫 hero-text-cn）。
      ponytail: CSS 無法只對拉丁字形加字距，中英混排同一元素的中文會跟著收（library 色卡跑馬燈）；新的大字中文元素要補進來 */
-  :is([lang="zh-Hant"]:not(html), .hero-title-cn, .hero-mobile-title-cn, #text-title, #prev-title, #next-title, .about-hero-name:not([lang="en"]), .mobile-nav-zh, [data-error-card="weizhi"]),
-  :is([lang="zh-Hant"]:not(html), .hero-title-cn, .hero-mobile-title-cn, #text-title, #prev-title, #next-title, .about-hero-name:not([lang="en"]), .mobile-nav-zh, [data-error-card="weizhi"]) * {
+  :is([data-zh]:not(html), .hero-title-cn, .hero-mobile-title-cn, #text-title, #prev-title, #next-title, .about-hero-name:not([lang="en"]), .mobile-nav-zh, [data-error-card="weizhi"]),
+  :is([data-zh]:not(html), .hero-title-cn, .hero-mobile-title-cn, #text-title, #prev-title, #next-title, .about-hero-name:not([lang="en"]), .mobile-nav-zh, [data-error-card="weizhi"]) * {
     letter-spacing: 0;
   }
 }
@@ -82,23 +82,24 @@
 }
 
 /* ===== 中文獨立行距系統（size-based）=====
-   只命中明確標 lang="zh-Hant" 的元素——用 [lang] 不用 :lang()：<html lang="zh-Hant"> 會讓 :lang() 命中全站。
-   .text-*[lang] 依字級對齊英文 tuple；h1..h6[lang] 給靠 tag @apply 決定字級、沒寫 .text-* 的元素。單調中文改 variables.css --line-height-zh-*。
-   unlayered → 蓋得過 Tailwind utility layer 的 text-* tuple 行距。雙語元素的中文那個加 lang="zh-Hant"（JS 模板同理）。 */
-[lang="zh-Hant"] { line-height: var(--line-height-zh-s); }
-.text-3xl[lang="zh-Hant"], h1[lang="zh-Hant"] { line-height: var(--line-height-zh-3xl); }
-.text-2xl[lang="zh-Hant"], h2[lang="zh-Hant"] { line-height: var(--line-height-zh-2xl); }
-.text-xl[lang="zh-Hant"], h3[lang="zh-Hant"], h4[lang="zh-Hant"] { line-height: var(--line-height-zh-xl); }
-.text-lg[lang="zh-Hant"], h5[lang="zh-Hant"] { line-height: var(--line-height-zh-lg); }
-.text-md[lang="zh-Hant"], h6[lang="zh-Hant"] { line-height: var(--line-height-zh-md); }
-.text-s[lang="zh-Hant"] { line-height: var(--line-height-zh-s); }
-.text-xs[lang="zh-Hant"] { line-height: var(--line-height-zh-xs); }
+   只命中明確標 data-zh 的元素。掛勾用 data-zh 不用 lang="zh-Hant"（2026-12-13）：整頁已是 <html lang="zh-Hant">，元素再標同一個 lang
+   ＝無障礙檢測不收（Freego HM2310200C：語系宣告值不可與網頁宣告相同）；英文段落要標就標 lang="en"。
+   .text-*[data-zh] 依字級對齊英文 tuple；h1..h6[data-zh] 給靠 tag @apply 決定字級、沒寫 .text-* 的元素。單調中文改 variables.css --line-height-zh-*。
+   unlayered → 蓋得過 Tailwind utility layer 的 text-* tuple 行距。雙語元素的中文那個加 data-zh（JS 模板同理；程式設＝el.dataset.zh = ''）。 */
+[data-zh] { line-height: var(--line-height-zh-s); }
+.text-3xl[data-zh], h1[data-zh] { line-height: var(--line-height-zh-3xl); }
+.text-2xl[data-zh], h2[data-zh] { line-height: var(--line-height-zh-2xl); }
+.text-xl[data-zh], h3[data-zh], h4[data-zh] { line-height: var(--line-height-zh-xl); }
+.text-lg[data-zh], h5[data-zh] { line-height: var(--line-height-zh-lg); }
+.text-md[data-zh], h6[data-zh] { line-height: var(--line-height-zh-md); }
+.text-s[data-zh] { line-height: var(--line-height-zh-s); }
+.text-xs[data-zh] { line-height: var(--line-height-zh-xs); }
 
-/* hero 中文用 -cn class 且沒標 lang（靜態＋mobile clone）→ 在此補進 zh 行距；桌面＋手機 class 都列，class (0,1,0) 蓋得過 tag 的 tuple 行距 */
+/* hero 中文用 -cn class 且沒標 data-zh（靜態＋mobile clone）→ 在此補進 zh 行距；桌面＋手機 class 都列，class (0,1,0) 蓋得過 tag 的 tuple 行距 */
 .hero-title-cn, .hero-mobile-title-cn { line-height: var(--line-height-zh-3xl); }
 .hero-text-cn, .hero-mobile-text-cn { line-height: var(--line-height-zh-s); }
 
-/* sitemap 卡中文 span 標了 lang＝被上面 [lang] 拉成 zh-s(1.4)、卡變高；拉回 --line-height-s 對齊 curriculum 卡。unlayered 才蓋得過 [lang="zh-Hant"] */
+/* sitemap 卡中文 span 標了 data-zh＝被上面 [data-zh] 拉成 zh-s(1.4)、卡變高；拉回 --line-height-s 對齊 curriculum 卡。unlayered 才蓋得過 [data-zh] */
 .legal-map-card .courses-grid-card-zh { line-height: var(--line-height-s); }
 
 /* Mode 切換 fade window：theme-toggle.js applyMode() 加 .mode-switching，MODE_FADE_MS（＝--dur-base）後移除。

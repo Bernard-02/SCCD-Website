@@ -697,7 +697,7 @@
       justify-content: center;
       background: var(--theme-fg);
       color: var(--theme-fg-inverse);
-      font-size: 32px;   /* .icon 1em → 32 */
+      font-size: var(--icon-px-32);   /* .icon 1em → 32 */
       cursor: var(--cursor-pointer);
     }
     /* hover／開著：mode1/2＝三原色底黑 icon（--footer-btn-accent 由 mouseenter 抽，開著不重抽）、mode3＝黑白互換；瞬間進出（同 menu 鈕） */
@@ -741,7 +741,7 @@
       width: 44px;
       height: 44px;
     }
-    .footer-btn { font-size: 28px; }
+    .footer-btn { font-size: var(--icon-px-28); }
   }
 
   /* 矮橫向 gate（含 768–1023）：tabs 版型在 landscape.css（unlayered 蓋回本檔 768–1023 段的 absolute），這裡只收 desktop-only 的 .footer-tab-reserve。

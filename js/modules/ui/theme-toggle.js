@@ -878,6 +878,7 @@ export function switchHeaderLogo(type, { fade = false, xfade = false } = {}) {
       const svg = layer.querySelector('svg');
       if (svg) {
         svg.style.overflow = 'visible';
+        svg.setAttribute('aria-label', 'SCCD');   // 無障礙檢測：<svg> 要有名字
         svg.setAttribute('viewBox', '0 14 1080 1080');   // 可見頂貼 box 頂（同 header.js 初載）
       }
       // 防 autoplay 在 race 情境下未真正啟動（symptom：Lottie 卡 frame 0 看不到 central circle）

@@ -69,7 +69,7 @@ function renderResourcesAccordion(data, container) {
             <!-- 英中上下堆疊在同一個可捲 box（data-resources-text＝沿用既有內捲 + .list-scroll 全站細黑 scrollbar） -->
             <div data-resources-text class="list-scroll">
               <p class="text-white mb-en-zh-body">${item.textEn || item.descriptionEn}</p>
-              <p class="text-white" lang="zh-Hant">${item.textZh || item.descriptionZh}</p>
+              <p class="text-white" data-zh>${item.textZh || item.descriptionZh}</p>
             </div>
           </div>
         </div>

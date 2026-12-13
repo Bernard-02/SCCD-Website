@@ -40,7 +40,7 @@
   input.text-s,
   textarea.text-s,
   .activities-search-inner .activities-search-input {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   /* 2a) h-screen hero：改 svh（工具列展開後的真實可視高）避免高估溢出。

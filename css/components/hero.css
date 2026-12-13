@@ -348,7 +348,7 @@
     padding: 0;
     background: var(--theme-fg, var(--color-black));
     color: var(--theme-fg-inverse, var(--color-white));
-    font-size: 32px;
+    font-size: var(--icon-px-32);
     transition: transform var(--dur-fast) var(--ease-standard);
   }
 

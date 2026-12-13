@@ -11,7 +11,7 @@
 
 import { CMS_API_BASE, fetchCmsJson } from '../../config/api.js';
 import { loadComingSoon, isComingSoon } from '../../config/coming-soon.js';
-import { normalizeBodyHtml } from './activities-data-loader.js';  // 富文本比照 admission-body：自動補 lang="zh-Hant" → ZH 區塊吃 ZH 行距
+import { normalizeBodyHtml } from './activities-data-loader.js';  // 富文本比照 admission-body：自動補 data-zh → ZH 區塊吃 ZH 行距
 import { navChipHidden, navChipDur, pickNavDir, NAV_CHIP_SHOWN } from '../ui/scroll-animate.js';
 import { prefersReducedMotion } from '../ui/reduce-motion.js';
 import { registerPageExit } from '../ui/page-exit.js';
@@ -57,7 +57,7 @@ function zebraSub(entry) {
   if (!entry.subtitleEn && !entry.subtitleZh) return '';
   return `<div class="legal-zebra-sub">`
     + (entry.subtitleEn ? `<p class="text-s">${esc(entry.subtitleEn)}</p>` : '')
-    + (entry.subtitleZh ? `<p class="text-s" lang="zh-Hant">${esc(entry.subtitleZh)}</p>` : '')
+    + (entry.subtitleZh ? `<p class="text-s" data-zh>${esc(entry.subtitleZh)}</p>` : '')
     + `</div>`;
 }
 
@@ -81,7 +81,7 @@ function zebraRow(entry, idx) {
     +     row(
             // 英中各一行不折行（user 2026-12-04「不能換行，chevron 就是要在右邊」）：過長＝同 reg 列 marquee（mountZebra 量）
             `<h3 class="legal-zebra-title-en legal-reg-line"><span class="legal-reg-mq-inner">${esc(entry.titleEn)}</span></h3>`
-            + (entry.titleZh ? `<h3 class="legal-zebra-title-zh legal-reg-line" lang="zh-Hant"><span class="legal-reg-mq-inner">${esc(entry.titleZh)}</span></h3>` : '')
+            + (entry.titleZh ? `<h3 class="legal-zebra-title-zh legal-reg-line" data-zh><span class="legal-reg-mq-inner">${esc(entry.titleZh)}</span></h3>` : '')
           )
     +     (sub ? row(sub) : '')
     +   `</div>`
@@ -103,7 +103,7 @@ function zebraRow(entry, idx) {
 function pageDescInner(en, zh) {
   if (!en && !zh) return '';
   return `<div class="grid-12"><div class="col-span-12 desk:col-span-9">`
-    + (en ? `<p>${esc(en)}</p>` : '') + (zh ? `<p lang="zh-Hant">${esc(zh)}</p>` : '')
+    + (en ? `<p>${esc(en)}</p>` : '') + (zh ? `<p data-zh>${esc(zh)}</p>` : '')
     + `</div></div>`;
 }
 // zebra 頁版：包成出生藏的 reveal row → mountZebra 的 revealRows／離頁 playAdmissionPanelExit 自動帶到（DOM 最前＝最先進場）。
@@ -261,7 +261,7 @@ function textRowEntry(row) {
   const body = rowBody(row.bodyEn, row.bodyZh);
   const sections = (row.sections || []).map(s => `<div class="legal-zebra-section">`
     + (s.titleEn ? `<h4 class="legal-zebra-sec-title-en">${esc(s.titleEn)}</h4>` : '')
-    + (s.titleZh ? `<h4 class="legal-zebra-sec-title-zh" lang="zh-Hant">${esc(s.titleZh)}</h4>` : '')
+    + (s.titleZh ? `<h4 class="legal-zebra-sec-title-zh" data-zh>${esc(s.titleZh)}</h4>` : '')
     + rowBody(s.bodyEn, s.bodyZh) + `</div>`).join('');
   return {
     titleEn: row.titleEn, titleZh: row.titleZh, subtitleEn: row.updatedEn, subtitleZh: row.updatedZh,
@@ -276,13 +276,13 @@ function textRowEntry(row) {
 //   規章名有 url 時當連結；列＝ref 色帶（deep 底黑字、hover/:active 黑底白字）。
 function regSpans(en, zh) {
   return (en ? `<span>${esc(en)}</span>` : '')
-    + (zh ? `<span lang="zh-Hant">${esc(zh)}</span>` : '');
+    + (zh ? `<span data-zh>${esc(zh)}</span>` : '');
 }
 // name/unit 版：英中各一行（nowrap），過長 marquee（user 2026-09-15）——行＋inner 結構同 courses 卡，
 // 量測/dual-copy 由 mountZebra 的 applyMarqueeOverflow 跑。類別欄仍用 regSpans（自然折行）。
 function regMqSpans(en, zh) {
   const line = (txt, isZh) => txt
-    ? `<span class="legal-reg-line"${isZh ? ' lang="zh-Hant"' : ''}><span class="legal-reg-mq-inner">${esc(txt)}</span></span>`
+    ? `<span class="legal-reg-line"${isZh ? ' data-zh' : ''}><span class="legal-reg-mq-inner">${esc(txt)}</span></span>`
     : '';
   return line(en, false) + line(zh, true);
 }
@@ -353,7 +353,7 @@ function mapCardHtml(item, num, accent) {
     +   `<span class="legal-map-num">${num}</span>`
     +   `<span class="legal-map-txt">`
     +     `<span class="courses-grid-card-en">${enInner}</span>`
-    +     (item.labelZh ? `<span class="courses-grid-card-zh" lang="zh-Hant">${zhInner}</span>` : '')
+    +     (item.labelZh ? `<span class="courses-grid-card-zh" data-zh>${zhInner}</span>` : '')
     +   `</span>`
     + `</a>`;
 }

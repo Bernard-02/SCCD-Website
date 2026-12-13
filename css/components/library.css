@@ -1320,7 +1320,7 @@ body.mode-color .award-spawn-icon { background-color: var(--theme-fg-inverse); }
   #library-files-search,
   #library-album-search {
     min-width: 0 !important;
-    font-size: 16px !important;
+    font-size: 1rem !important;
   }
 
   /* 桌面 awards list 的 grid-column 偏移在手機（flex column）無意義 → 歸零 */
@@ -1865,7 +1865,7 @@ body.mode-color .award-spawn-icon { background-color: var(--theme-fg-inverse); }
   }
   #library-card-main > .library-sort-btn { right: var(--spacing-sm); }
   #library-card-main > .library-sort-btn[hidden] { display: none; }
-  .lib-tools-btn .icon { font-size: 20px; }
+  .lib-tools-btn .icon { font-size: var(--icon-px-20); }
   #library-card-main:not(.lib-tools-open) #library-card-content > [id^="lib-panel-"] > div.lib-panel-grid > div:first-child,
   #library-card-main:not(.lib-tools-open) :is(#library-awards-cat-filter, #library-files-cat-filter, #library-album-cat-filter),
   #library-card-main:not(.lib-tools-open) #library-card-content > [id^="lib-panel-"] > div.lib-panel-grid > div > div.lib-search-row.lib-search-row {
@@ -1974,10 +1974,10 @@ body.mode-color .award-spawn-icon { background-color: var(--theme-fg-inverse); }
   .library-sort-btn .sort-arrow { display: none; }
   .library-sort-btn .lib-sort-time {
     display: block;
-    font-size: 20px;
+    font-size: var(--icon-px-20);
     width: calc(1em * 204.12 / 184.06);
   }
-  #library-card-content label.icon-search { font-size: 20px; }
+  #library-card-content label.icon-search { font-size: var(--icon-px-20); }
   /* 觸控區 44×44（高由 search 列撐），icon 貼右＝跟內容右緣對齊 */
   .library-sort-btn {
     width: 44px;
@@ -2098,7 +2098,7 @@ body.mode-color .award-spawn-icon { background-color: var(--theme-fg-inverse); }
     color: var(--lib-fg);
     cursor: var(--cursor-pointer);
   }
-  .lib-tools-btn .icon { font-size: 20px; }
+  .lib-tools-btn .icon { font-size: var(--icon-px-20); }
   /* search／date sort 常駐在外面、不進浮層（user 2026-11-06「應該要放在外面，不是在 filter 裏面」）：各 panel 的 search 列
      （main-modular.js 掛 .lib-land-tools、搬到內容欄尾）跟 filter 鈕同一欄——DOM 是 search→sort，column-reverse＝search 貼卡底、
      sort 在最上、中間 gap 44 讓給 filter 鈕。列橫跨整張卡＝輸入框的定位框，本身不接點擊（只有鈕＋打開的輸入框接）＝不擋清單／filter 鈕。

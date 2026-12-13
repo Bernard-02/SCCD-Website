@@ -161,7 +161,7 @@
     font-weight: var(--font-weight-bold);
   }
   /* 純中文大字卡縮 88% 後墨跡偏下：上內距挪 --zh-ink-nudge 給下內距（card-pad-xl 上 5／下 4） */
-  .rotate-hint-card[lang="zh-Hant"] {
+  .rotate-hint-card[data-zh] {
     padding-top: calc(5px - var(--zh-ink-nudge));
     padding-bottom: calc(4px + var(--zh-ink-nudge));
   }

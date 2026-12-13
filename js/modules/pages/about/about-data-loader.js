@@ -120,7 +120,7 @@ function fillClasses(list) {
       enP.textContent = item.descriptionEn || '';
       const zhP = document.createElement('p');
       zhP.className = 'division-text font-regular';
-      zhP.lang = 'zh-Hant';   // 多行中文吃中文行距（--line-height-zh-*）
+      zhP.dataset.zh = '';   // 多行中文吃中文行距（--line-height-zh-*）
       zhP.textContent = item.descriptionZh || '';
       box.append(enP, zhP);
     }
@@ -393,7 +393,7 @@ function fillWorks(list) {
       enP.textContent = item.descriptionEn || '';
       const zhP = document.createElement('p');
       zhP.className = 'text-s font-regular';
-      zhP.lang = 'zh-Hant';   // 多行中文吃中文行距
+      zhP.dataset.zh = '';   // 多行中文吃中文行距
       zhP.textContent = item.descriptionZh || '';
       frag.append(enP, zhP);
       box.appendChild(frag);   // playlist 已移出文字盒（改在播放器旁），純段落直接 append

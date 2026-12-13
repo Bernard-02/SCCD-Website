@@ -46,7 +46,7 @@ function boxHtml(node, tilt, extra = '') {
   const mod = BOX_MOD[node.labelKey] ? ' ' + BOX_MOD[node.labelKey] : '';
   return `<div class="prog-box${tilt ? ' prog-tilt' : ''}${extra ? ' ' + extra : ''}${mod}" data-node-id="${esc(node.id)}">`
     + `<span class="prog-box-en">${esc(node.nameEn || '')}</span>`
-    + `<span class="prog-box-zh" lang="zh-Hant">${esc(node.nameZh || '')}</span>`
+    + `<span class="prog-box-zh" data-zh>${esc(node.nameZh || '')}</span>`
     + `</div>`;
 }
 function nodeHtml(node, childrenOf) {
@@ -76,7 +76,7 @@ function renderTree(nodes) {
   const rootChildrenHtml = rootWithKids
     ? `<div class="prog-children prog-children--root">${childrenOf(rootWithKids.id).map((k) => nodeHtml(k, childrenOf)).join('')}</div>`
     : '';
-  return '<svg class="prog-lines" aria-hidden="true"></svg>'
+  return '<svg class="prog-lines" aria-hidden="true" aria-label="學制連線 Program connectors"></svg>'
     + `<div class="prog-top">${top}</div>`
     + rootChildrenHtml;
 }
@@ -155,7 +155,7 @@ export async function initProgramStructure() {
     box.innerHTML = items.map((it) => {
       const ids = classNodes.filter((n) => n[field] === it.id).map((n) => n.id);
       return ids.length
-        ? `<div class="prog-legend-bar seam-guard" data-node-ids="${esc(ids.join(' '))}"><span class="prog-legend-en">${esc(it.nameEn || '')}</span><span class="prog-legend-zh" lang="zh-Hant">${esc(it.nameZh || '')}</span></div>`
+        ? `<div class="prog-legend-bar seam-guard" data-node-ids="${esc(ids.join(' '))}"><span class="prog-legend-en">${esc(it.nameEn || '')}</span><span class="prog-legend-zh" data-zh>${esc(it.nameZh || '')}</span></div>`
         : '';
     }).join('');
   };

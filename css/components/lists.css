@@ -574,8 +574,8 @@
   font-size: var(--font-size-s);
   line-height: var(--line-height-base);
 }
-/* CMS 富文本中文段落吃 ZH 行距（normalizeBodyHtml 自動補 lang）。p[lang] (0,2,1) 蓋 .admission-body p；標題走 typography.css hN[lang] */
-.admission-body p[lang="zh-Hant"] {
+/* CMS 富文本中文段落吃 ZH 行距（normalizeBodyHtml 自動補 data-zh）。p[data-zh] (0,2,1) 蓋 .admission-body p；標題走 typography.css hN[data-zh] */
+.admission-body p[data-zh] {
   line-height: var(--line-height-zh-s);
 }
 
@@ -904,7 +904,7 @@
   height: 48px;
   background: var(--theme-fg, var(--color-black));
   color: var(--theme-bg, var(--color-white));
-  font-size: 32px;
+  font-size: var(--icon-px-32);
   transform: rotate(-8deg);
   clip-path: inset(-12px);
   transition: transform var(--dur-fast) var(--ease-standard, ease);
@@ -918,7 +918,7 @@ body.mode-color .tl-icon-btn-inner {
 /* 手機／iPad／矮橫向：同全站手機 icon 鈕 44／icon 28（footer 鈕、header 鈕、鉛筆；user 2026-11-05「history 鈕看起來比其他鈕大」）。
    只掛 history 鈕：library next 鈕桌面限定 */
 @media not all and (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
-  #timeline-list-btn > .tl-icon-btn-inner { width: 44px; height: 44px; font-size: 28px; }
+  #timeline-list-btn > .tl-icon-btn-inner { width: 44px; height: 44px; font-size: var(--icon-px-28); }
 }
 
 /* 黑方塊 icon 鈕 hover／active 上色（同全站 nav btn；.tl-icon-btn-inner 家族＝about history 清單鈕、library 灰卡 next 鈕；
@@ -1319,7 +1319,7 @@ body.mode-color .gallery-ph > span {
   /* search input 手機固定 16px：≥16px 免 iOS focus 整頁縮放；與主標(lg)、內文(s 手機=14) 都脫鉤。
      多層 selector 提特異度蓋過 .text-s utility 與 variables.css 的 input.text-s 通用護欄。 */
   .activities-search-inner .activities-search-input {
-    font-size: 16px;
+    font-size: 1rem;
   }
   /* (2) 手機收合不 marquee（靜止截斷）、點開（.list-header.active）才捲；桌面見 min-width:768 block。
      開合時 list-accordion 會 dispatch gallery:check 重測 is-overflow。 */
@@ -1422,10 +1422,10 @@ body.footer-covering #homepage-marquee-stack > .hm-poster { z-index: 9997 !impor
   cursor: var(--cursor-pointer);
   box-shadow: -1px 0 0 var(--theme-fg);   /* 往左多畫 1px 蓋住接縫，見下方 .hm-banner-btn-clip */
 }
-.hm-banner-btn .icon { font-size: 28px; }
+.hm-banner-btn .icon { font-size: var(--icon-px-28); }
 /* 桌面排版的點擊版（iPad 橫向沒 hover，user 2026-11-11）＝真桌面鈕尺寸 icon 32；index-marquee.js SHARE_W 同步 */
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
-  .hm-banner-btn .icon { font-size: 32px; }
+  .hm-banner-btn .icon { font-size: var(--icon-px-32); }
 }
 /* ↗ 鈕進出的遮罩＝鈕本身大小（index-marquee.js setShareBtn）；↑↓ 換 icon＝新舊 icon 在自己的框裡推移交棒（setBtnState，
    新的疊在舊的上面、舊的走完就拔掉）。

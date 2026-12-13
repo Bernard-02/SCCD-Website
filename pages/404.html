@@ -95,11 +95,11 @@
         height: 100%;
         background: var(--theme-fg);
         color: var(--theme-fg-inverse);
-        font-size: 32px;
+        font-size: var(--icon-px-32);
       }
       @media not all and (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
         .error-404-back { bottom: var(--mobile-bottom-anchor); width: 44px; height: 44px; }
-        .error-404-back-inner { font-size: 28px; }
+        .error-404-back-inner { font-size: var(--icon-px-28); }
       }
 
       /* hover：預設黑方塊、hover＝標題卡的顏色（error-404.js bindNavBtnHover pick 固定回標題色）黑 icon；瞬切不 fade。

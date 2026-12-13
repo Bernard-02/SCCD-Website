@@ -250,7 +250,7 @@ export function initFacultySlideIn() {
     return list.map((p) =>
       `<div>` +
         (p.en ? `<p class="text-s font-bold text-black mb-en-zh-s">${p.en}</p>` : '') +
-        (p.zh ? `<p class="text-s font-bold text-black" lang="zh-Hant">${p.zh}</p>` : '') +
+        (p.zh ? `<p class="text-s font-bold text-black" data-zh>${p.zh}</p>` : '') +
       `</div>`
     ).join('');
   }
@@ -385,7 +385,7 @@ export function initFacultySlideIn() {
       const deptInfo = deptRow ? { en: deptRow.en, zh: deptRow.zh } : DEPT_FALLBACK[deptKey];
       const deptHtml = deptInfo
         ? `<div class="mb-sm"><p class="text-s font-bold text-black mb-en-zh-s">${deptInfo.en}</p>` +
-          `<p class="text-s font-bold text-black" lang="zh-Hant">${deptInfo.zh}</p></div>`
+          `<p class="text-s font-bold text-black" data-zh>${deptInfo.zh}</p></div>`
         : '';
 
       // Titles（subtitle）：三種 type 共用 titles[] repeater，EN 上 ZH 下、多筆各自 stack、隨機旋轉一個角（跟名字不同角）。

@@ -167,7 +167,7 @@ function buildText(item, fgroup) {
     card.dataset.fgroup = fgroup;
     card.appendChild(el('span', 'footer-unit-en mb-en-zh-s', item.labelEn || ''));
     const zh = el('span', 'footer-unit-zh', item.labelZh || '');
-    zh.lang = 'zh-Hant';
+    zh.dataset.zh = '';
     card.appendChild(zh);
     return card;
   }
@@ -181,7 +181,7 @@ function buildText(item, fgroup) {
   };
   if (textEn) line(textEn, 'max-w-sm' + (textZh ? ' mb-xs' : ''));
   // 中文整行不拆（user 2026-10-01「104336 不需要分行」）：桌面散佈卡 nowrap 一行（footer.css .footer-text-zh）
-  if (textZh) line(textZh, 'footer-text-zh').lang = 'zh-Hant';
+  if (textZh) line(textZh, 'footer-text-zh').dataset.zh = '';
   return card;
 }
 

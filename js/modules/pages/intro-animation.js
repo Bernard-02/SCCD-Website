@@ -41,6 +41,7 @@ export function initIntroAnimation() {
     autoplay: true,
     path: SCCDHelpers.isPortraitPhone() ? 'data/SCCDLoader-mobile.json' : 'data/SCCDLoader.json'
   });
+  anim.addEventListener('DOMLoaded', () => container.querySelector('svg')?.setAttribute('aria-label', 'SCCD'));   // 無障礙檢測：<svg> 要有名字
 
   // header＝logo／兩顆鈕 clip-reveal 滑入（header.js playHeaderEntrance，user 2026-10-26），跟 overlay 淡出同時起跑；
   // header 是非同步 fetch 注入的：還沒到就等 header:ready 再播，不擋白幕淡出。

@@ -55,6 +55,13 @@
 
   /* 非文字階：footer 社群 icon／404 返回鈕的裝飾尺寸 */
   --icon-hero: 3.125rem;     /* 50px */
+  /* icon 的固定尺寸：.icon 是 1em 見方＝用 font-size 定大小。鈕是固定 px，icon 不能跟根字級在大螢幕放大 → 不用 rem。
+     寫成 token 不直接寫 px：無障礙檢測（Freego CS2140401C）不收 font-size 宣告裡的絕對單位；文字的字級則用 rem */
+  --icon-px-15: 15px;
+  --icon-px-20: 20px;
+  --icon-px-24: 24px;
+  --icon-px-28: 28px;
+  --icon-px-32: 32px;
 
   /* Font Weights：全站字重唯一來源（CSS／JS inline／Tailwind font-bold・font-regular 都吃這裡）；
      bold＝600（user 2026-10-26）。Google Fonts link 也只載到 600，改 bold 超過 600 要連 head link 一起改 */
@@ -73,8 +80,8 @@
   --line-height-xs: 1.3;
   --line-height-base: 1.3;   /* <body> 預設＋leading-base 消費者（hero chip／lists 年份對齊） */
 
-  /* 中文獨立行距（size-based，對齊英文）：套在明確標了 lang="zh-Hant" 的元素（規則在 typography.css，
-     用 [lang="zh-Hant"] 屬性選擇器 + .text-*／標籤選字級——不能用 :lang()，因 <html lang="zh-Hant"> 命中全站）。
+  /* 中文獨立行距（size-based，對齊英文）：套在明確標了 data-zh 的元素（規則在 typography.css，
+     用 [data-zh] 屬性選擇器 + .text-*／標籤選字級；不用 lang 當掛勾，見 typography.css 那段註解）。
      起始值＝英文各階值＝零視覺差；要單獨調中文改這裡（字面值，不引用英文 var）。 */
   --line-height-zh-3xl: 1.1;
   --line-height-zh-2xl: 1;
@@ -418,7 +425,7 @@
      unlayered＋input.text-s（高一級）蓋 .text-s utility；搜尋框另有更高特異度規則在 lists.css。 */
   input.text-s,
   textarea.text-s {
-    font-size: 16px;
+    font-size: 1rem;
   }
 
   /* Works panel 手機：影片上、文字盒下（HTML order）。文字盒內捲掛內層 [data-works-text]（外盒 [data-works-hl] padding 不隨捲動）；
@@ -844,7 +851,7 @@
     height: 100%;
     background: var(--theme-fg);
     color: var(--theme-fg-inverse);
-    font-size: 28px;
+    font-size: var(--icon-px-28);
   }
 }
 

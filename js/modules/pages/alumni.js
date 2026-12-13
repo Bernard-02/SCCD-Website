@@ -85,7 +85,7 @@ function renderMembers(data) {
           </div>
           <div class="faculty-card-title mt-xs">
             <p class="text-s mb-en-zh">${escapeHtml(m.titleEn)}</p>
-            <p class="text-s" lang="zh-Hant">${escapeHtml(m.titleZh)}</p>
+            <p class="text-s" data-zh>${escapeHtml(m.titleZh)}</p>
           </div>
         </div>
       </div>
@@ -160,7 +160,7 @@ function renderSponsors(data) {
       <a class="alumni-sponsor-card" href="${escapeHtml(url)}" target="_blank" rel="noopener" style="--init-deg: ${deg}deg">
         <div class="sponsor-inner">
           <div class="sponsor-en">${escapeHtml(s.en)}</div>
-          <div class="sponsor-zh" lang="zh-Hant">${escapeHtml(s.zh)}</div>
+          <div class="sponsor-zh" data-zh>${escapeHtml(s.zh)}</div>
         </div>
       </a>
     `;

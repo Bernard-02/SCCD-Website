@@ -15,7 +15,7 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    font-size: 24px; /* .icon width/height: 1em → icon 撐滿 24px */
+    font-size: var(--icon-px-24); /* .icon width/height: 1em → icon 撐滿 24px */
     color: var(--theme-fg);
     transition: color var(--transition-fast);
   }
@@ -52,7 +52,7 @@
   #site-header #mode-btn .theme-toggle-btn,
   #site-header #menu-btn .mobile-menu-btn {
     color: var(--theme-fg-inverse) !important;
-    font-size: 32px; /* .icon 1em → 32px */
+    font-size: var(--icon-px-32); /* .icon 1em → 32px */
   }
   /* 漢堡鈕 hover／menu 開著：mode1/2＝三原色底黑 icon（--menu-btn-accent 由 mobile-menu.js mouseenter 抽，開著不重抽）；
      mode3＝黑白互換。.is-open 由 mobile-menu.js setIcons 掛；:hover 限 (hover:hover) 免觸控殘留。
@@ -135,7 +135,7 @@
   }
   /* icon 28＝四邊 8，同桌面 48 框／icon 32 的內距（44 觸控框不動；同手機 lightbox 黑方塊 44/28） */
   #site-header .mobile-header-btn .icon {
-    font-size: 28px;
+    font-size: var(--icon-px-28);
   }
   /* menu 開著＝同桌面 #menu-btn.is-open：三原色底黑 icon（--menu-btn-accent 開啟時由 mobile-menu.js 抽）、mode3 黑白互換 */
   #site-header .mobile-header-btn.is-open {

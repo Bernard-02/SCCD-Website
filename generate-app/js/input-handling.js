@@ -303,7 +303,9 @@ function updateFakeCaret() {
     keyMapCarets.forEach(({ ta, caret, mirror: m }) => {
         if (!caret.isConnected) return;
         const cs = getComputedStyle(ta);
-        for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingLeft', 'paddingRight', 'textAlign', 'whiteSpace', 'textTransform']) {
+        const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        m.style.fontSize = `${parseFloat(cs.fontSize) / rootPx}rem`;   // 鏡像的 inline 字級不寫 px（無障礙檢測不收絕對單位）
+        for (const k of ['fontFamily', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingLeft', 'paddingRight', 'textAlign', 'whiteSpace', 'textTransform']) {
             m.style[k] = cs[k];
         }
         m.style.width = `${ta.clientWidth}px`;

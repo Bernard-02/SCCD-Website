@@ -215,7 +215,7 @@ function makeResetBtn(ariaLabel, onClick) {
   const btn = document.createElement('button');
   btn.className = 'year-reset-btn';
   // icon 取代「Reset 重設」字（user 2026-10-01，同 create 面板的 reset.svg）；block＝不吃行高、盒高＝icon 高
-  btn.innerHTML = `<span class="icon icon-reset" style="display:block;font-size:${YEAR_RESET_ICON}px;"></span>`;
+  btn.innerHTML = `<span class="icon icon-reset" style="display:block;font-size:var(--icon-px-${YEAR_RESET_ICON});"></span>`;
   btn.setAttribute('aria-label', ariaLabel);
   btn.addEventListener('click', onClick);
   return btn;

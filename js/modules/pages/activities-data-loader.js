@@ -269,9 +269,9 @@ function getAllVideos(item) {
 //   - 單一換行 → <br>
 //   - 整段 wrap <p>
 // 已有 HTML tag 的（import source / TinyMCE Visual mode）直接 return 原樣
-// CMS 富文本編輯者不會逐段標 lang → 自動幫「以中文為主」的區塊補 lang="zh-Hant"，
-// 讓中文段落吃 ZH 獨立行距（--line-height-zh-*；p 的規則在 lists.css .admission-body p[lang]，
-// 標題/li 走 typography.css 的 hN[lang]／[lang] fallback）。
+// CMS 富文本編輯者不會逐段標 → 自動幫「以中文為主」的區塊補 data-zh，
+// 讓中文段落吃 ZH 獨立行距（--line-height-zh-*；p 的規則在 lists.css .admission-body p[data-zh]，
+// 標題/li 走 typography.css 的 hN[data-zh]／[data-zh] fallback）。
 // ⚠️「含一個中文字」不夠：donate 英文清單嵌中文專有名詞（"院系務發展基金"/"指定用途"）會被誤標成 ZH、
 //    整行英文吃到 1.4 ZH 行距而比兄弟英文行鬆。改判「中文字數 > 英文字母數」才算中文區塊。
 const CJK_RE = /[㐀-鿿]/;
@@ -285,7 +285,7 @@ function tagCjkBlocks(html) {
   const tpl = document.createElement('template');
   tpl.innerHTML = html;
   tpl.content.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6, blockquote').forEach(el => {
-    if (!el.hasAttribute('lang') && isMostlyCjk(el.textContent)) el.setAttribute('lang', 'zh-Hant');
+    if (!el.hasAttribute('lang') && !el.hasAttribute('data-zh') && isMostlyCjk(el.textContent)) el.setAttribute('data-zh', '');
   });
   return tpl.innerHTML;
 }
@@ -516,7 +516,7 @@ function buildGalleryHtml(item, defer = false) {
   const images = normalizeMediaArr(item.images);
   // 不蓋整片半透明黑遮罩（user 2026-06-28：遮罩沒跟卡片旋轉、看起來分兩層）→ 改 play 鍵實心白 + drop-shadow，亮縮圖上仍可見
   const playOverlay = `<div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <svg width="20" height="24" viewBox="0 0 20 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 1px 4px rgba(0,0,0,0.55));">
+          <svg width="20" height="24" viewBox="0 0 20 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" aria-label="播放 Play" style="filter: drop-shadow(0 1px 4px rgba(0,0,0,0.55));">
             <polygon points="0,0 20,12 0,24" fill="white"/>
           </svg>
         </div>`;
@@ -597,7 +597,7 @@ function formatNameWithAka(name, akaSame, akaOther, zh) {
 // 英、中各一行 nowrap，超出欄寬走 .list-title-marquee（展開時 processWrap 量溢出、同層兩條配對同步捲）
 function mqLines(cls, en, zh, gapCls) {
   return (en ? `<div class="list-title-marquee${zh ? ` ${gapCls}` : ''}"><p class="${cls}">${en}</p></div>` : '')
-    + (zh ? `<div class="list-title-marquee"><p class="${cls}" lang="zh-Hant">${zh}</p></div>` : '');
+    + (zh ? `<div class="list-title-marquee"><p class="${cls}" data-zh>${zh}</p></div>` : '');
 }
 
 export function buildGuestHtml(g, { showGuestCountry = true, showGuestAffiliation = true } = {}) {
@@ -639,14 +639,14 @@ export function buildGuestHtml(g, { showGuestCountry = true, showGuestAffiliatio
       <div class="guest-name-cell min-w-0 flex items-start justify-between gap-sm">
         <div class="min-w-0">
           ${gNameEn ? `<p class="text-s font-bold${gNameZh ? ' mb-en-zh-s' : ''}">${formatNameWithAka(gNameEn, gAkaEn, gAkaZh, false)}</p>` : ''}
-          ${gNameZh ? `<p class="text-s font-bold" lang="zh-Hant">${formatNameWithAka(gNameZh, gAkaZh, gAkaEn, true)}</p>` : ''}
+          ${gNameZh ? `<p class="text-s font-bold" data-zh>${formatNameWithAka(gNameZh, gAkaZh, gAkaEn, true)}</p>` : ''}
         </div>
         ${gIsAlumni ? `<p class="text-s flex-shrink-0">Alumni 系友</p>` : ''}
       </div>
       ${showGuestCountry ? `<div class="min-w-0">${countryCell('text-s', gCountry, g.country_zh)}</div>` : ''}
     </div>
     ${showGuestAffiliation ? gOrgs.map(o => (o.en || o.zh) ? `<div class="grid gap-md items-start guest-row-grid">
-      <div class="text-xs min-w-0">${o.en}${o.zh ? `<div class="text-xs" lang="zh-Hant" style="margin-top: var(--space-en-zh-xs)">${o.zh}</div>` : ''}</div>
+      <div class="text-xs min-w-0">${o.en}${o.zh ? `<div class="text-xs" data-zh style="margin-top: var(--space-en-zh-xs)">${o.zh}</div>` : ''}</div>
       ${showGuestCountry ? countryCell('text-xs', o.country) : ''}
     </div>` : '').join('') : ''}
   </div>`;
@@ -684,14 +684,14 @@ function buildSessionsHtml(item, dateColMinWidth, { showGuestCountry = true, sho
         <div class="flex flex-col gap-sm min-w-0">
           ${(sTitleEn || sTitleZh) ? `<div>
             ${sTitleEn ? `<p class="text-s font-bold mb-en-zh-s">${sTitleEn}</p>` : ''}
-            ${sTitleZh ? `<p class="text-s font-bold" lang="zh-Hant">${sTitleZh}</p>` : ''}
+            ${sTitleZh ? `<p class="text-s font-bold" data-zh>${sTitleZh}</p>` : ''}
           </div>` : ''}
           ${guestsHtml ? `<div class="flex flex-col gap-sm">${guestsHtml}</div>` : ''}
         </div>
       </div>
       ${(sDescEn || sDescZh) ? `<div>
         ${sDescEn ? `<p class="text-s leading-base${sDescZh ? ' mb-en-zh-body' : ''}">${sDescEn}</p>` : ''}
-        ${sDescZh ? `<p class="text-s leading-base" lang="zh-Hant">${sDescZh}</p>` : ''}
+        ${sDescZh ? `<p class="text-s leading-base" data-zh>${sDescZh}</p>` : ''}
       </div>` : ''}
     </div>`;
   }).join('');
@@ -1681,7 +1681,7 @@ export async function loadListInto(containerId, url, options = {}) {
       const titleHtml = `<div class="flex flex-col gap-xs flex-1 min-w-0">
           <div class="list-reveal-row">
             <div class="list-title-marquee${titleLine2 ? ' mb-en-zh-lg' : ''}"><p class="text-lg font-bold" role="heading" aria-level="${titleLevel}">${titleLine1}</p></div>
-            ${titleLine2 ? `<div class="list-title-marquee"><p class="text-lg font-bold" role="heading" aria-level="${titleLevel}" lang="zh-Hant">${titleLine2}</p></div>` : ''}
+            ${titleLine2 ? `<div class="list-title-marquee"><p class="text-lg font-bold" role="heading" aria-level="${titleLevel}" data-zh>${titleLine2}</p></div>` : ''}
           </div>
           ${dateInHeader ? (() => {
             // date/副標獨立一個 list-reveal-row → 晚標題進場（user 2026-08-12「副標跟標題分開時間出場」，對齊 press/album）。
@@ -1850,7 +1850,7 @@ export async function loadListInto(containerId, url, options = {}) {
                 </div>` : ''}
                 ${showDescription && (introEn || introZh) && !(Array.isArray(item.sessions) && item.sessions.length) ? `<div class="overflow-y-auto pr-xl list-scroll" style="max-height: 250px;">
                   ${introEn ? `<p class="text-s leading-base${introZh ? ' mb-en-zh-body' : ''}">${introEn}</p>` : ''}
-                  ${introZh ? `<p class="text-s leading-base" lang="zh-Hant">${introZh}</p>` : ''}
+                  ${introZh ? `<p class="text-s leading-base" data-zh>${introZh}</p>` : ''}
                 </div>` : ''}
               </div>
               ${showPoster ? buildPosterHtml(item, !alwaysExpanded) : ''}
@@ -1925,7 +1925,7 @@ export async function loadListInto(containerId, url, options = {}) {
                     ${ref.labelZh ? `<p class="text-s">${ref.labelZh}</p>` : ''}
                   </div>` : ''}
                   ${ref.titleEn ? `<div class="list-title-marquee mb-en-zh-s"><p class="text-s font-bold">${ref.titleEn}</p></div>` : ''}
-                  ${ref.titleZh ? `<div class="list-title-marquee"><p class="text-s font-bold" lang="zh-Hant">${ref.titleZh}</p></div>` : ''}
+                  ${ref.titleZh ? `<div class="list-title-marquee"><p class="text-s font-bold" data-zh>${ref.titleZh}</p></div>` : ''}
                 </div>
               ${ref.href && !ref.pdfUrl ? `</a>` : `</button>`}
               `).join('')}

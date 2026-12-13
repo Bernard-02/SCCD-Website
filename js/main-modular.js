@@ -173,7 +173,7 @@ const SOON_ALBUM_HTML = `
             <div style="flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; text-align: center;">
               <div>
                 <p style="font-size: var(--font-size-xs); font-weight: var(--font-weight-bold);">Coming Soon</p>
-                <p style="font-size: var(--font-size-xs); font-weight: var(--font-weight-bold);" lang="zh-Hant">即將上線</p>
+                <p style="font-size: var(--font-size-xs); font-weight: var(--font-weight-bold);" data-zh>即將上線</p>
               </div>
             </div>`;
 let cmsGate = null;   // 首次進站的可達性判定（見 initPageModules）
