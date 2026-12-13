@@ -28,3 +28,14 @@ THREAT_MODEL.md
 # Media / Large files
 *.mp4
 *.mov
+
+# Claude Code 本機設定與本機裝的 skill（各台機器自己的路徑與權限，不入庫；repo 是公開的）
+.claude/settings.local.json
+.claude/skills/_lib/
+.claude/skills/patch/
+.claude/skills/threat-model/
+.claude/skills/triage/
+.claude/skills/vuln-scan/
+
+# 開發用工具頁（調字卡內距用，不上線、不進公開預覽）
+dev-box-tuner.html

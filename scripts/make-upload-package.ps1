@@ -1,4 +1,4 @@
-# 產生 S3 上傳包：先 build CSS，再把前台需要的檔案鏡像到「../SCCD-上傳包」
+﻿# 產生 S3 上傳包：先 build CSS，再把前台需要的檔案鏡像到「../SCCD-上傳包」
 # 用法：右鍵此檔 →「使用 PowerShell 執行」，或在專案根目錄跑 powershell scripts/make-upload-package.ps1
 $src  = Split-Path $PSScriptRoot -Parent
 $dest = Join-Path (Split-Path $src -Parent) 'SCCD-上傳包'
