@@ -504,9 +504,17 @@ export function initRouter() {
 
   // 無障礙：startup 就建好換頁報讀 region（見 getRouteAnnouncer）
   getRouteAnnouncer();
-  // main 一進站就可程式聚焦：skip link（#page-content）的原生錨點跳轉才會把焦點放進主要內容；
-  // 原本只在第一次 SPA 換頁才補（announceAndFocusMain）＝冷載入按 skip link 焦點留在 body（無障礙自評 Q7，2026-12-13）
+  // main 一進站就可程式聚焦（下面 skip link 的 main.focus() 要它）；原本只在第一次 SPA 換頁才補（announceAndFocusMain）
+  // ＝冷載入按 skip link 焦點留在 body（無障礙自評 Q7，2026-12-13）
   document.getElementById('page-content')?.setAttribute('tabindex', '-1');
+  // skip link 自己移焦點、不走錨點跳轉：網址改 # 會觸發 popstate＝下面的 handler 把整頁重跑一次（正式站首頁甚至整頁重載、焦點掉回 body）
+  document.addEventListener('click', (e) => {
+    if (!(/** @type {Element} */ (e.target))?.closest?.('.skip-link')) return;
+    const main = document.getElementById('page-content');
+    if (!main) return;
+    e.preventDefault();
+    main.focus();   // 會捲到 main 起點（同原本錨點跳轉）
+  });
 
   // 攔截所有內部連結點擊
   document.addEventListener('click', (e) => {
