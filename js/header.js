@@ -435,10 +435,12 @@ export function playHeaderBarsEntrance() {
   footerShowBars({ duration: DUR.medium, ease: EASE.enter });
 }
 // 進出連結頁（user 2026-12-12）：兩邊 header 那列不同（連結頁沒 menu 鈕、桌面也是手機那列）→ 鈕跟頁面同拍退場
-// （同離頁頁卡 DUR.base＋EASE.exit）；logo 不動（user 同日）。桌面接整頁載入＝新頁 prepare／playHeaderEntrance 自己進場；手機 SPA 換完叫下面那支
-export function playHeaderChromeExit() {
+// （同離頁頁卡 DUR.base＋EASE.exit）。桌面接整頁載入＝新頁 prepare／playHeaderEntrance 自己進場；手機 SPA 換完叫下面那支。
+// logo：手機 SPA 換頁位置不變＝不動（user 2026-12-12）；整頁載入（桌面／iPad）logo 換位置＝opts.logo 一起退（user 2026-12-13）
+export function playHeaderChromeExit(opts = {}) {
   if (typeof gsap === 'undefined' || prefersReducedMotion()) return Promise.resolve();
   footerHideBars({ duration: DUR.base, ease: EASE.exit });
+  if (opts.logo) footerHideLogo({ duration: DUR.base, ease: EASE.exit });
   return new Promise(r => setTimeout(r, DUR.base * 1000));
 }
 // 換完頁（連結頁的 class 已換）：這頁才有的鈕（menu）先藏進遮罩，整排同離開 404 的時長曲線進場

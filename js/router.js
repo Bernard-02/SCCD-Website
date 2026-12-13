@@ -454,8 +454,10 @@ export function navigateTo(url) {
   if (route !== NOT_FOUND_ROUTE && (crossesLayoutGroup(route.page) || crossesLinkPages(route.page))) {
     clearNavActive(route.page);
     setNavActive(route.page);
+    // 進出連結頁（桌面／iPad）：logo 跟 footer 鈕兩頁位置不同（連結頁在 390 框裡）＝跟頁面同拍退場，新頁自己進場（user 2026-12-13）
+    const linkCross = crossesLinkPages(route.page);
     return Promise.allSettled([runPageExit(route), playFooterExit(), playPageIndicatorExit(),
-      crossesLinkPages(route.page) ? playHeaderChromeExit() : null]).then(() => {
+      linkCross ? playHeaderChromeExit({ logo: true }) : null, linkCross ? setFooterBtnRouteHidden(true) : null]).then(() => {
       sessionStorage.setItem(NAV_HANDOFF_KEY, '1');
       window.location.assign(sitePath(route.htmlFile) + pub.search + pub.hash);
     });
