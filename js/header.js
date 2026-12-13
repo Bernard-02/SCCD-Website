@@ -12,7 +12,7 @@ import { bindArrowSpin, randomSpinAngle } from './modules/ui/arrow-spin.js';
 import { loadUiLabels, applyUiLabels } from './modules/ui/ui-labels.js';
 import { runLottieWhenVisible, logoSource, prefetchLogos } from './modules/ui/lottie-visibility.js';
 import { revealHidden } from './modules/ui/scroll-animate.js';
-import { currentPageFile } from './config/slugs.js';
+import { currentPage, currentPageFile } from './config/slugs.js';
 
 function getFooterHideTargets() {
   // bars only：logo 改走 hero clip-reveal 滑動（見 footerHideLogo/footerShowLogo），不再跟 bars 一起 clip-path wipe
@@ -94,13 +94,16 @@ let _entranceWaiting = false;   // 等 logo Lottie 的那段：這期間重複�
 /** @type {(() => void) | null} */
 let _logoReadyResolve = null;
 let _logoReady = Promise.resolve();
-/** @param {string} currentPage */
 // 連結頁（css/components/links.css）：public 只留 logo＋mode 鈕、學生版只留 logo；桌面也用手機那列 header（SCCDHelpers.usesMobileHeader）。
 // 進場預藏要挑對那列 → 冷載入在 prepareHeaderEntrance 前先掛（正式站 /links 是 index.html 殼，HTML 上的 class 不在）
-function syncLinkPageClass(page) {
+// 看網址的路由名、不看呼叫端傳的：header init 傳檔名（學生版＝hello）、router 傳路由名（student-links）。用檔名判＝把 HTML 預寫的
+// class 拔掉，第一次來 header.html 沒快取、header 比 router 晚跑就補不回來（桌面 /hello 變回桌面 header，2026-12-13）
+function syncLinkPageClass() {
+  const page = currentPage();
   document.body.classList.toggle('page-links', page === 'links' || page === 'student-links');
   document.body.classList.toggle('page-student-links', page === 'student-links');
 }
+/** @param {string} currentPage */
 function prepareHeaderEntrance(currentPage) {
   if (typeof gsap === 'undefined') return;
   // reload /create：mode 鈕首繪前就收好（之後 updateToggleBtnVisualState 再叫＝已收著、no-op），不在眼前滑出去
@@ -1029,7 +1032,7 @@ export function updateNavActive(page) {
   const isLegalActive    = ['regulations', 'sitemap', 'support', 'donate', 'links', 'student-links'].includes(activePage);
 
   document.body.classList.toggle('page-alumni', isAlumniActive);   // alumni.css 用
-  syncLinkPageClass(activePage);
+  syncLinkPageClass();
   // mode-btn 在 /create (generate) 頁需保留 hide 狀態（updateToggleBtnVisualState 隱藏的 clipPath inline）
   // 不加 gate 的話 same-page reentry 時 hide 狀態被清掉、edge-detection 又不會 re-fire hide → 視覺凍結現身
   if (modeBtnEl && !isGenerateActive) {
@@ -1113,7 +1116,7 @@ export function initHeader() {
 
     // 2. Active Nav State（初次載入）
     let currentPage = currentPageFile();   // 檔名（網址列是 slug 也換回檔名，js/config/slugs.js）
-    syncLinkPageClass(currentPage);
+    syncLinkPageClass();
     prepareHeaderEntrance(currentPage);   // 進站進場：首繪前先把 logo／鈕藏進遮罩（見 playHeaderEntrance）
 
     // Generate page 初次載入時觸發 logo 動畫
