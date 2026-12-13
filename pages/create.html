@@ -35,6 +35,23 @@
        缺 id → loadPage early return → 整頁沒初始化（看到 static HTML 但 p5 canvas 不動 + scrollbar 跑出來） -->
   <main id="page-content" class="w-full relative" style="height: 100vh; height: 100dvh; padding-top: var(--header-height, 80px);">
     <h1 class="sr-only">CREATE! 創造！</h1>
+    <!-- 輸入框／滑桿的文字標籤（視覺隱藏；用 id 連到欄位，無障礙自評 Q12） -->
+    <div class="sr-only">
+      <label for="input-box">輸入文字產生標誌 Type letters to generate a logo</label>
+      <label for="r-slider">紅色旋轉角度 Red rotation angle</label>
+      <label for="r-angle-label">紅色旋轉角度 Red rotation angle</label>
+      <label for="g-slider">綠色旋轉角度 Green rotation angle</label>
+      <label for="g-angle-label">綠色旋轉角度 Green rotation angle</label>
+      <label for="b-slider">藍色旋轉角度 Blue rotation angle</label>
+      <label for="b-angle-label">藍色旋轉角度 Blue rotation angle</label>
+      <label for="mobile-input-box">輸入文字產生標誌 Type letters to generate a logo</label>
+      <label for="mobile-r-slider">紅色旋轉角度 Red rotation angle</label>
+      <label for="mobile-r-angle-label">紅色旋轉角度 Red rotation angle</label>
+      <label for="mobile-g-slider">綠色旋轉角度 Green rotation angle</label>
+      <label for="mobile-g-angle-label">綠色旋轉角度 Green rotation angle</label>
+      <label for="mobile-b-slider">藍色旋轉角度 Blue rotation angle</label>
+      <label for="mobile-b-angle-label">藍色旋轉角度 Blue rotation angle</label>
+    </div>
     <!-- #create-app: generate-app namespace wrapper（從 iframe 拆出來後直接 inline 進 site）
          mode class（standard-mode/inverse-mode/wireframe-mode）由首次載入的 inline script 或
          SPA 切頁時的 create-app.js initCreatePage 設定 -->
@@ -71,7 +88,7 @@
         <section class="display-area desktop-only">
             <!-- 左側：文字輸入區域 -->
             <div class="input-container">
-                <textarea id="input-box" aria-label="輸入文字產生標誌 Type letters to generate a logo" placeholder="TYPE&#10;AND&#10;ENTER" maxlength="40" rows="3" spellcheck="false" autocorrect="off" autocapitalize="characters" autocomplete="off" enterkeyhint="go"></textarea>
+                <textarea id="input-box" placeholder="TYPE&#10;AND&#10;ENTER" maxlength="40" rows="3" spellcheck="false" autocorrect="off" autocapitalize="characters" autocomplete="off" enterkeyhint="go"></textarea>
             </div>
 
             <!-- 右側：p5.js Canvas 容器 -->
@@ -128,16 +145,16 @@
                                     <div class="rgb-split-inner"><span class="rgb-seg"></span><span class="rgb-handle"></span><span class="rgb-seg"></span><span class="rgb-handle"></span><span class="rgb-seg"></span></div>
                                 </div>
                                 <div class="slider-container">
-                                    <input type="range" id="r-slider" class="custom-slider" min="-360" max="360" value="0" aria-label="紅色旋轉角度 Red rotation angle">
-                                    <input type="text" id="r-angle-label" class="angle-input" value="0" autocomplete="off" aria-label="紅色旋轉角度 Red rotation angle">
+                                    <input type="range" id="r-slider" class="custom-slider" min="-360" max="360" value="0">
+                                    <input type="text" id="r-angle-label" class="angle-input" value="0" autocomplete="off">
                                 </div>
                                 <div class="slider-container">
-                                    <input type="range" id="g-slider" class="custom-slider" min="-360" max="360" value="0" aria-label="綠色旋轉角度 Green rotation angle">
-                                    <input type="text" id="g-angle-label" class="angle-input" value="0" autocomplete="off" aria-label="綠色旋轉角度 Green rotation angle">
+                                    <input type="range" id="g-slider" class="custom-slider" min="-360" max="360" value="0">
+                                    <input type="text" id="g-angle-label" class="angle-input" value="0" autocomplete="off">
                                 </div>
                                 <div class="slider-container">
-                                    <input type="range" id="b-slider" class="custom-slider" min="-360" max="360" value="0" aria-label="藍色旋轉角度 Blue rotation angle">
-                                    <input type="text" id="b-angle-label" class="angle-input" value="0" autocomplete="off" aria-label="藍色旋轉角度 Blue rotation angle">
+                                    <input type="range" id="b-slider" class="custom-slider" min="-360" max="360" value="0">
+                                    <input type="text" id="b-angle-label" class="angle-input" value="0" autocomplete="off">
                                 </div>
                             </div>
                             <div class="icon-buttons-wrapper">
@@ -189,7 +206,7 @@
                 <!-- autocapitalize="characters"＝螢幕鍵盤預設大寫（產生器只吃 A–Z，user 10-28「應該是輸入大寫」）；不用 inputmode="email"：
                      iOS email 鍵盤會無視 autocapitalize、也擋不住中文選字。autocomplete／autocorrect／spellcheck 關＝盡量不出候選字列
                      （iOS QuickType 最終看使用者系統設定）。實體鍵盤走 input-handling.js 鍵位對映＝中文輸入法也直接打英文 -->
-                <textarea id="mobile-input-box" aria-label="輸入文字產生標誌 Type letters to generate a logo" placeholder="TYPE AND ENTER" enterkeyhint="done" maxlength="40" spellcheck="false" autocorrect="off" autocapitalize="characters" autocomplete="off"></textarea>
+                <textarea id="mobile-input-box" placeholder="TYPE AND ENTER" enterkeyhint="done" maxlength="40" spellcheck="false" autocorrect="off" autocapitalize="characters" autocomplete="off"></textarea>
             </div>
 
             <!-- Custom 調整區 -->
@@ -204,16 +221,16 @@
                                 </div>
                             </div>
                             <div class="slider-container">
-                                <input type="range" id="mobile-r-slider" class="custom-slider" min="-360" max="360" value="0" aria-label="紅色旋轉角度 Red rotation angle">
-                                <input type="text" id="mobile-r-angle-label" class="angle-input" value="0" readonly aria-label="紅色旋轉角度 Red rotation angle">
+                                <input type="range" id="mobile-r-slider" class="custom-slider" min="-360" max="360" value="0">
+                                <input type="text" id="mobile-r-angle-label" class="angle-input" value="0" readonly>
                             </div>
                             <div class="slider-container">
-                                <input type="range" id="mobile-g-slider" class="custom-slider" min="-360" max="360" value="0" aria-label="綠色旋轉角度 Green rotation angle">
-                                <input type="text" id="mobile-g-angle-label" class="angle-input" value="0" readonly aria-label="綠色旋轉角度 Green rotation angle">
+                                <input type="range" id="mobile-g-slider" class="custom-slider" min="-360" max="360" value="0">
+                                <input type="text" id="mobile-g-angle-label" class="angle-input" value="0" readonly>
                             </div>
                             <div class="slider-container">
-                                <input type="range" id="mobile-b-slider" class="custom-slider" min="-360" max="360" value="0" aria-label="藍色旋轉角度 Blue rotation angle">
-                                <input type="text" id="mobile-b-angle-label" class="angle-input" value="0" readonly aria-label="藍色旋轉角度 Blue rotation angle">
+                                <input type="range" id="mobile-b-slider" class="custom-slider" min="-360" max="360" value="0">
+                                <input type="text" id="mobile-b-angle-label" class="angle-input" value="0" readonly>
                             </div>
                         </div>
                     </div>

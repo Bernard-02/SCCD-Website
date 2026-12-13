@@ -130,7 +130,7 @@ export function initTimeline() {
   // 結構化資料（era → entries）→ 舊 per-year shape（descriptions HTML 陣列）：timeline 內部渲染沿用。
   // 學制標題（division）＝後台直接填的顯示文字（2026-09-14 user 拍板從 ui_labels key lookup 改回純文字：
   // 每筆自己填、吃裡面的文字、留空不渲染；同文字連續年份歸同一標題）。
-  // 中英說明一律 regular（h5 小標/年份維持粗體）
+  // 中英說明一律 regular（h3 小標/年份維持粗體）
   function buildYearItems(eras) {
     const items = [];
     eras.forEach(era => {
@@ -151,7 +151,7 @@ export function initTimeline() {
             : txt;
         };
         const head = en.division && en.division !== curDivision
-          ? `<h5 class="mb-sm tl-division-head">${splitDivision(en.division)}</h5>` : '';
+          ? `<h3 class="mb-sm tl-division-head">${splitDivision(en.division)}</h3>` : '';   // h3＝接在「History 沿革」h2 下（原 h5＝跳級）
         if (en.division) curDivision = en.division;
         cur.descriptions.push(`${head}<div class="font-regular mb-en-zh-body">${en.en}</div><div class="font-regular" data-zh>${en.zh}</div>`);
       });
@@ -581,7 +581,7 @@ export function initTimeline() {
       let heading = '';
       const divs = [];
       [...descParser.children].forEach(ch => {
-        if (ch.tagName === 'H5') heading += ch.outerHTML;
+        if (ch.tagName === 'H3') heading += ch.outerHTML;
         else divs.push(ch);
       });
       const en = divs[0] ? divs[0].innerHTML : '';

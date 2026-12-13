@@ -149,23 +149,23 @@ const COMING_SOON_HTML = `
     <section class="snap-zone relative overflow-hidden" style="height:100svh">
       <div class="hero-mobile" style="min-height:0;height:100%">
         <div class="hero-mobile-text">
-          <h1 class="text-black hero-mobile-title" data-hero-hl></h1>
-          <h1 class="text-black hero-mobile-title-cn" data-hero-hl></h1>
+          <p class="h1 text-black hero-mobile-title" data-hero-hl></p>
+          <p class="h1 text-black hero-mobile-title-cn" data-hero-hl></p>
         </div>
       </div>
       <div class="hero-rand-grid">
         <h1 class="text-black hero-title inline-block" data-hero-hl>COMING SOON</h1>
-        <h1 class="text-black hero-title-cn inline-block" data-hero-hl>即將上線</h1>
+        <p class="h1 text-black hero-title-cn inline-block" data-hero-hl>即將上線</p>
       </div>
     </section>`;
 // 後台勾了「即將上線」的頁（config/coming-soon.js）：hero 以下換成這一屏。標題卡的落點、進退場＝hero-animation（setupComingSoonReveal）、樣式 hero.css
 const SOON_SECTION_HTML = `
     <section class="snap-zone coming-soon-section">
       <div class="coming-soon-title-wrapper">
-        <h1 class="coming-soon-title text-black" data-hero-hl>COMING SOON</h1>
+        <p class="h1 coming-soon-title text-black" data-hero-hl>COMING SOON</p>
       </div>
       <div class="coming-soon-title-cn-wrapper">
-        <h1 class="coming-soon-title-cn text-black" data-hero-hl>即將上線</h1>
+        <p class="h1 coming-soon-title-cn text-black" data-hero-hl>即將上線</p>
       </div>
     </section>`;
 // Library 相簿分頁的版本：面板只留標題，其餘換成置中的兩行字（字級同清單的「無結果」）

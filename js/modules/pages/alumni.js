@@ -80,8 +80,8 @@ function renderMembers(data) {
         </div>
         <div class="text-left">
           <div class="faculty-card-name" role="heading" aria-level="3">
-            <h5 class="mb-en-zh" role="presentation">${escapeHtml(m.nameEn)}</h5>
-            <h5 role="presentation">${escapeHtml(m.nameZh)}</h5>
+            <p class="text-lg font-bold mb-en-zh">${escapeHtml(m.nameEn)}</p>
+            <p class="text-lg font-bold">${escapeHtml(m.nameZh)}</p>
           </div>
           <div class="faculty-card-title mt-xs">
             <p class="text-s mb-en-zh">${escapeHtml(m.titleEn)}</p>

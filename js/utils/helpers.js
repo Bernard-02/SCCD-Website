@@ -98,6 +98,10 @@ window.SCCDHelpers = window.SCCDHelpers || /** @type {SCCDHelpersAPI} */ ({});
   if (_mqCoarse.matches) document.documentElement.classList.add('input-touch');
   document.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') document.documentElement.classList.add('input-touch'); }, { capture: true, passive: true });
   document.addEventListener('keydown', () => document.documentElement.classList.remove('input-touch'), { capture: true, passive: true });
+  // 文字框、滑桿滑鼠點也會命中 :focus-visible（所以各自關了外框）→ 外框只給「用 Tab 移進來」的：Tab 掛 html.input-tab、
+  // 滑鼠／觸控按下就拿掉（typography.css 配對規則；選擇器只認那幾個 id／class＝切換不會整頁重算）
+  document.addEventListener('keydown', (e) => { if (e.key === 'Tab') document.documentElement.classList.add('input-tab'); }, { capture: true, passive: true });
+  document.addEventListener('pointerdown', () => document.documentElement.classList.remove('input-tab'), { capture: true, passive: true });
 
   // 實機效能診斷開關（user 在 iPad 上一項一項關、親自感覺哪個差最多）：?perf=nologo,nocardmq（逗號分隔）存 sessionStorage
   // ＝同分頁有效（換頁、整頁重載都在），?perf= 清掉；同 ?gpulogo=1 的做法。nologo＝lottie-visibility.js、nofloat＝atlas.js；

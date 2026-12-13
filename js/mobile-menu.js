@@ -104,6 +104,8 @@ export function initMobileMenu() {
   };
 
   if (!btn || !nav) return;
+  // 收著的面板在畫面外，選項不能留在 Tab 順序裡（鍵盤會停在看不到的地方 8 次）：收著＝inert，開時解除、滑出完才掛回
+  nav.inert = !nav.classList.contains('open');
 
   // 桌面 btn 角度＝nav btn 同款（user 2026-09-27）：初次開隨機、hover 抽新角、離開保持、click 沿用（不再每次開重抽）。
   // 角度掛在 clip wrapper（setupClipReveal 首次 open 才建）；手機/平板不旋轉。
@@ -212,6 +214,7 @@ export function initMobileMenu() {
       }
     }
     nav.classList.add('open');
+    nav.inert = false;   // 要在下面 focus 第一項之前
     // footer 讓位（手機/平板）：.footer-shell z-9999（贏 header 內的面板 z-40）→ 捲到 footer 再開 menu 時 footer
     // 畫在面板上。開著時掛 class 壓掉（footer.css html.mobile-menu-open 規則），關閉滑出完才移除。
     // 桌面反過來 footer 不讓位（menu 在 footer 後面收，footer.css 註解）；class 另給 atlas/mcp/scrollbar 判「menu 開著」
@@ -304,12 +307,14 @@ export function initMobileMenu() {
           // resume 保險（itemCount 0 / items tween 被 kill 的殘局；重複 loop() 無害）；離頁場景 _p5 已移除 = no-op
           onComplete: () => {
             document.documentElement.classList.remove('mobile-menu-open'); // 面板已滑出，footer z 復原
+            nav.inert = true;
             busy = false; setPageLoopsPaused(false); resolve();
           },
         });
       } else {
         nav.style.transform = 'translateX(-100%)';
         document.documentElement.classList.remove('mobile-menu-open');
+        nav.inert = true;
         setPageLoopsPaused(false);
         resolve();
       }

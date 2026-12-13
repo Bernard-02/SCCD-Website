@@ -135,7 +135,7 @@ export async function loadDegreeShowDetail() {
         if (!el) return;
         // 空標題（只填了 EN 或只填了 ZH）→ 整個拿掉：否則 hero-animation 的 [data-hero-hl] 迴圈會照樣
         // 給空元素套 accent 底色 = 一塊空色卡（user 2026-08-17「只渲染有填寫的標題」）。原本是 display:none，
-        // 但空的 <h1> 留在 DOM＝無障礙檢測不收（2026-12-13）。年份走 textContent 且必有值、不經此。
+        // 但空的大標字卡留在 DOM＝無障礙檢測不收（2026-12-13）。年份走 textContent 且必有值、不經此。
         if (!text) { el.remove(); return; }
         el.style.display = '';
         const span = document.createElement('span');
@@ -146,6 +146,8 @@ export async function loadDegreeShowDetail() {
       setHeroTitle(titleEl, data.title);
       setHeroTitle(titleEnEl, data.title_en);
       if (yearEl) yearEl.textContent = year;
+      const pageTitle = document.getElementById('dsd-page-title');   // 頁面唯一的 h1（視覺隱藏）
+      if (pageTitle) pageTitle.textContent = ['Degree Shows 畢業展', year, data.title_en, data.title].filter(Boolean).join(' ');
 
       // 手機 hero chips 直接填：本頁桌面字卡（年份/英標/中標）放在 .hero-rand-grid 外，
       // 共用 hero-mobile-sync 只 querySelector .hero-rand-grid 內 → 掃不到、3 個手機 chip 永遠空白。

@@ -80,8 +80,9 @@ function zebraRow(entry, idx) {
     +   `<div class="legal-zebra-titlecol">`
     +     row(
             // 英中各一行不折行（user 2026-12-04「不能換行，chevron 就是要在右邊」）：過長＝同 reg 列 marquee（mountZebra 量）
-            `<h3 class="legal-zebra-title-en legal-reg-line"><span class="legal-reg-mq-inner">${esc(entry.titleEn)}</span></h3>`
-            + (entry.titleZh ? `<h3 class="legal-zebra-title-zh legal-reg-line" data-zh><span class="legal-reg-mq-inner">${esc(entry.titleZh)}</span></h3>` : '')
+            // 標題層級 2＝直接在頁名 h1 下（原 h3＝跳級，無障礙自評 Q5）；用 p＋role 不用 h2：h2 標籤會吃到大字中文字型與行距（typography.css）
+            `<p class="legal-zebra-title-en legal-reg-line" role="heading" aria-level="2"><span class="legal-reg-mq-inner">${esc(entry.titleEn)}</span></p>`
+            + (entry.titleZh ? `<p class="legal-zebra-title-zh legal-reg-line" role="heading" aria-level="2" data-zh><span class="legal-reg-mq-inner">${esc(entry.titleZh)}</span></p>` : '')
           )
     +     (sub ? row(sub) : '')
     +   `</div>`
@@ -260,8 +261,8 @@ function rowBody(en, zh) {
 function textRowEntry(row) {
   const body = rowBody(row.bodyEn, row.bodyZh);
   const sections = (row.sections || []).map(s => `<div class="legal-zebra-section">`
-    + (s.titleEn ? `<h4 class="legal-zebra-sec-title-en">${esc(s.titleEn)}</h4>` : '')
-    + (s.titleZh ? `<h4 class="legal-zebra-sec-title-zh" data-zh>${esc(s.titleZh)}</h4>` : '')
+    + (s.titleEn ? `<h3 class="legal-zebra-sec-title-en">${esc(s.titleEn)}</h3>` : '')
+    + (s.titleZh ? `<h3 class="legal-zebra-sec-title-zh" data-zh>${esc(s.titleZh)}</h3>` : '')
     + rowBody(s.bodyEn, s.bodyZh) + `</div>`).join('');
   return {
     titleEn: row.titleEn, titleZh: row.titleZh, subtitleEn: row.updatedEn, subtitleZh: row.updatedZh,

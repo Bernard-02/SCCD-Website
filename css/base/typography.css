@@ -24,8 +24,10 @@
     word-break: normal;
   }
 
-  /* 行距不寫 leading-*：字級行距綁在 fontSize tuple，@apply text-* 就帶對應 line-height */
-  h1 {
+  /* 行距不寫 leading-*：字級行距綁在 fontSize tuple，@apply text-* 就帶對應 line-height
+     .h1＝h1 的樣子、不是 h1：每頁只能有一個 <h1>（無障礙自評 Q4，2026-12-13）→ hero 留 .hero-title 當 h1，
+     中文、手機那組、COMING SOON、404 第二張改 <p class="h1">（下面大字中文／中文行距的 h1 規則也都列了 .h1） */
+  h1, .h1 {
     @apply text-3xl font-bold;
   }
 
@@ -74,10 +76,10 @@
    ⚠️ 大字 class 用屬性選擇器 [class~=…]（特異度同 class）：寫 .text-xl 的話 h1～h4 的 @apply text-* 會把這條規則一起抄給 h3/h4（不論在不在 layer）。
    低特異度（第一條 0,1,0、第二條 :where）＋排在元件 CSS 前＝元件明寫 font-family 的（library 襯線等）照舊贏。
    大字容器裡另外縮成 lg 以下的中文換回一般（headless 掃全站找出來的） */
-:is([class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], h1, h2, .about-hero-name) {
+:is([class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], h1, .h1, h2, .about-hero-name) {
   font-family: var(--font-en), 'Noto Sans TC Title', var(--font-zh);
 }
-:where([class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], h1, h2) :is(.text-lg, .text-md, .text-s, .text-xs, .accordion-label-zh) {
+:where([class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], h1, .h1, h2) :is(.text-lg, .text-md, .text-s, .text-xs, .accordion-label-zh) {
   font-family: var(--font-en), var(--font-zh);
 }
 
@@ -87,7 +89,7 @@
    .text-*[data-zh] 依字級對齊英文 tuple；h1..h6[data-zh] 給靠 tag @apply 決定字級、沒寫 .text-* 的元素。單調中文改 variables.css --line-height-zh-*。
    unlayered → 蓋得過 Tailwind utility layer 的 text-* tuple 行距。雙語元素的中文那個加 data-zh（JS 模板同理；程式設＝el.dataset.zh = ''）。 */
 [data-zh] { line-height: var(--line-height-zh-s); }
-.text-3xl[data-zh], h1[data-zh] { line-height: var(--line-height-zh-3xl); }
+.text-3xl[data-zh], h1[data-zh], .h1[data-zh] { line-height: var(--line-height-zh-3xl); }
 .text-2xl[data-zh], h2[data-zh] { line-height: var(--line-height-zh-2xl); }
 .text-xl[data-zh], h3[data-zh], h4[data-zh] { line-height: var(--line-height-zh-xl); }
 .text-lg[data-zh], h5[data-zh] { line-height: var(--line-height-zh-lg); }
@@ -101,6 +103,9 @@
 
 /* sitemap 卡中文 span 標了 data-zh＝被上面 [data-zh] 拉成 zh-s(1.4)、卡變高；拉回 --line-height-s 對齊 curriculum 卡。unlayered 才蓋得過 [data-zh] */
 .legal-map-card .courses-grid-card-zh { line-height: var(--line-height-s); }
+/* legal 列中文標題原是 h3（吃上面 h3[data-zh] 的 zh-xl），2026-12-13 改 <p role="heading">（標題層級）→ 行距釘回原值、列高不變。
+   [data-zh] 是為了特異度：Tailwind 從 .text-s[data-zh] 展開出 p[data-zh]（0,1,1） */
+.legal-zebra-title-zh[data-zh] { line-height: var(--line-height-zh-xl); }
 
 /* Mode 切換 fade window：theme-toggle.js applyMode() 加 .mode-switching，MODE_FADE_MS（＝--dur-base）後移除。
    只淡 whitelist（依 themes/color.css／inverse.css 實際 override）：`*` 全淡在高密度頁同時上百個 paint → 掉幀；不在 list＝snap。
@@ -310,6 +315,12 @@ html.mode-switching.mode-switching #canvas-container {
 /* 觸控／筆 tap 之後（helpers.js 掛 html.input-touch、keydown 拿掉）不畫外框：iPad 上 tap 也會命中 :focus-visible（user 2026-10-31） */
 html.input-touch :focus-visible {
   outline: none;
+}
+/* 平常不畫外框的文字框／滑桿（library 搜尋框 inline outline:none、/create 輸入框只有自畫游標、滑桿 create.css 清掉）：
+   用 Tab 移進來才畫（helpers.js html.input-tab）＝滑鼠／觸控看到的樣子不變。inline 的要 !important */
+html.input-tab :is(#library-awards-search, #library-press-search, #library-files-search, #library-album-search, #input-box, #mobile-input-box, .custom-slider):focus-visible {
+  outline: 2px solid currentColor !important;
+  outline-offset: 2px;
 }
 
 /* router 換頁後把焦點移到 #page-content(tabindex=-1) 報讀新頁；它非互動元素、使用者無法 Tab 到，

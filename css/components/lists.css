@@ -1056,8 +1056,8 @@ body.mode-color button.active > .tl-icon-btn-inner { background: var(--theme-fg-
 
 /* 每筆說明（BFA/MDES 小標 + EN/ZH） */
 .tl-list-block + .tl-list-block { margin-top: var(--spacing-md); }
-/* BFA/MDES 小標（splitDesc 的 <h5>）行高明寫 s 行距（h5 無 .text-* class）→ 跟年份首行對齊；小標↔EN/ZH 用 s 字級英中 token */
-.tl-list-block > h5 {
+/* BFA/MDES 小標（splitDesc 的 <h3>）行高明寫 s 行距（h3 無 .text-* class）→ 跟年份首行對齊；小標↔EN/ZH 用 s 字級英中 token */
+.tl-list-block > h3 {
   line-height: var(--line-height-s);
   margin: 0 0 var(--space-en-zh-s);
   font-size: var(--font-size-s); /* 小標＝內文大小、保留 bold */
@@ -1375,6 +1375,8 @@ body.mode-color .gallery-ph > span {
   0%   { transform: translateX(0); }
   100% { transform: translateX(-50%); }
 }
+/* 鍵盤聚焦那則＝停住、離開再跑（無障礙自評 Q9：自動移動的內容要能停）；只認 focus-visible＝滑鼠／觸控點不影響 */
+.homepage-marquee-link:focus-visible .homepage-marquee-inner { animation-play-state: paused; }
 
 /* WATCH（影片那則，index-marquee.js 掛 .hm-watch）：bar 每 1s 換一色循環——粉→綠→藍黑字；mode3 黑白互換（color.css；user 2026-11-17）。
    inline 黑底是一般宣告＝動畫蓋得過；mode2／3 的 !important 底色規則排除 .hm-watch。字色跟著 link 走（inline 白字要 !important 才蓋得掉）。

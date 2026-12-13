@@ -233,9 +233,10 @@
     }
   }
 
-  /* 卡片姓名 EN→ZH 間距：名字＝h5=text-lg → 用 --space-en-zh-lg（副標 text-s 用 --space-en-zh-s）。
-     faculty 三型 + alumni 會員卡（共用 .faculty-card-name）一起套。 */
-  .faculty-card-name h5:not(:last-child) {
+  /* 卡片姓名 EN→ZH 間距：名字＝text-lg → 用 --space-en-zh-lg（副標 text-s 用 --space-en-zh-s）。
+     faculty 三型 + alumni 會員卡（共用 .faculty-card-name）一起套。
+     名字是 <p>（原 h5 role=presentation）：外層 div 已是 role=heading，標籤 h5 會被當成標題跳級（無障礙自評 Q5，2026-12-13） */
+  .faculty-card-name > p:not(:last-child) {
     margin-bottom: var(--space-en-zh-lg);
   }
 

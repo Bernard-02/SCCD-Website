@@ -285,7 +285,8 @@
        opacity（dim↔全亮）不過渡＝hover／點選瞬間切（全站 hover 變色不 fade） */
     transition: transform var(--dur-fast) ease;
   }
-  .footer-tab:not(.is-active) { opacity: 0.4; }
+  /* 0.55＝文字對比 ≥4.5:1（白字黑底 6.2、黑字白底 4.8；0.4 只有 3.7／2.9，無障礙自評 Q10 2026-12-13） */
+  .footer-tab:not(.is-active) { opacity: 0.55; }
   /* hover 提亮到 active 樣（未選態的 hover 回饋） */
   @media (min-width: 768px) {
     .footer-tab:hover { opacity: 1; }

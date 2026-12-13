@@ -30,6 +30,8 @@
 
   <!-- Main Content -->
   <main id="page-content">
+    <!-- 頁面唯一的 h1（視覺隱藏；degree-show-data-loader 填年份＋展名）：字卡英／中標題哪個空的會被整個拿掉，不能拿它們當 h1（無障礙自評 Q4） -->
+    <h1 id="dsd-page-title" class="sr-only">Degree Shows 畢業展</h1>
     <!-- Hero Section
          背景圖改成 .hero-banner（占畫面一部分 + 隨機旋轉 + clip-path reveal 進場，跟其他 hero 一致）；
          字卡保留原本固定左下三段排版（年份 h4 / 英標 h2 / 中標 hero-title 大字）— 不套 hero-rand-grid 不參與 random placement
@@ -48,8 +50,8 @@
           <!-- 年份 h6（user 2026-06-11）；font-size 由 variables.css [data-hero-title-last] 規則釘死
                （hero.css .hero-mobile-text-en 的 p1 與 typography h6 跨 layer 打架，不靠 cascade 賭） -->
           <p class="text-black hero-mobile-text-en font-bold" data-hero-hl></p>
-          <h1 class="text-black hero-mobile-title dshow-hero-title text-2xl" data-hero-hl></h1>
-          <h1 class="text-black hero-mobile-title-cn dshow-hero-title text-2xl" data-hero-hl></h1>
+          <p class="h1 text-black hero-mobile-title dshow-hero-title text-2xl" data-hero-hl></p>
+          <p class="h1 text-black hero-mobile-title-cn dshow-hero-title text-2xl" data-hero-hl></p>
         </div>
       </div>
       <!-- 桌面版（≥ 768px）：
@@ -66,8 +68,8 @@
         <div class="site-container h-full">
           <div class="h-full flex flex-col items-start justify-end pb-3xl md:pb-2xl gap-md">
             <p id="text-year" class="hero-text-en text-xl font-bold text-black inline-block" data-hero-hl data-hero-enter="1"></p>
-            <h1 id="text-title-en" class="hero-text-cn dshow-hero-title text-2xl text-black inline-block font-bold" data-hero-hl data-hero-enter="2"></h1>
-            <h1 id="text-title" class="hero-title dshow-hero-title text-2xl text-black inline-block font-bold" data-hero-hl data-hero-enter="2"></h1>
+            <p id="text-title-en" class="h1 hero-text-cn dshow-hero-title text-2xl text-black inline-block font-bold" data-hero-hl data-hero-enter="2"></p>
+            <p id="text-title" class="h1 hero-title dshow-hero-title text-2xl text-black inline-block font-bold" data-hero-hl data-hero-enter="2"></p>
           </div>
         </div>
       </div>

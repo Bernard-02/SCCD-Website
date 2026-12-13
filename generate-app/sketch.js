@@ -52,6 +52,12 @@ function applyDesktopScale() {
   if (prev !== deskScale && colorPickerCanvas) { colorPickerCanvas.remove(); colorPickerCanvas = null; }
 }
 
+// 桌面輸入框失焦拉回只限「滑鼠／觸控點別處」（保持游標）：記最近一次 pointerdown，blur 跟它差 >300ms＝鍵盤 Tab 或報讀器移焦，放行
+// （無障礙自評 Q6／Q7，2026-12-13：原本無條件拉回＝鍵盤出不去）。document 級＝cleanupCreateApp 解綁
+let _lastPointerDown = -Infinity;
+function _markPointerDown(e) { _lastPointerDown = e.timeStamp; }
+let _firstTabDone = false;
+
 // setup() 的手機斷點 matchMedia listener 同理（2026-10-01 補）：漏解綁＝離開 /create 後視窗跨 768（平板轉向／拖視窗）
 // 照樣觸發 → updateUI 讀已清成 null 的 _p5 → TypeError。延遲 10ms 期間剛好離頁也擋掉
 let _mobileMediaQuery = null;
@@ -281,8 +287,19 @@ function setup() {
   window.visualViewport?.addEventListener('scroll', _handleDesktopKbScroll);
   _handleDesktopKeyboard();   // 先記下沒鍵盤的可視高當基準
 
-  // 當輸入框失去 focus 時，檢查新焦點是否為角度 label，如果不是則重新 focus
-  inputBox.elt.addEventListener('blur', function() {
+  // 進頁自動 focus 在輸入框＝Tab 起點被搬到這裡；第一次 Tab 改從頁首 skip link 開始（同其他頁）
+  _firstTabDone = false;
+  inputBox.elt.addEventListener('keydown', function(e) {
+    if (e.key !== 'Tab' || e.shiftKey || _firstTabDone) return;
+    _firstTabDone = true;
+    const skip = document.querySelector('.skip-link');
+    if (skip) { e.preventDefault(); skip.focus(); }
+  });
+
+  // 當輸入框因滑鼠／觸控點別處失去 focus 時，檢查新焦點是否為角度 label，如果不是則重新 focus（鍵盤移焦放行，見 _markPointerDown）
+  document.addEventListener('pointerdown', _markPointerDown, true);
+  inputBox.elt.addEventListener('blur', function(e) {
+    if (e.timeStamp - _lastPointerDown > 300) return;
     // 使用 setTimeout 確保在事件循環後重新 focus
     setTimeout(() => {
       if (!isMobileMode) {
@@ -1764,6 +1781,7 @@ function cleanupCreateApp() {
   window.removeEventListener('theme:changed', handleSiteThemeChange);
   window.removeEventListener('orientationchange', handleOrientationChange);
   window.removeEventListener('resize', handleOrientationChange);
+  document.removeEventListener('pointerdown', _markPointerDown, true);
   if (typeof setMobileKeyboard === 'function') setMobileKeyboard(false);   // 手機鍵盤模式的 body 鎖（inline）離頁必解
   window.visualViewport?.removeEventListener('resize', _handleDesktopKeyboard);
   window.visualViewport?.removeEventListener('scroll', _handleDesktopKbScroll);

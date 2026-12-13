@@ -315,8 +315,8 @@ function renderFacultyList(containerId, items, eagerCount = 0, highPriority = fa
       </div>
       <div class="text-left">
         <div class="faculty-card-name" role="heading" aria-level="2">
-          <h5 role="presentation">${item.nameEn}</h5>
-          <h5 role="presentation" data-zh>${item.nameZh}</h5>
+          <p class="text-lg font-bold">${item.nameEn}</p>
+          <p class="text-lg font-bold" data-zh>${item.nameZh}</p>
         </div>
         <div class="faculty-card-title mt-xs">
           ${renderCardTitles(item)}
