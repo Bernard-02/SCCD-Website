@@ -82,7 +82,10 @@
     }
     /* footer（iPad／橫向手機；桌面也是，見上）也收進同一個框、從 logo 底下開始、單欄＝同直向手機：矮橫向 footer 原本讓出最左的 logo 欄＋兩欄，
        連結頁的 logo 在置中的框裡＝會壓到字。landscape.css 沒分層＝要 !important 才蓋得過 */
+    /* footer 本身也只佔 390 框、左右露出頁面底色（user 2026-12-13「只有手機的那個寬度有 footer」）；footer.css 手機段 fixed left／right 0 */
     body.page-links .footer-shell {
+      left: max(0px, (100vw - 390px) / 2);
+      right: max(0px, (100vw - 390px) / 2);
       padding-top: calc(var(--mobile-bottom-anchor) - 6px + 56px + var(--spacing-md)) !important;
     }
     body.page-links .footer-inner {
