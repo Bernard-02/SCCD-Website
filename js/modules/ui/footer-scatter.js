@@ -642,7 +642,7 @@ async function switchFooterGroup(footer, group) {
     applyGroupVisibility(area);
     stopShuffleLoop();
     unwrapFooterAnim(footer, true);
-    await initFooterScatter(footer, { animate: true });   // phase 2：新群組進場
+    await initFooterScatter(footer, { animate: true, keepHeight: true });   // phase 2：新群組進場（不長高，見 growForOtherGroups）
   } finally {
     _footerSwitching = false;
     // 延一個 macrotask 才落旗：re-parent 的假 mouseenter 是 async 補發、可能還在佇列
@@ -797,6 +797,50 @@ function usesMobileFooter() {
   return SCCDHelpers.isMobileLayout();
 }
 
+// 排不進（沒有驗證過的版面）就讓上區長高 80px 再排、最多 4 次：好過卡片疊在一起（user 2026-10-03 說明文字佔掉左下角後
+// 1200×800 級約三成排不進）。resize／跨斷點重建時 unwrapFooterAnim 還原高度。canGrow false（切分頁）＝同高度重試，仍排不進就用最後一組
+async function fitLayout(footer, area, anchors, obstacles, canGrow) {
+  const right = /** @type {HTMLElement | null} */ (footer.querySelector('.footer-right'));
+  let layout = (await buildLayoutCache(area, anchors, obstacles))[0];
+  let grew = false;
+  for (let i = 0; i < 4; i++) {
+    applyPlacement(layout);
+    if (layout.length === anchors.length && verifyPlacement(area, anchors, obstacles)) break;
+    if (canGrow && right) {
+      right.style.minHeight = `${right.offsetHeight + 80}px`;
+      grew = true;
+      fitCardWidth(footer);   // 長高＝k 變小 → 版面寬再放大，重排吃新寬
+    }
+    layout = (await buildLayoutCache(area, anchors, obstacles))[0];
+  }
+  return { layout, grew };
+}
+
+// 建散佈時就把其他分頁也各排一次、上區長到最高那個需要的高（user 2026-12-14）：原本卡開著切到排不進的分頁才長高＝
+// 整張瞬間縮一級（applyCardScale）、字變小還閃一下。中途不讓出畫面（buildLayoutCache 只找一組、不等 rAF）＝暫時顯示的別的分頁不會被畫出來
+async function growForOtherGroups(footer, area, fixedObstacles) {
+  const active = area.dataset.fgroup;
+  const groups = Array.from(footer.querySelectorAll('.footer-tab'), (t) => /** @type {HTMLElement} */ (t).dataset.fgroup)
+    .filter((g) => g && g !== active);
+  let grew = false;
+  for (const g of groups) {
+    area.dataset.fgroup = g;
+    applyGroupVisibility(area);
+    const raw = /** @type {HTMLElement[]} */ (Array.from(footer.querySelectorAll(ITEM_SELECTORS.join(','))))
+      .filter((el) => el.offsetParent !== null);
+    if (!raw.length) continue;
+    const anchors = wrapItemsInAnchors(raw);
+    applyOfficeSnugWidth(raw.find((el) => el.matches('.footer-office')) || null);
+    const note = getFooterNote(area);
+    if (note && !note.style.transform) note.style.transform = `rotate(${((Math.random() < 0.5 ? -1 : 1) * rand(1, 3)).toFixed(2)}deg)`;
+    if ((await fitLayout(footer, area, anchors, [...fixedObstacles, reserveNoteRow(note, area)].filter(Boolean), true)).grew) grew = true;
+    anchors.forEach((a) => a.replaceWith(...a.childNodes));   // 排法全寫在 anchor 上，拆掉＝還原；真的切過去時照常重包
+  }
+  area.dataset.fgroup = active;
+  applyGroupVisibility(area);
+  return grew;
+}
+
 export async function initFooterScatter(scope, opts = {}) {
   const footer = scope || document.querySelector('footer.footer-shell, footer#site-footer-static');
   if (!footer) return;
@@ -859,6 +903,8 @@ export async function initFooterScatter(scope, opts = {}) {
   // 文字 block 套初始三原色底色 + 綁 hover（抽新角、shuffle 時原地不動）
   applyAccentColors(items);
   bindAnchorHover(anchors);
+  // 切分頁（keepHeight）不再長高：高度在第一次建的時候就照所有分頁定好了
+  const grewOthers = opts.keepHeight ? false : await growForOtherGroups(footer, area, [reserve, privacy].filter(Boolean));
 
   // 分頁說明文字（左下角）：靜止傾斜抽一次（同 tab ±[1,3]°；inline 被 unwrapFooterAnim 清掉才重抽），要在量 obstacle 前定好
   const note = getFooterNote(area);
@@ -875,21 +921,9 @@ export async function initFooterScatter(scope, opts = {}) {
 
   // Init 階段 build 1 個 verified layout 當 initial display + 後續 shuffle fallback
   // （shuffle 即時 generate 30 次都失敗時用這個保底）
-  let fallbackLayout = (await buildLayoutCache(area, anchors, obstacles))[0];
-  // 排不進（沒有驗證過的版面）就讓上區長高 80px 再排、最多 4 次：footer 因此超過一屏、多捲一點，好過卡片疊在一起
-  // （user 2026-10-03 說明文字佔掉左下角後 1200×800 級約三成排不進）。resize／跨斷點重建時 unwrapFooterAnim 還原高度；
-  // 切分頁不還原＝高度不來回跳
-  const right = /** @type {HTMLElement | null} */ (footer.querySelector('.footer-right'));
-  let grew = false;
-  for (let i = 0; i < 4 && right; i++) {
-    applyPlacement(fallbackLayout);
-    if (fallbackLayout.length === anchors.length && verifyPlacement(area, anchors, obstacles)) break;
-    right.style.minHeight = `${right.offsetHeight + 80}px`;
-    grew = true;
-    fitCardWidth(footer);   // 長高＝k 變小 → 版面寬再放大，重排吃新寬
-    fallbackLayout = (await buildLayoutCache(area, anchors, obstacles))[0];
-  }
-  if (grew && typeof ScrollTrigger !== 'undefined') ScrollTrigger.refresh();   // 文件變高，捲動觸發點要重量
+  const fit = await fitLayout(footer, area, anchors, obstacles, !opts.keepHeight);
+  const fallbackLayout = fit.layout;
+  if ((fit.grew || grewOthers) && typeof ScrollTrigger !== 'undefined') ScrollTrigger.refresh();   // 文件變高，捲動觸發點要重量
 
   // 套 initial layout
   applyPlacement(fallbackLayout);
@@ -913,7 +947,7 @@ export async function initFooterScatter(scope, opts = {}) {
   }
 
   if (!prefersReducedMotion()) startShuffleLoop(area, anchors, obstacles, items, fallbackLayout);
-  if (_footerOpen) applyCardScale(footer);   // 開著時重建（resize／切分頁長高）→ 縮放比例跟著重算
+  if (_footerOpen) applyCardScale(footer);   // 開著時重建（resize）→ 縮放比例跟著重算
 }
 
 // ── footer＝蓋在頁面上的卡（真桌面 user 2026-10-19）；開關＝右下 footer 鈕（user 2026-11-04，取代頁底滾輪推卡）────
