@@ -261,7 +261,6 @@
     /* mark 同縮手機值 64（SCCDAA wordmark 比例寬、110 基準下 mark 就 ~155px＝EN cap 再小也塞不下） */
     .footer-random > .footer-tabs { gap: var(--spacing-md); --tab-mark-w: 64px; }
     .footer-random > .footer-tabs .footer-tab { --tab-text-cap: 10.5rem; }
-    .footer-random > .footer-tabs .footer-tab[data-fgroup="aa"] { --tab-text-cap: 6rem; }
   }
 
   /* ===== tab 按鈕外觀（全 viewport 共用）=====
@@ -339,7 +338,6 @@
     /* tab 寬貼內容＋等距 gap：第三顆在右緣露出＝提示還有。固定寬會留框內空白、gap 忽大忽小、第三顆整顆掉出畫面。
        --tab-text-cap＝起跳寬（短名在此寬內 hug）；長名超過兩行由 fitTabText 加寬到剛好兩行。 */
     .footer-random > .footer-tabs .footer-tab { --tab-text-cap: 10.5rem; }
-    .footer-random > .footer-tabs .footer-tab[data-fgroup="aa"] { --tab-text-cap: 6rem; }
     /* ⚠️ 不加列尾 spacer（同 faculty/activities nav 列）：點擊置中由 bindFooterTabs scrollTo 做，捲程不足時原生 clamp＝頭尾那顆自然貼邊。 */
 
     /* 文字一律 xs（user 2026-10-27）：同特異度、本段在 <1024 線性 s 段與 tab base 之後＝後出勝。

@@ -152,7 +152,7 @@ async function setupSet(set) {
   const curItems = DRY ? [] : must(await api('GET', `/items/${fItems}?limit=1&fields=id`), '讀 footer 項目');
   if (curItems.length) console.log('↷ footer 項目已有內容：不抄');
   else {
-    const dept = must(await api('GET', '/items/footer_tabs?filter[key][_eq]=dept&fields=id,note'), '讀全站 footer 分頁')[0];
+    const dept = must(await api('GET', '/items/footer_tabs?sort=sort&limit=1&fields=id,note'), '讀全站 footer 分頁')[0];   // 排第一的分頁＝學系（代號欄位已不用，2026-12-16）
     if (!dept) console.log('⚠ 全站 footer 找不到 dept 分頁：footer 項目留空');
     else {
       const keep = FOOTER_FIELDS.map(f => f.field).join(',');

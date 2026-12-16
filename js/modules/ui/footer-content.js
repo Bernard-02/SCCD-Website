@@ -22,7 +22,9 @@ import { loadUiLabels } from './ui-labels.js';
 
 // 圖示檔案欄位深取 filename_disk（<uuid>.svg）→ 組 CloudFront URL 繞過弱機 /assets 逾時（見 CMS_CDN_BASE）。
 const ITEM_FIELDS = ['type', 'itemKey', 'labelZh', 'labelEn', 'textZh', 'textEn', 'phoneCountry', 'phoneNumber', 'phoneExt', 'iconFile.filename_disk', 'url'];
-const TAB_FIELDS = 'key,nameZh,nameEn,note,markIcon.filename_disk,' + ITEM_FIELDS.map((f) => `items.${f}`).join(',');
+// 分頁用後台每筆的 id 分群（data-fgroup）：不再靠「代號」欄位，後台可以自由新增分頁（user 2026-12-16）
+const TAB_FIELDS = 'id,nameZh,nameEn,note,markIcon.filename_disk,' + ITEM_FIELDS.map((f) => `items.${f}`).join(',');
+const tabGroup = (tab) => String(tab.id);
 const DEEP = encodeURIComponent(JSON.stringify({ items: { _sort: ['sort'] } }));
 
 // 連結頁各自一套 footer（user 2026-12-12「不是 share 同一個」）：後台在各自資料夾，<前綴>_footer＝項目、<前綴>_footer_settings＝辦公時間
@@ -39,7 +41,7 @@ async function fetchLinkFooter(prefix) {
     ]);
     if (!Array.isArray(items)) throw new Error('empty data');
     items.forEach((it) => { it.iconUrl = cdnUrl(it.iconFile) || null; });
-    return { tabs: [{ key: prefix, nameEn: '', nameZh: '', note: settings?.note, items }], copyright: null };
+    return { tabs: [{ id: prefix, nameEn: '', nameZh: '', note: settings?.note, items }], copyright: null };
   } catch (err) {
     console.warn('[footer] CMS fetch failed:', err && err.message);
     return { tabs: [], copyright: null };
@@ -193,7 +195,7 @@ function buildNote(tab) {
   while (lines.length && !lines[0]) lines.shift();
   if (!lines.length) return null;
   const box = el('div', 'footer-note');
-  box.dataset.fgroup = tab.key;
+  box.dataset.fgroup = tabGroup(tab);
   const inner = el('div', 'footer-note-inner');
   inner.appendChild(el('p', 'footer-note-title font-bold', lines.shift()));
   const body = lines.join('\n').trim();
@@ -214,7 +216,7 @@ function renderCopyright(footerRoot, copyright) {
 function buildTabButton(tab, active, markRatio) {
   const btn = el('button', 'footer-tab' + (active ? ' is-active' : ''));
   btn.type = 'button';
-  btn.dataset.fgroup = tab.key;
+  btn.dataset.fgroup = tabGroup(tab);
   btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   btn.setAttribute('aria-label', `${tab.nameEn} ${tab.nameZh}`);
   if (tab.markIconUrl) {
@@ -268,7 +270,7 @@ export async function renderFooterContent(footerRoot) {
   await Promise.all(markUrls.map(async (u) => { ratioMap[u] = await getSvgRatio(resolveAsset(u)); }));
 
   const current = area.dataset.fgroup;
-  const activeKey = tabs.some((t) => t.key === current) ? current : tabs[0].key;
+  const activeKey = tabs.some((t) => tabGroup(t) === current) ? current : tabGroup(tabs[0]);
   area.dataset.fgroup = activeKey;
 
   tabsBox.querySelectorAll('.footer-tab').forEach((n) => n.remove());
@@ -276,7 +278,7 @@ export async function renderFooterContent(footerRoot) {
 
   const frag = document.createDocumentFragment();
   tabs.forEach((tab) => {
-    tabsBox.appendChild(buildTabButton(tab, tab.key === activeKey, ratioMap[tab.markIconUrl]));
+    tabsBox.appendChild(buildTabButton(tab, tabGroup(tab) === activeKey, ratioMap[tab.markIconUrl]));
     const items = Array.isArray(tab.items) ? tab.items : [];
     const socials = items.filter((i) => i && i.type === 'social');
     let socialPlaced = false;
@@ -285,9 +287,9 @@ export async function renderFooterContent(footerRoot) {
       let node = null;
       if (item.type === 'social') {
         if (socialPlaced) return;
-        node = buildSocialGroup(socials, tab.key);
+        node = buildSocialGroup(socials, tabGroup(tab));
         socialPlaced = true;
-      } else node = buildText(item, tab.key);
+      } else node = buildText(item, tabGroup(tab));
       node.dataset.footerRendered = '1';
       frag.appendChild(node);
     });

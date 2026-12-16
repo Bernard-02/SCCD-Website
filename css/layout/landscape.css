@@ -989,7 +989,6 @@
       line-height: var(--line-height-xs);
     }
     body .footer-random > .footer-tabs .footer-tab { --tab-text-cap: 10.5rem; }
-    body .footer-random > .footer-tabs .footer-tab[data-fgroup="aa"] { --tab-text-cap: 6rem; }
     body .footer-legal-en,
     body .footer-legal-zh {
       display: block;

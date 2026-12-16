@@ -680,7 +680,7 @@ function bindFooterTabs(footer) {
           bar.scrollTo({ left: bar.scrollLeft + (b.left + b.width / 2) - (s.left + s.width / 2), behavior: 'smooth' });
         }
       }
-      switchFooterGroup(footer, el.dataset.fgroup || 'dept');
+      if (el.dataset.fgroup) switchFooterGroup(footer, el.dataset.fgroup);
     });
   });
 }
