@@ -1,15 +1,12 @@
-// 連結頁（linktree）後台，兩套（user 2026-12-04）：public /links＝資料夾「連結頁 Links」（linktree＋linktree_categories）、
-// 學生版 /hello＝資料夾「學生連結頁 Student Links」（linktree_students＋linktree_students_categories）。
-// 每套＝連結＋分類兩張表、開 Public 讀取、一個編輯角色（登入後只看得到自己那套）。前台 js/modules/pages/links.js 讀它。
-// 2026-12-12 每套再加自己的 footer（user「兩個 links 的 footer 是可以 custom 的，不是 share 同一個」）：
-//   <links>_footer＝項目（欄位照抄全站 footer_items，少了「所屬分頁」）、<links>_footer_settings＝單筆，辦公時間。
-//   第一次建好時抄全站 footer「dept」分頁的項目＋說明文字當起點。前台 js/modules/ui/footer-content.js 讀它。
-//   不放進全站 footer_tabs：正式站舊前台會把每一筆分頁都排進全站 footer
-// 安全版：只「新增」——表／欄位／權限／角色已存在就跳過，不動已填的連結。
+// 連結頁（linktree）後台：link_pages 一列＝一個連結頁，管理員自己開、自己訂 slug、指派誰能編輯（user 2026-12-23）。
+// 分類＋連結（groups）、頁尾項目（footer）都是這一列裡的 repeater ＝ 編輯權限只要看「這一列有沒有指派給你」。
+// 前台：js/config/slugs.js（slug → 頁面）、js/modules/pages/links-source.js（內容）。
+// 取代 2026-12-04 寫死的兩套（linktree*／linktree_students*）；舊表等新前台上正式站後才刪（舊版建表腳本見 git 歷史）。
+// 安全版：只「新增」——表／欄位／權限已存在就跳過；兩個舊頁只在新表還沒有那個 slug 時才抄過來。
 //
 // 先看會做什麼：node scripts/setup-linktree.cjs --dry
 // 真的做：      node scripts/setup-linktree.cjs
-// 帳號不在這裡建：後台「使用者」新增帳號、角色選「連結頁編輯」或「學生連結頁編輯」。
+// 編輯帳號：後台「使用者」新增、角色選「連結頁編輯」，再到連結頁的「可以編輯的人」加進去。
 // token：scripts/.directus-token（gitignore）或環境變數 DIRECTUS_TOKEN。
 
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'; // *.usc.edu.tw 萬用憑證對不上裸連線
@@ -18,11 +15,8 @@ const fs = require('fs');
 const token = (process.env.DIRECTUS_TOKEN || fs.readFileSync('scripts/.directus-token', 'utf8')).trim();
 const BASE = 'https://sccdadmin.usc.edu.tw';
 const H = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
-const SETS = [
-  { folder: 'linktree_folder', links: 'linktree', cats: 'linktree_categories', editor: '連結頁編輯', name: '連結頁 Links', path: '/links', sort: 20 },
-  { folder: 'linktree_students_folder', links: 'linktree_students', cats: 'linktree_students_categories', editor: '學生連結頁編輯', name: '學生連結頁 Student Links', path: '/hello', sort: 21 },
-];
 const DRY = process.argv.includes('--dry');
+const COL = 'link_pages', JUNCTION = 'link_pages_editors', EDITOR = '連結頁編輯';
 
 const api = async (method, path, body) => {
   if (DRY && method !== 'GET') { console.log(`  [dry] ${method} ${path}`); return { ok: true, status: 200, json: { data: {} } }; }
@@ -35,149 +29,133 @@ const must = (r, what) => { if (!r.ok) { console.error(`✗ ${what}失敗`, r.st
 const zh = t => [{ language: 'zh-TW', translation: t }];
 
 const ID = { field: 'id', type: 'integer', meta: { hidden: true, interface: 'input', readonly: true }, schema: { is_primary_key: true, has_auto_increment: true } };
-const SORT = { field: 'sort', type: 'integer', schema: {}, meta: { interface: 'input', hidden: true } };
-const text = (field, label, note) => ({ field, type: 'string', schema: {}, meta: { interface: 'input', width: 'half', translations: zh(label), note } });
-const CAT_TEMPLATE = '{{nameZh}} {{nameEn}}';
+// repeater 裡的欄位
+const sub = (field, label, meta = {}, type = 'string') => ({ field, name: label, type, meta: { field, type, interface: 'input', width: 'half', translations: zh(label), ...meta } });
+const repeater = (field, label, note, template, addLabel, fields) => ({ field, type: 'json', schema: {},
+  meta: { interface: 'list', special: ['cast-json'], width: 'full', translations: zh(label), note, options: { template, addLabel, fields } } });
 
-// footer 項目欄位＝全站 footer_items 的定義照抄（介面／條件／說明都一樣），拿掉 id（用本檔的 ID）與所屬分頁
-let FOOTER_FIELDS = [];
-const copyField = (x) => ({ field: x.field, type: x.type,
-  meta: Object.fromEntries(Object.entries(x.meta || {}).filter(([k]) => k !== 'id' && k !== 'collection')),
-  schema: { is_nullable: x.schema?.is_nullable ?? true, default_value: x.schema?.default_value ?? null } });
-const footerOf = (set) => ({ items: `${set.links}_footer`, settings: `${set.links}_footer_settings` });
-
-const collectionsOf = (set) => [
-  ...linkCollectionsOf(set),
-  { collection: footerOf(set).items, meta: { group: set.folder, sort: 3, icon: 'call_to_action', sort_field: 'sort', display_template: '{{labelZh}} {{labelEn}} {{url}}',
-      translations: zh('頁尾項目 Footer'),
-      note: `網站 ${set.path} 右下 footer 鈕打開的內容（只有這一頁用，跟全站頁尾分開）：新增一列＝多一項，拖曳左邊把手排順序；社群圖示會排成一列。存檔後重新整理網頁即生效。` },
-    fields: FOOTER_FIELDS },
-  { collection: footerOf(set).settings, meta: { group: set.folder, sort: 4, icon: 'schedule', singleton: true, translations: zh('頁尾辦公時間 Office Hours'),
-      note: `網站 ${set.path} footer 最下面那段（對齊右下 footer 鈕）。` },
-    fields: [{ field: 'note', type: 'text', schema: {}, meta: { interface: 'input-multiline', width: 'full', translations: zh('辦公時間'),
-      note: '第一行＝粗體標題，其餘照換行顯示；留空＝不顯示' } }] },
+const LINK_FIELDS = [
+  sub('titleEn', '標題（英）', { note: '英文、中文可只填一個' }),
+  sub('titleZh', '標題（中）'),
+  sub('url', '網址', { width: 'full', required: true, note: 'https:// 開頭（或 mailto:／tel:）', options: { placeholder: 'https://' } }),
 ];
-const linkCollectionsOf = (set) => [
-  { collection: set.links, meta: { group: set.folder, sort: 1, icon: 'link', sort_field: 'sort', display_template: '{{titleZh}} {{titleEn}}', translations: zh('連結 Links'),
-      note: `網站 ${set.path} 頁的連結：新增一列＝多一張卡，拖曳左邊把手排順序（同分類內照這個順序）。存檔後重新整理網頁即生效。` },
-    fields: [SORT, text('titleEn', '標題（英）', '英文、中文可只填一個'), text('titleZh', '標題（中）', null), {
-      field: 'url', type: 'string', schema: { is_nullable: false },
-      meta: { interface: 'input', width: 'full', required: true, translations: zh('網址'), note: 'https:// 開頭（或 mailto:／tel:）',
-        validation: { url: { _regex: '^(https?://|mailto:|tel:)' } }, validation_message: '網址要以 https://、http://、mailto: 或 tel: 開頭',
-        options: { placeholder: 'https://' } },
-    }] },
-  { collection: set.cats, meta: { group: set.folder, sort: 2, icon: 'label', sort_field: 'sort', display_template: CAT_TEMPLATE, translations: zh('分類 Categories'),
-      note: '連結頁左欄的分類標題（像課程的必修／選修）：拖曳排序＝頁面上由上到下的順序。' },
-    fields: [SORT, text('nameEn', '分類（英）', null), text('nameZh', '分類（中）', null)] },
-];
-const CATEGORY_FIELD = {
-  field: 'category', type: 'integer', schema: {},
-  meta: { interface: 'select-dropdown-m2o', special: ['m2o'], width: 'full', translations: zh('分類'), note: '沒選＝排在最後、不顯示分類標題',
-    options: { template: CAT_TEMPLATE }, display: 'related-values', display_options: { template: CAT_TEMPLATE } },
-};
+const linksRepeater = sub('links', '連結', { interface: 'list', special: ['cast-json'], width: 'full', note: '一列＝一張卡，拖曳排序',
+  options: { template: '{{titleEn}} {{titleZh}}', addLabel: '新增連結', fields: LINK_FIELDS } }, 'json');
+const NAME_NOTE = '按 Enter 換行，網頁照樣分行；中英都留空＝不顯示分類標題';
+const onlyFor = type => [{ name: '此類型隱藏', rule: { type: { _neq: type } }, hidden: true, options: {} }];
 
-async function setupSet(set) {
-  console.log(`\n── ${set.name}（${set.path}）──`);
-  const cols = collectionsOf(set);
+function fieldsOf(reserved, icons) {
+  return [
+    { field: 'sort', type: 'integer', schema: {}, meta: { interface: 'input', hidden: true } },
+    { field: 'titleEn', type: 'string', schema: { is_nullable: false }, meta: { interface: 'input', width: 'half', required: true, translations: zh('名稱（英）'), note: '瀏覽器分頁上的標題' } },
+    { field: 'titleZh', type: 'string', schema: {}, meta: { interface: 'input', width: 'half', translations: zh('名稱（中）') } },
+    { field: 'slug', type: 'string', schema: { is_unique: true, is_nullable: false },
+      meta: { interface: 'input', width: 'half', required: true, options: { trim: true, font: 'monospace', placeholder: 'workshop' }, translations: zh('網址 slug'),
+        note: 'sccd.usc.edu.tw/ 後面那段：小寫英文、數字、連字號。不能跟網站頁面或「短網址」用過的重複。⚠️ 改了舊網址就失效（QR code 要到「短網址」補一筆轉過來）。',
+        validation: { slug: { _regex: `^(?!(${reserved.join('|')})$)[a-z0-9-]+$` } }, validation_message: '只能用小寫英文、數字、連字號，而且不能跟網站現有頁面同名' } },
+    { field: 'theme', type: 'string', schema: { default_value: 'mode', is_nullable: false },
+      meta: { interface: 'select-dropdown', width: 'half', translations: zh('外觀'), options: { choices: [{ text: '可切換 mode（同 /links）', value: 'mode' }, { text: '固定黑底（同 /hello）', value: 'dark' }] } } },
+    { field: 'open', type: 'boolean', schema: { default_value: true, is_nullable: false },
+      meta: { interface: 'boolean', special: ['cast-boolean'], width: 'half', translations: zh('開放'), options: { label: '網址打得開' }, note: '關掉＝網址變 404，內容留著' } },
+    repeater('groups', '分類與連結', '一列＝一個分類（頁面左欄的標題），點開裡面放連結；拖曳＝頁面上由上到下的順序。存檔後重新整理網頁即生效。', '{{nameEn}} {{nameZh}}', '新增分類', [
+      sub('nameEn', '分類（英）', { interface: 'input-multiline', note: NAME_NOTE }, 'text'),
+      sub('nameZh', '分類（中）', { interface: 'input-multiline' }, 'text'),
+      linksRepeater,
+    ]),
+    repeater('footer', '頁尾項目', '右下 footer 鈕打開的內容，只有這一頁用；社群圖示會排成一列', '{{labelEn}} {{labelZh}} {{url}}', '新增頁尾項目', [
+      sub('type', '類型', { interface: 'select-dropdown', width: 'full', options: { choices: [{ text: '文字（標題／內文＋選填連結）', value: 'text' }, { text: '社群圖示', value: 'social' }] } }),
+      sub('labelEn', '標題（英）', { conditions: onlyFor('text') }),
+      sub('labelZh', '標題（中）', { conditions: onlyFor('text') }),
+      sub('textEn', '內文（英）', { interface: 'input-multiline', conditions: onlyFor('text') }, 'text'),
+      sub('textZh', '內文（中）', { interface: 'input-multiline', conditions: onlyFor('text') }, 'text'),
+      sub('iconFile', '社群圖示', { interface: 'select-dropdown', width: 'full', options: { choices: icons }, conditions: onlyFor('social') }),
+      sub('url', '連結網址', { width: 'full', note: '社群必填；文字選填。https://、mailto:、tel: 開頭' }),
+      sub('itemKey', '版面位置（選填）', { interface: 'select-dropdown', width: 'full', conditions: onlyFor('text'), note: '一般新項目留空',
+        options: { allowNone: true, choices: [['tel', '電話'], ['fax', '傳真'], ['email', '電子郵件'], ['office', '地址']].map(([value, text]) => ({ text, value })) } }),
+    ]),
+    { field: 'footerNote', type: 'text', schema: {}, meta: { interface: 'input-multiline', width: 'full', translations: zh('頁尾辦公時間'), note: '第一行＝粗體標題，其餘照換行顯示；留空＝不顯示' } },
+  ];
+}
 
-  // 1) 資料夾（全站設定之後、人名庫等 pool 之前）
-  if ((await api('GET', `/collections/${set.folder}`)).ok) console.log(`↷ 資料夾已存在：${set.folder}`);
+const PUBLIC_FIELDS = ['id', 'sort', 'slug', 'theme', 'titleEn', 'titleZh', 'groups', 'footer', 'footerNote'];   // 不含「可以編輯的人」
+const EDIT_FIELDS = ['groups', 'footer', 'footerNote'];
+const MINE = { editors: { directus_users_id: { id: { _eq: '$CURRENT_USER' } } } };
+
+async function setupSchema() {
+  if ((await api('GET', `/collections/${COL}`)).ok) console.log(`↷ 表已存在：${COL}`);
   else {
-    must(await api('POST', '/collections', { collection: set.folder, schema: null, meta: { sort: set.sort, icon: 'link', collapse: 'open', translations: zh(set.name) } }), '建資料夾');
-    console.log(`✓ 建資料夾：${set.folder}`);
+    // 保留字＝網站現有頁面的 slug（預設＋後台改過的）；短網址會一直增加，不寫死在這、由前台擋（slugs.js）
+    const src = fs.readFileSync('js/config/slugs.js', 'utf8');
+    const defaults = [...src.matchAll(/'page\.[\w-]+': '([\w-]+)'/g)].map(m => m[1]);
+    const custom = must(await api('GET', '/items/site_slugs?limit=-1&fields=key,slug'), '讀 site_slugs').filter(r => r.key.startsWith('page.')).map(r => r.slug);
+    const reserved = [...new Set([...defaults, ...custom, '404', 'index', 'pages'])].filter(s => s !== 'links' && s !== 'hello');
+    // 社群圖示選單＝全站 footer 用過的那幾個（存檔名，前台直接組 CDN 網址）
+    const used = must(await api('GET', '/items/footer_items?limit=-1&filter[type][_eq]=social&fields=iconFile.title,iconFile.filename_disk'), '讀社群圖示').map(i => i.iconFile).filter(Boolean);
+    const icons = [...new Map(used.map(f => [f.filename_disk, { text: f.title || f.filename_disk, value: f.filename_disk }])).values()];
+    console.log('  保留字：', reserved.join(' '), '\n  社群圖示：', icons.map(i => i.text).join('、'));
+    must(await api('POST', '/collections', { collection: COL, schema: {}, fields: [ID, ...fieldsOf(reserved, icons)],
+      meta: { sort: 20, icon: 'link', sort_field: 'sort', display_template: '{{titleEn}} {{titleZh}}（/{{slug}}）', translations: zh('連結頁 Link Pages'),
+        note: '一列＝一個連結頁：新增、訂網址、指派誰能編輯。只有管理員能新增／刪除頁面與改網址，被指派的人只能改裡面的內容。' } }), '建表');
+    console.log(`✓ 建表：${COL}`);
   }
 
-  // 2) 兩張表（linktree 12-04 第一版建在最外層＝搬進資料夾；只在還沒歸資料夾時動 meta）
-  for (const c of cols) {
-    const cur = await api('GET', `/collections/${c.collection}`);
-    if (!cur.ok) {
-      must(await api('POST', '/collections', { collection: c.collection, schema: {}, meta: c.meta, fields: [ID, ...c.fields] }), `建表 ${c.collection}`);
-      console.log(`✓ 建表：${c.collection}`);
-    } else if (cur.json.data.meta?.group !== set.folder) {
-      must(await api('PATCH', `/collections/${c.collection}`, { meta: c.meta }), `搬 ${c.collection} 進資料夾`);
-      console.log(`✓ 搬進資料夾：${c.collection}`);
-    } else console.log(`↷ 表已存在：${c.collection}`);
-  }
+  if ((await api('GET', `/collections/${JUNCTION}`)).ok) { console.log(`↷ 表已存在：${JUNCTION}`); return; }
+  const fk = (field, type) => ({ field, type, schema: {}, meta: { hidden: true } });
+  must(await api('POST', '/collections', { collection: JUNCTION, schema: {}, meta: { hidden: true, icon: 'import_export' }, fields: [ID, fk('link_pages_id', 'integer'), fk('directus_users_id', 'uuid')] }), '建關聯表');
+  must(await api('POST', `/fields/${COL}`, { field: 'editors', type: 'alias', schema: null, meta: { interface: 'list-m2m', special: ['m2m'], width: 'full', sort: 7, translations: zh('可以編輯的人'),
+    note: '從後台帳號選，可以多位（帳號的角色要是「連結頁編輯」；管理員不用加，本來就能改）',
+    options: { enableCreate: false, template: '{{directus_users_id.first_name}} {{directus_users_id.last_name}} {{directus_users_id.email}}' },
+    display: 'related-values', display_options: { template: '{{directus_users_id.first_name}} {{directus_users_id.email}}' } } }), '加「可以編輯的人」');
+  must(await api('POST', '/relations', { collection: JUNCTION, field: 'link_pages_id', related_collection: COL, schema: { on_delete: 'CASCADE' },
+    meta: { one_field: 'editors', junction_field: 'directus_users_id', one_deselect_action: 'delete' } }), '建頁面關聯');
+  must(await api('POST', '/relations', { collection: JUNCTION, field: 'directus_users_id', related_collection: 'directus_users', schema: { on_delete: 'CASCADE' },
+    meta: { junction_field: 'link_pages_id' } }), '建帳號關聯');
+  console.log('✓ 加欄位：editors（→ 後台帳號）');
+}
 
-  // 3) 連結的分類欄（M2O → 分類；分類刪掉＝連結留著、變沒分類）
-  if ((await api('GET', `/fields/${set.links}/category`)).ok) console.log('↷ 欄位已存在：category');
-  else {
-    must(await api('POST', `/fields/${set.links}`, CATEGORY_FIELD), '加分類欄');
-    must(await api('POST', '/relations', { collection: set.links, field: 'category', related_collection: set.cats, schema: { on_delete: 'SET NULL' }, meta: {} }), '建分類關聯');
-    console.log('✓ 加欄位：category（→ 分類）');
-  }
-  // 3b) footer 社群圖示 → 檔案（同全站 footer_items：檔案刪掉＝欄位清空）
-  const fItems = footerOf(set).items;
-  if ((await api('GET', `/relations/${fItems}/iconFile`)).ok) console.log('↷ 關聯已存在：iconFile');
-  else {
-    must(await api('POST', '/relations', { collection: fItems, field: 'iconFile', related_collection: 'directus_files', schema: { on_delete: 'SET NULL' }, meta: {} }), '建圖示關聯');
-    console.log('✓ 建關聯：iconFile（→ 檔案）');
-  }
-
-  // 4) Public 讀取：照 ui_labels 現有的公開讀取權限抄（同 setup-coming-soon.cjs）
-  const names = cols.map(c => c.collection);
-  const perms = must(await api('GET', `/permissions?limit=-1&filter[action][_eq]=read&filter[collection][_in]=ui_labels,${names}`), '讀權限清單');
-  const publicReads = perms.filter(p => p.collection === 'ui_labels');
-  if (!publicReads.length) { console.error('✗ 找不到 ui_labels 的讀取權限可以照抄，請到後台手動開 Public 讀取'); process.exit(1); }
-  for (const ref of publicReads) for (const col of names) {
-    if (perms.some(p => p.collection === col && p.policy === ref.policy)) { console.log(`↷ Public 讀取已存在：${col}`); continue; }
-    must(await api('POST', '/permissions', { collection: col, action: 'read', fields: ['*'], permissions: {}, validation: {}, policy: ref.policy }), `開 ${col} 讀取`);
-    console.log(`✓ 開 Public 讀取：${col}`);
-  }
-
-  // 5) 編輯角色：policy（可進後台、非管理員）＋這套兩張表的增刪改讀，掛到同名角色上
-  const pol = must(await api('GET', `/policies?filter[name][_eq]=${encodeURIComponent(set.editor)}&fields=id`), '讀 policy');
-  let policyId = pol[0]?.id;
-  if (policyId) console.log(`↷ policy 已存在：${set.editor}`);
-  else {
-    policyId = must(await api('POST', '/policies', { name: set.editor, icon: 'link', app_access: true, admin_access: false, enforce_tfa: false,
-      description: `只能編輯「${set.name}」` }), '建 policy').id;
-    console.log(`✓ 建 policy：${set.editor}`);
-  }
-  const have = DRY && !pol[0] ? [] : must(await api('GET', `/permissions?limit=-1&filter[policy][_eq]=${policyId}&fields=collection,action`), '讀編輯權限');
-  for (const col of names) for (const action of ['create', 'read', 'update', 'delete']) {
-    if (have.some(p => p.collection === col && p.action === action)) { console.log(`↷ 編輯權限已存在：${col} ${action}`); continue; }
-    must(await api('POST', '/permissions', { collection: col, action, fields: ['*'], permissions: {}, validation: {}, policy: policyId }), `開 ${col} ${action}`);
-    console.log(`✓ 開編輯權限：${col} ${action}`);
-  }
-  const role = must(await api('GET', `/roles?filter[name][_eq]=${encodeURIComponent(set.editor)}&fields=id`), '讀角色');
-  if (role[0]) console.log(`↷ 角色已存在：${set.editor}`);
-  else {
-    must(await api('POST', '/roles', { name: set.editor, icon: 'link', description: `登入後只看得到「${set.name}」`, policies: [{ policy: policyId }] }), '建角色');
-    console.log(`✓ 建角色：${set.editor}（後台「使用者」新增帳號時選它）`);
-  }
-
-  // 6) footer 起始內容：還空著才抄全站 footer「dept」分頁（項目＋說明文字）；之後各自改、不再同步
-  const { settings: fSettings } = footerOf(set);
-  const curItems = DRY ? [] : must(await api('GET', `/items/${fItems}?limit=1&fields=id`), '讀 footer 項目');
-  if (curItems.length) console.log('↷ footer 項目已有內容：不抄');
-  else {
-    const dept = must(await api('GET', '/items/footer_tabs?sort=sort&limit=1&fields=id,note'), '讀全站 footer 分頁')[0];   // 排第一的分頁＝學系（代號欄位已不用，2026-12-16）
-    if (!dept) console.log('⚠ 全站 footer 找不到 dept 分頁：footer 項目留空');
-    else {
-      const keep = FOOTER_FIELDS.map(f => f.field).join(',');
-      const src = must(await api('GET', `/items/footer_items?filter[tab][_eq]=${dept.id}&sort=sort&limit=-1&fields=${keep}`), '讀全站 footer 項目');
-      if (src.length) must(await api('POST', `/items/${fItems}`, src), '抄 footer 項目');
-      console.log(`✓ 抄全站 footer dept 項目：${src.length} 項`);
-      const curNote = DRY ? null : must(await api('GET', `/items/${fSettings}?fields=note`), '讀辦公時間');
-      if (curNote?.note) console.log('↷ 辦公時間已有內容：不抄');
-      else { must(await api('PATCH', `/items/${fSettings}`, { note: dept.note || null }), '抄辦公時間'); console.log('✓ 抄辦公時間'); }
-    }
-  }
-
-  if (!DRY) {
-    const pub = await fetch(`${BASE}/items/${set.links}?fields=titleEn,url,category.nameEn`).then(r => r.json()).catch(e => ({ error: String(e) }));
-    console.log('未登入讀到的值：', JSON.stringify(pub.data || pub));
-    const pubF = await fetch(`${BASE}/items/${fItems}?fields=type,labelEn&limit=3`).then(r => r.json()).catch(e => ({ error: String(e) }));
-    console.log('未登入讀到的 footer：', JSON.stringify(pubF.data || pubF));
+async function setupPermissions() {
+  const reads = must(await api('GET', '/permissions?limit=-1&filter[action][_eq]=read&filter[collection][_eq]=ui_labels'), '讀權限清單');   // Public policy 照 ui_labels 的抄
+  const pol = must(await api('GET', `/policies?filter[name][_eq]=${encodeURIComponent(EDITOR)}&fields=id`), '讀 policy')[0];
+  if (!reads.length || !pol) { console.error('✗ 找不到 Public 或「連結頁編輯」的 policy'); process.exit(1); }
+  const want = [
+    ...reads.map(r => ({ policy: r.policy, action: 'read', fields: PUBLIC_FIELDS, permissions: { open: { _eq: true } } })),
+    { policy: pol.id, action: 'read', fields: [...PUBLIC_FIELDS, 'open'], permissions: MINE },
+    { policy: pol.id, action: 'update', fields: EDIT_FIELDS, permissions: MINE },
+  ];
+  const have = must(await api('GET', `/permissions?limit=-1&filter[collection][_eq]=${COL}`), '讀現有權限');
+  for (const p of want) {
+    if (have.some(h => h.policy === p.policy && h.action === p.action)) { console.log(`↷ 權限已存在：${p.action}`); continue; }
+    must(await api('POST', '/permissions', { collection: COL, validation: {}, ...p }), `開權限 ${p.action}`);
+    console.log(`✓ 開權限：${p.policy === pol.id ? EDITOR : 'Public'} ${p.action}`);
   }
 }
 
-async function main() {
+// 舊的兩套 → 一列一頁
+async function copyOld() {
+  const OLD = [
+    { prefix: 'linktree', slug: 'links', theme: 'mode', titleEn: 'Links', titleZh: '連結', sort: 1 },
+    { prefix: 'linktree_students', slug: 'hello', theme: 'dark', titleEn: 'Student Links', titleZh: '學生連結', sort: 2 },
+  ];
+  for (const { prefix, ...page } of OLD) {
+    const cur = DRY ? [] : must(await api('GET', `/items/${COL}?filter[slug][_eq]=${page.slug}&fields=id`), '讀連結頁');
+    if (cur.length) { console.log(`↷ 頁面已存在：/${page.slug}`); continue; }
+    if (!(await api('GET', `/collections/${prefix}`)).ok) { console.log(`↷ 舊表已不在：${prefix}`); continue; }
+    const get = async p => must(await api('GET', `/items/${prefix}${p}`), `讀 ${prefix}${p}`);
+    const [links, cats, items, settings] = [await get('?sort=sort&limit=-1'), await get('_categories?sort=sort&limit=-1'), await get('_footer?sort=sort&limit=-1&fields=*,iconFile.filename_disk'), await get('_footer_settings')];
+    const pick = l => ({ titleEn: l.titleEn, titleZh: l.titleZh, url: l.url });
+    const groups = cats.map(c => ({ nameEn: c.nameEn, nameZh: c.nameZh, links: links.filter(l => l.category === c.id).map(pick) }));
+    const loose = links.filter(l => !l.category).map(pick);
+    if (loose.length) groups.push({ nameEn: null, nameZh: null, links: loose });
+    const footer = items.map(i => ({ type: i.type, labelEn: i.labelEn, labelZh: i.labelZh, textEn: i.textEn, textZh: i.textZh, iconFile: i.iconFile?.filename_disk || null, url: i.url, itemKey: i.itemKey }));
+    must(await api('POST', `/items/${COL}`, { ...page, open: true, groups, footer, footerNote: settings?.note || null }), `抄 /${page.slug}`);
+    console.log(`✓ 抄 /${page.slug}：${groups.length} 個分類、${links.length} 個連結、${footer.length} 個頁尾項目`);
+  }
+}
+
+(async () => {
   console.log(DRY ? '── dry run：只讀取、不寫入 ──' : '── 寫入後台 ──');
-  const src = must(await api('GET', '/fields/footer_items'), '讀全站 footer_items 欄位');
-  FOOTER_FIELDS = src.filter(x => x.field !== 'id' && x.field !== 'tab').map(copyField);
-  for (const set of SETS) await setupSet(set);
-}
-
-main().catch(e => { console.error(e); process.exit(1); });
+  await setupSchema();
+  await setupPermissions();
+  await copyOld();
+  if (!DRY) console.log('未登入讀到的：', JSON.stringify(await fetch(`${BASE}/items/${COL}?fields=slug,theme,titleZh`).then(r => r.json())));
+})().catch(e => { console.error(e); process.exit(1); });

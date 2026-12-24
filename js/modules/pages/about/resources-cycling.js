@@ -168,7 +168,7 @@ function initResourceSwitchers(root) {
         onComplete: () => { slides[idx].style.zIndex = '0'; incoming.style.zIndex = '1'; gsap.set(slides[idx], { xPercent: 0, yPercent: 0 }); idx = next; },
       });
     }
-    const tick = () => { if (!hovering && settledOpen()) go((idx + 1) % slides.length); };
+    const tick = () => { if (!hovering && !SCCDHelpers.motionPaused && settledOpen()) go((idx + 1) % slides.length); };
     let timer = setInterval(tick, CYCLE_MS);
 
     // 點圖片＝手動切下一張（user 2026-10-26）；滑入中不收（go 的 onComplete 才推進 idx）。點完重算輪播計時，免得剛點完又自動換。

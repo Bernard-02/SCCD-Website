@@ -13,9 +13,12 @@ function drawPlaceholder(pg) {
   }
 
   // 更新旋轉角度（使用 baseSpeeds: [0.125, -0.125, 0.25] 對應 R, G, B）
-  placeholderRotations[0] += baseSpeeds[0]; // R: 0.125
-  placeholderRotations[1] += baseSpeeds[1]; // G: -0.125
-  placeholderRotations[2] += baseSpeeds[2]; // B: 0.25
+  // 全站暫停動畫（helpers.js setMotionPaused）：待機圖案停在當下角度；打字、按 ▶ 之後的轉動是使用者自己開的、不受影響
+  if (!SCCDHelpers.motionPaused) {
+    placeholderRotations[0] += baseSpeeds[0]; // R: 0.125
+    placeholderRotations[1] += baseSpeeds[1]; // G: -0.125
+    placeholderRotations[2] += baseSpeeds[2]; // B: 0.25
+  }
 
   // Fade in/out 動畫（fade out: 0.3s，fade in: 0.5s）
   let fadeSpeed = (targetPlaceholderAlpha === 0) ? 0.3 : 0.15; // fade out 快，fade in 慢
@@ -241,14 +244,8 @@ function drawLogo(pg, alphaMultiplier = 255) {
         pg.stroke(0, 0, 0, letterAlpha); // 預設黑色
       }
 
-      // 手機版 Wireframe + Custom 狀態：使用較細的描邊（視覺矯正）
-      let strokeWeightValue = 5; // 預設 stroke weight
-      if (isMobileMode && mobileElements && mobileElements.customAngleControls &&
-          !mobileElements.customAngleControls.hasClass('hidden')) {
-        strokeWeightValue = 4; // Custom 打開時使用較細的描邊
-      }
-
-      pg.strokeWeight(strokeWeightValue * (isMobileMode ? 1 : deskScale));   // 桌面縮放時線框粗細同比
+      // 線框粗細跟字級同比（基準：字級 367.5 → 5）：桌面縮放、手機開面板 logo 變小、存圖，看起來都一樣粗（user 2026-12-23）
+      pg.strokeWeight(5 * currentTextSize / 367.5);
       pg.text(letter, 0, -offsetY);
 
       // 第二次：繪製填充顏色（來自色彩選擇器）；Ctrl+Save 下載無填色版時跳過

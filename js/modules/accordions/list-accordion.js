@@ -186,7 +186,7 @@ function initListYearToggle() {
             height: shownH,
             duration: dur,
             ease: EASE.enter,
-            onComplete: () => { itemsContainer.style.height = 'auto'; }
+            onComplete: () => { itemsContainer.style.height = 'auto'; clearExpandShift(itemsContainer); }
           });
           // open → chevron 朝下（270；base icon 朝左，90=上/180=右/270=下）。user 2026-06-21
           if (chevron) gsap.to(chevron, { rotation: 270, duration: DUR.fast });
@@ -291,11 +291,24 @@ let _accordionBusyUntil = 0;
 // 展開（height 0 → auto）的時長＝全站進場規則（motion.js durFor；user 2026-12-12，原固定 DUR.medium）：內容越高越久、只算看得到的範圍。
 // 比可視範圍高的內容只用動畫長到可視高（shownH）、收尾由 caller 直接接 auto：超出的部分在框外看不到，陪它跑＝畫面早就滿了、
 // 鎖卻還沒解（legal 手機長規章照全高算要 4s 多）。全高＝暫設 auto 量：收合的容器 overflow:clip 不是捲動框、scrollHeight 恆等於自己的 0 高
+// 內容貼底對齊（justify-content: flex-end）→ 只長到 shownH 時被裁掉的會是「最上面」、收尾才整塊往下跳（user 2026-12-23）
+// → 最後一塊暫掛負 margin-bottom 把多出的高推到框底外＝動畫露出的是最上面一屏；展開完 caller 叫 clearExpandShift 清掉
+function clearExpandShift(el) {
+  if (el._expandShifted) el._expandShifted.style.marginBottom = '';   // 記住當初掛的那塊：年份組會續建列，lastElementChild 可能已換人
+  el._expandShifted = null;
+}
 function measureExpand(el, scroller) {
+  clearExpandShift(el);   // 上次展開被打斷的殘留
+  const viewH = scroller ? scroller.clientHeight : window.innerHeight;
   gsap.set(el, { height: 'auto' });
   const fullH = el.offsetHeight;
   gsap.set(el, { height: 0 });
-  const shownH = Math.min(fullH, scroller ? scroller.clientHeight : window.innerHeight);
+  const shownH = Math.min(fullH, viewH);
+  const last = /** @type {HTMLElement | null} */ (el.lastElementChild);
+  if (last && fullH > shownH) {
+    last.style.marginBottom = `${parseFloat(getComputedStyle(last).marginBottom) - (fullH - shownH)}px`;
+    el._expandShifted = last;
+  }
   return { shownH, dur: durFor(shownH) };
 }
 function markAccordionBusy(ms) { const t = performance.now() + ms; if (t > _accordionBusyUntil) _accordionBusyUntil = t; }
@@ -964,6 +977,7 @@ function initListHeaderAccordion() {
               height: shownH, duration: dur, ease: EASE.enter,
               onComplete: () => {
                 content.style.height = 'auto';
+                clearExpandShift(content);
                 setContentOverflow(content, 'visible');
                 // 開啟序列（含下方收齊補捲）整段跑完才發 list:opened：deep-link 導航等它解除操作鎖（deeplink-lock.js）
                 const opened = () => self.dispatchEvent(new Event('list:opened'));

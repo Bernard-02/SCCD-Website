@@ -286,7 +286,8 @@ export function bindNavOverflow(host, list = /** @type {HTMLElement|null} */ (ho
     const natural = last.offsetTop + last.offsetHeight - kids[0].offsetTop;
     const cs = getComputedStyle(host), ls = getComputedStyle(list);
     const avail = host.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    const over = natural > avail + 1;
+    // 手機排版的 nav 是橫向列（fixed 底 bar＝host 高 0、恆判溢出）→ 一定要擋：下面的 scrollTop 會打斷 active 置中的水平平滑捲動
+    const over = SCCDHelpers.isDesktopLayout() && natural > avail + 1;
     host.classList.toggle('nav-overflowing', over);
     if (!over) { lastActive = null; return; }
     // ③ 右側裁切界補到 host 右緣（兩者都取 content 寬＝溢出態的 padding 不影響結果）

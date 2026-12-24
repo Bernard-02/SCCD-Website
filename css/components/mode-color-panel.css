@@ -33,15 +33,23 @@ body.footer-card-open #mode-color-panel { z-index: 9996; }
 }
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
   .mcp-cap-mask { --mcp-h: 48px; bottom: var(--desk-bottom-anchor); }
-  /* 右下角讓給 footer 鈕（footer.css .footer-btn-mask，user 2026-11-04 對調）：鉛筆排在它左邊、間距 md 24（＝header mode↔menu）；
-     capsule 從這裡往左長、不推 footer 鈕。沒 footer 的頁（router 掛 body.no-footer）回角落。掛 body＝--mcp-footprint-x 也吃得到 */
-  body:not(.no-footer) { --mcp-right: calc(var(--container-padding) + 48px + var(--spacing-md)); }
+  /* 鉛筆排在右下角那顆鈕的左邊、底對齊、間距 md 24（＝header mode↔menu；user 2026-11-04 定、12-23「PC 這點不用動」）；capsule 從這裡往左長。
+     角落那顆＝footer 鈕（footer.css .footer-btn-mask），沒 footer 的頁（body.no-footer）＝無障礙膠囊（檔尾；12-23 起角落一定有東西，
+     原本沒 footer 的頁鉛筆回角落）＝一樣寬 48 → 不分頁都往左挪一格。掛 body＝--mcp-footprint-x 也吃得到 */
+  body { --mcp-right: calc(var(--container-padding) + 48px + var(--spacing-md)); }
 }
-/* 手機／iPad／矮橫向：右下讓給 footer 鈕（44，footer.css 手機段）、鉛筆疊在它正上方（user 2026-11-04「移到 footer btn 上方」）、
-   間距 sm＝同 header mode↔menu 鈕（header.html gap-sm；user 同日「鉛筆到 footer 鈕的 gap 跟 mode 到 menu 一致」）；
-   capsule 照樣往左長。這高度落在第二層 tab 列 → 那幾列 mode3 也讓（portrait.css／landscape.css 檔尾；首頁 news 一律讓到 header mode 鈕右緣、點開的 ↗ 可蓋過鉛筆） */
+/* 手機／iPad／矮橫向：右下那一欄由下往上＝footer 鈕（44，footer.css 手機段）→ 無障礙膠囊（檔尾）→ 鉛筆，間距都是 sm
+   （＝header mode↔menu 鈕，header.html gap-sm）。user 2026-11-04「鉛筆移到 footer btn 上方」、12-23「膠囊在鉛筆下方」；
+   沒 footer 的頁膠囊落到角落、鉛筆跟著降（--a11y-bottom）。這一欄落在第二層 tab 列的高度 → 那幾列尾端讓出鈕位
+   （portrait.css／landscape.css 檔尾；首頁 news 一律讓到 header mode 鈕右緣、點開的 ↗ 可蓋過這一欄） */
 @media not all and (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
-  body:not(.no-footer) .mcp-cap-mask { bottom: calc(var(--mobile-bottom-anchor) + 44px + var(--spacing-sm)); }
+  .mcp-cap-mask {
+    --mcp-bottom: calc(var(--a11y-bottom) + var(--a11y-len) + var(--spacing-sm));
+    bottom: var(--mcp-bottom);
+    /* 往上開的上限＝header menu 鈕底（離頂＝貼底界線、鈕 44）再讓一個 sm（＝鉛筆↔footer 鈕；user 2026-12-23：橫向手機展開會頂過 menu 鈕）。
+       放不下就縮色條（57＝頂留白 20＋色條→play 17＋play 20）；直向／iPad 高度夠＝照舊 160。svh＝工具列開著也不超過 */
+    --mcp-bar: min(160px, 100svh - var(--mcp-bottom) - (var(--mobile-bottom-anchor, 32px) + 44px + var(--spacing-sm)) - var(--mcp-h) - 57px);
+  }
 }
 .mcp-cap {
   position: relative;
@@ -147,7 +155,10 @@ body.footer-card-open #mode-color-panel { z-index: 9996; }
 }
 /* icon＝盒 −28（48/20、44/16）：跟鉛筆／chevron 一起縮。原本固定 20＝手機上只有它沒縮、線條比 chevron 粗一截（user 2026-11-16）。
    格維持 20、icon 置中（間距推導見 .mcp-cap-row） */
-.mcp-cap-play { --mcp-icon: calc(var(--mcp-h) - 28px); width: 20px; margin-left: 17px; font-size: var(--mcp-icon); }
+.mcp-cap-play { --mcp-icon: calc(var(--mcp-h) - 28px); width: 20px; margin-left: 17px; font-size: var(--mcp-icon); transition: opacity var(--dur-fast) var(--ease-standard); }
+/* 全站暫停動畫中（無障礙膠囊）：變色本來就停著＝這顆顯示 ▶ 而且不能按（mode-color-panel.js syncPlay；user 2026-12-23）。
+   樣子同 World 翻頁鈕的 disabled（atlas.css） */
+.mcp-cap-play:disabled { opacity: 0.35; cursor: var(--cursor-not-allowed); }
 /* ❚❚（pause.svg：160 方框、兩條 stroke 28 在 x 26–118）換圖遮罩裁到圖案自己的寬、不沿用方框（user 2026-10-26，
    同 /create ❚❚）；class 在換圖藏好時才換 → 遮罩跟著換 */
 .mcp-cap-play [data-icon-clip-wrap]:has(.icon-pause) { clip-path: inset(0 26.25% 0 16.25%); }
@@ -183,19 +194,20 @@ body.footer-card-open #mode-color-panel { z-index: 9996; }
 /* 手機／iPad／矮橫向：點開往上長（user 2026-11-04；鉛筆疊在 footer 鈕上方、左邊是 nav／tab 列）——capsule 高 --mcp-h→217+--mcp-h
    （mode-color-panel.js capDim／capLen），row 直排靠底：色條在上、play、chevron 格＝收起時的圓鈕在底；色條直立、hue 由上往下（barHue 同座標）。
    間距：頂 20、色條→play 17（pause 墨跡上下滿版）、play→chevron 墨跡 ~17、chevron→底 ~16；朝下 chevron 墨跡本來就置中＝不用橫排那個左移。
-   body.mcp-left＝這頁照桌面往左開（World 頁橫向手機：可視高只有三百多、往上長會頂到 menu 鈕；atlas.js 掛，mode-color-panel.js isHoriz 同判） */
+   body.mcp-left＝照桌面往左開＝橫向手機（可視高只有三百多，鉛筆底下又疊著膠囊與 footer 鈕、往上長放不下色條；
+   mode-color-panel.js 掛、isHoriz 同判。12-23 前只有 World 頁，atlas.js 掛） */
 @media not all and (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
   body:not(.mcp-left) .mcp-cap-row {
     top: auto;
     bottom: 0;
     width: var(--mcp-h);
-    height: calc(217px + var(--mcp-h));
+    height: calc(var(--mcp-bar) + 57px + var(--mcp-h));   /* 色條 160 時＝217 + --mcp-h；mode-color-panel.js capLen 量這個 */
     flex-direction: column;
     padding-left: 0;
     padding-top: 20px;
   }
-  body:not(.mcp-left) .mcp-bar-mask { width: 20px; }   /* flex-basis 160＝直排時的高 */
-  body:not(.mcp-left) .mcp-bar { width: 20px; height: 160px; }
+  body:not(.mcp-left) .mcp-bar-mask { width: 20px; flex-basis: var(--mcp-bar); }   /* flex-basis＝直排時的高 */
+  body:not(.mcp-left) .mcp-bar { width: 20px; height: var(--mcp-bar); }
   body:not(.mcp-left) .mcp-bar-track { background: linear-gradient(to bottom, #f33, #ff3, #3f3, #3ff, #33f, #f3f, #f33); }
   body:not(.mcp-left) .mcp-bar-ind {
     top: auto;
@@ -211,3 +223,93 @@ body.footer-card-open #mode-color-panel { z-index: 9996; }
   body:not(.mcp-left) .mcp-cap-toggle .icon-chevron-right { margin-right: 0; }
   body:not(.mcp-left) .mcp-cap-toggle .icon-chevron-right::before { transform: rotate(-90deg); }   /* 朝下＝往下收回 */
 }
+
+/* ── 無障礙膠囊（js/modules/ui/motion-pause.js；user 2026-12-23）──
+   上＝無障礙圖示（標示這顆是什麼）、下＝❚❚／▶；整顆是一個鈕＝暫停／播放全站會自己動的東西（無障礙標章 2.2.2：暫停鍵要一直留在畫面上）。
+   位置＝右下角 footer 鈕正上方；沒 footer 的頁（body.no-footer）落到角落。間距＝header mode↔menu 鈕（真桌面 md、其餘 sm）。
+   mode3 鉛筆：真桌面在 footer 鈕左邊（不動）、其餘版型疊在膠囊上面（上方 .mcp-cap-mask）。
+   遮罩＝膠囊本身形狀：進退場在遮罩裡四向 clip-reveal、hover 抽角轉遮罩（同 footer 鈕）。顏色同 footer 鈕（hover 三原色、mode3 黑白互換）。
+   z 同鉛筆：lightbox／色卡 overlay／手機 slide-in（9999）開著留在原位被蓋過去；footer、menu 開著時自己滑出（motion-pause.js capShouldHide）。
+   尺寸：寬＝鈕（真桌面 48／其餘 44，同 header 鈕）、高＝寬 ×1.75（84／77）＝上下各一格、中間疊 1/4 格。兩個圖示同 header menu 鈕的 icon
+   （32／28）：❚❚＝menu 三條線拿掉一條轉直＝同粗細；圓環直徑＝❚❚ 的高（都是圖框的 80%）→ 頂到圓環、圓環到 ❚❚、❚❚ 到底三段差不多
+   （user 2026-12-23「高度依情況調整」）。▶ 是實心的、同高會顯大＝小一階（24／20）。
+   連結頁不放（390 框的 linktree、沒有會自己動的東西）＝留 header 裡鍵盤聚焦才滑出的那顆（typography.css .motion-toggle） */
+body {
+  --a11y-w: 44px;
+  --a11y-len: calc(var(--a11y-w) * 1.75);
+  --a11y-icon: var(--icon-px-28);
+  --a11y-icon-play: var(--icon-px-20);
+  --a11y-bottom: calc(var(--mobile-bottom-anchor, 32px) + 44px + var(--spacing-sm));
+}
+body.no-footer { --a11y-bottom: var(--mobile-bottom-anchor, 32px); }
+@media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
+  body {
+    --a11y-w: 48px;
+    --a11y-icon: var(--icon-px-32);
+    --a11y-icon-play: var(--icon-px-24);
+    --a11y-bottom: calc(var(--desk-bottom-anchor) + 48px + var(--spacing-md));
+  }
+  body.no-footer { --a11y-bottom: var(--desk-bottom-anchor); }
+}
+.a11y-cap-mask {
+  position: fixed;
+  right: var(--container-padding);
+  bottom: var(--a11y-bottom);
+  width: var(--a11y-w);
+  height: var(--a11y-len);
+  border-radius: calc(var(--a11y-w) / 2);
+  overflow: hidden;
+  z-index: 9998;
+}
+body.page-links .a11y-cap-mask { display: none; }
+/* /create 直向手機：畫面底整排是控制盒（右下角＝下載鈕）→ 改放 header 鈕欄、menu 鈕正下方（間距同 sm；這頁 header 只有 logo 與 menu 鈕）。
+   iPad 直拿控制盒置中、角落是空的＝照舊。:has 從 body 一層一層 > 下去（子孫引數會讓每次 DOM 插入掃整份文件，見 CLAUDE.md） */
+@media (max-width: 767px) and (orientation: portrait) {
+  body:has(> main > #create-app) .a11y-cap-mask {
+    bottom: auto;
+    top: calc(var(--mobile-bottom-anchor, 32px) + 44px + var(--spacing-sm));
+  }
+}
+.a11y-cap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: var(--theme-fg);
+  color: var(--theme-fg-inverse);
+  cursor: var(--cursor-pointer);
+}
+.a11y-cap > span {
+  flex: 0 0 var(--a11y-w);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.a11y-cap-mark,
+.a11y-cap-play { font-size: var(--a11y-icon); }
+.a11y-cap-play { margin-top: calc(var(--a11y-w) * -0.25); }
+.a11y-cap-play .icon-play { font-size: var(--a11y-icon-play); }
+/* 按下去＝同 hover 那色（觸控沒有 hover，按下要有反應） */
+.a11y-cap:active {
+  background: var(--a11y-accent, var(--color-pink));
+  color: var(--color-black);
+}
+body.mode-color .a11y-cap:active {
+  background: var(--theme-fg-inverse);
+  color: var(--theme-fg);
+}
+@media (hover: hover) {
+  .a11y-cap:hover {
+    background: var(--a11y-accent, var(--color-pink));
+    color: var(--color-black);
+  }
+  body.mode-color .a11y-cap:hover {
+    background: var(--theme-fg-inverse);
+    color: var(--theme-fg);
+  }
+}
+/* ❚❚ 換圖的遮罩裁到圖案自己的墨跡（同上面 .mcp-cap-play；pause_bars.svg：x 46–114、y 16–144 /160） */
+.a11y-cap-play [data-icon-clip-wrap]:has(.icon-pause-bars) { clip-path: inset(10% 28.75%); }

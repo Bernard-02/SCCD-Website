@@ -896,7 +896,7 @@
     display: flex;   /* 蓋桌面 display:contents，回到 support→YT→IG→FB 一橫排 */
     gap: var(--spacing-lg);
   }
-  /* 欄3：links 從頂、copyright 獨立貼底：privacy 跨滿全部 rows、內層 flex 撐滿，copyright margin-top:auto 推到底。
+  /* 欄3：links 從頂、privacy 跨滿全部 rows、標章＋copyright 橫向手機貼底（7b）、iPad 接在 legal 下（7c）。
      ⚠️ 釘位要下在可能是 reveal wrapper 那層（grid item 是 wrapper，對 privacy 本體設 grid-row 無效）。 */
   body .footer-right > :is(.footer-privacy, :has(> .footer-privacy)) {
     grid-column: 2;
@@ -914,13 +914,6 @@
   }
   body .footer-privacy > div {
     flex: 1;
-  }
-  body .footer-privacy .footer-copyright {
-    margin-top: auto;
-  }
-  /* 無障礙標章 placeholder：手機＋桌面已放灰色色塊（footer.css base），矮橫向／iPad 一屏預算緊、先藏；要開拿掉這條。 */
-  body .footer-a11y-badge {
-    display: none;
   }
   /* 桌面 accent 卡黑字是配 JS 設的亮底色；手機路徑 JS 不設 bg → 黑底上黑字看不到 → 還原白字、拔 padding */
   body .footer-random :is(.footer-fax, .footer-tel, .footer-office, .footer-email, .footer-unit) {
@@ -996,7 +989,11 @@
     body .footer-legal-en {
       margin-bottom: var(--space-en-zh-xs);   /* 蓋 mb-en-zh-s（s 級） */
     }
-    /* copyright 貼底（上方 gate 段 margin-top:auto）、底邊在 footer 鈕上方 sm（同鉛筆疊 footer 鈕）：
+    /* 標章＋copyright 一起貼底（同桌面：auto 推標章，已包／未包進場遮罩兩態都要） */
+    body .footer-privacy > div > :is(.footer-a11y-badge, .clip-reveal-wrapper:has(> .footer-a11y-badge)) {
+      margin-top: auto;
+    }
+    /* 欄底邊在 footer 鈕上方 sm（同鉛筆疊 footer 鈕）：
        欄底＝inner 底 padding（container-padding）、鈕頂＝貼底界線＋44 */
     body .footer-privacy {
       padding-bottom: calc(var(--mobile-bottom-anchor) + 44px + var(--spacing-sm) - var(--container-padding));
@@ -1027,7 +1024,6 @@
       height: auto;
       padding-top: 0;
     }
-    body .footer-privacy .footer-copyright { margin-top: var(--spacing-sm); }   /* 同直向：接在 legal 下，不再推到欄底 */
   }
 
   /* 5j) degree-show-detail 內文：2026-11-11 起整個 gate 同直向手機新版面（variables.css DSD 手機段；舊的「清單＋每個活動一段＋色塊上下屆卡」
@@ -1669,10 +1665,11 @@
     min-height: 0;              /* 蓋 base 440 */
     /* 圖格右緣拉到 menu 鈕右緣（user 2026-11-12；同 Works playlist）：圖格這段高在 header 鈕下、footer 鈕上＝鈕欄是空的。
        594×368 圖格只有 230 寬、前面那張封頂在 76%＝174×98、下面空一半 → 290 寬、圖 220。文字卡寬不變（負 margin 只長圖格）；
-       mode3 鉛筆在 footer 鈕正上方、直圖會壓到 → 照舊讓出鈕欄 */
+       ⚠️ 2026-12-23 起鈕欄這段不空了：footer 鈕上方是無障礙膠囊（三個 mode 都在，mode-color-panel.css）、mode3 再疊鉛筆＝直圖會壓到
+       → 不分 mode 都讓出鈕欄（原本只有 mode3 讓）；下面那條把負 margin 歸零 */
     margin-right: calc(-1 * var(--lp-btn-col));
   }
-  body.mode-color #class-info-area .class-info-panel .division-images { margin-right: 0; }
+  body #class-info-area .class-info-panel .division-images { margin-right: 0; }
   /* 蓋 <768 段的單圖置中 top:50%!important 與 170／200 寬上限：回桌面上限，實際寬由 JS 依格高 cap */
   #class-info-area .class-info-panel .class-img { top: 0 !important; max-width: 336px; }
   #class-info-area .class-info-panel .class-img.class-img--landscape { max-width: 520px; }
@@ -1689,10 +1686,10 @@
 
   /* Works：文字左、影片＋playlist 右，playlist 直排在影片右邊（user 2026-11-06）；影片高 cap 在格高。
      右緣拉到 menu 鈕右緣（鈕欄在這屏中段是空的；user 2026-11-11「playlist 可以拉到 menu 那裡」）、文字與影片都靠頂（同 Programs）；
-     mode3 鉛筆在 footer 鈕正上方、會壓到 playlist 尾端 → mode3 照舊讓出鈕欄 */
+     ⚠️ 2026-12-23 起 footer 鈕上方有無障礙膠囊（三個 mode 都在）、會壓到 playlist 尾端 → 不分 mode 都讓出鈕欄（原本只有 mode3 讓） */
   #about-content-wrapper #works { padding-top: var(--about-lp-top); }
   body #class-works-panels { padding: 0 var(--container-padding); }
-  body.mode-color #class-works-panels { padding-right: var(--about-lp-r); }
+  body:not(.page-links) #class-works-panels { padding-right: var(--about-lp-r); }
   #class-works-panels .class-works-panel .grid-20 {
     display: flex;
     gap: var(--spacing-sm);     /* 文字 box↔影片（user 11-06 二修「gap 少一點」） */
@@ -1862,17 +1859,17 @@
 }
 
 /* iPad 底 bar 讓右下角鈕：同 portrait.css「右下角鈕讓位」段（列滿寬、鈕蓋在上面，尾端 padding 加長＝捲到底離鈕 sm；
-   第二層列只有 mode3＋footer 才加）；兩邊改一邊要同步。橫向手機（高 ≤500）nav 在 header 帶、沒有底 bar＝不用讓 */
+   第二層列有 footer 的頁才加）；兩邊改一邊要同步。橫向手機（高 ≤500）nav 在 header 帶、沒有底 bar＝不用讓 */
 @media (orientation: portrait) and (min-width: 768px) {
-  body:is(:not(.no-footer), .mode-color) { --br-btns: calc(44px + var(--spacing-sm)); }
-  body:is(:not(.no-footer), .mode-color) #page-content :is(.nav-bottom-bar:not(.courses-mobile-grade-bar), #mobile-anchor-strip),
-  body:is(:not(.no-footer), .mode-color) #courses-content-section .courses-program-bar,
-  body.mode-color:not(.no-footer) #page-content :is(.courses-mobile-grade-bar, #exhibitions-type-filter, #visits-type-filter, #mobile-division-nav, .dsd-event-tabs-scroller) {
+  body:not(.page-links) { --br-btns: calc(44px + var(--spacing-sm)); }
+  body:not(.page-links) #page-content :is(.nav-bottom-bar:not(.courses-mobile-grade-bar), #mobile-anchor-strip),
+  body:not(.page-links) #courses-content-section .courses-program-bar,
+  body:not(.no-footer):not(.page-links) #page-content :is(.courses-mobile-grade-bar, #exhibitions-type-filter, #visits-type-filter, #mobile-division-nav, .dsd-event-tabs-scroller) {
     padding-right: calc(var(--container-padding) + var(--br-btns));
   }
-  body.mode-color .library-mobile-tabs { padding-right: calc(var(--container-padding) + var(--br-btns)) !important; }
+  body:not(.page-links) .library-mobile-tabs { padding-right: calc(var(--container-padding) + var(--br-btns)) !important; }
   /* about strip 在 iPad 沒有直向那套負 margin 出血（右緣停在 container 內）→ 右邊補出血，尾端 padding 才跟其他 bar 同一把尺 */
-  body:is(:not(.no-footer), .mode-color) #mobile-anchor-strip { margin-right: calc(-1 * var(--container-padding)); }
+  body:not(.page-links) #mobile-anchor-strip { margin-right: calc(-1 * var(--container-padding)); }
 }
 
 /* iPad 直拿 admission camp 年份（11-11）：gate 5e 把年份 absolute 投影進左 gutter（不會釘）。搜尋列改 static 後 updateStickyTop

@@ -35,13 +35,21 @@ export function logoSource(file) {
 
 const visible = new WeakMap();      // container → 最近一次判定（還沒判過＝undefined，先照常跑）
 const pausedHere = new WeakSet();
+const watched = new WeakSet();     // 經過 runLottieWhenVisible 的（＝會循環的 logo；首頁 intro 不在裡面）
 let io = null;
+// 全站暫停動畫（helpers.js setMotionPaused）：logo 停在當下那格；放開＝只放畫面上看得到的那幾支
+window.addEventListener('motion:paused', () => {
+  if (typeof lottie === 'undefined') return;   // 404 等沒載 lottie 的頁
+  lottie.getRegisteredAnimations().forEach((/** @type {any} */ a) => {
+    if (watched.has(a)) setRunning(a, !SCCDHelpers.motionPaused && visible.get(a.wrapper) !== false);
+  });
+});
 // ?perf=nologo（實機效能診斷，helpers.js）：logo 停在第 0 格不轉，回到畫面也不放它跑
 const noLogo = SCCDHelpers.perf.has('nologo');
 
 function setRunning(anim, on) {
   if (on) {
-    if (noLogo || !pausedHere.delete(anim)) return;
+    if (noLogo || SCCDHelpers.motionPaused || !pausedHere.delete(anim)) return;
     anim.autoplay = true;
     anim.play();
   } else {
@@ -63,7 +71,8 @@ export function runLottieWhenVisible(anim) {
       .forEach((/** @type {any} */ a) => setRunning(a, e.isIntersecting));
   }));
   io.observe(el);   // 同一容器重載新 anim 時再 observe＝no-op，所以下面要自己補判
-  const sync = () => { if (visible.get(el) === false) setRunning(anim, false); };
+  watched.add(anim);
+  const sync = () => { if (visible.get(el) === false || SCCDHelpers.motionPaused) setRunning(anim, false); };
   sync();
   anim.addEventListener('DOMLoaded', sync);
   if (noLogo) {

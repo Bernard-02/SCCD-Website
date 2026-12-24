@@ -224,6 +224,10 @@
     .hero-mobile-rand .hero-mobile-text > :last-child {
       margin-right: var(--br-btns, 0px);
     }
+    /* mode3：鈕欄再往上還有鉛筆（疊在無障礙膠囊上面，mode-color-panel.css；2026-12-23）＝倒數第二張（英文說明）的高度 → 它也水平讓 */
+    body.mode-color .hero-mobile-rand .hero-mobile-text > :nth-last-child(2) {
+      margin-right: var(--br-btns, 0px);
+    }
     /* 圖（user 2026-10-29；取代 10-27 的「四邊 padding 內最大」）：一屏置中、2–5°（--hero-bg-rot）。
        高＝一屏扣上下 container padding（max height）；寬＝左右 padding 內（100vw − 2 pad）～螢幕 111% 之間隨機（--hero-bg-w 0–1）＝
        不一定每次超出左右，超出的由 section overflow-x-clip 裁。上下不裁＝旋轉後的斜邊露在上下 padding 裡

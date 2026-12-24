@@ -117,7 +117,7 @@
   --space-en-zh-s:    0.125rem;  /* text-s 2px：nav chip／curriculum s-卡（含 Freshman/必選修）／faculty 副標／atlas 職業 chip 等 */
   --space-en-zh-md:   0.1875rem; /* text-md 3px：about 組別鈕／DSD 子展覽 tab、連結頁分類標籤／卡片（user 2026-12-12；原本沒 md token、組別鈕借 s） */
   --space-en-zh-lg:   0.25rem;   /* text-lg 4px：faculty/alumni 卡片人名 h5／about BFA/MDES 切換 */
-  --space-en-zh-xl:   0.5rem;    /* text-xl 8px：faculty/curriculum slide-in 名字/標題＋legal xl 標題（policy group/regulations/donate 條款標題） */
+  --space-en-zh-xl:   0.3rem;    /* text-xl 4.8px（user 2026-12-23，原 8→6.4；手機同值）：只有 faculty 詳情名字、curriculum 詳情課名 */
   --space-en-zh-body: 1.5rem;    /* 雙語「段落」prose 間距（獨立軸、非緊湊標籤）：about/admission，Tailwind mb-en-zh-body */
   --zh-vert-tracking: 0.05em;    /* 直排中文字距（11-04 加大到 0.1、11-05 嫌寬收回 0.05）：about resources 直式標籤＋library 色塊直排字條共用 */
 
@@ -272,8 +272,6 @@
     --font-size-s: 0.875rem;    /* 14px (桌面 16px)；⚠️ text-s 的 <input> 另保 16px 免 iOS focus 整頁縮放（見下方 input.text-s） */
     --font-size-xs: 0.8rem;     /* 12.8px */
     --icon-hero: 2rem;          /* 32px (桌面 50px) */
-    /* xl 英中距跟字級等比（24/32 × 8＝6；user 10-27「對齊 pc」：原 8 在 24px 字上比例 1.6 倍鬆）；s/lg 差 <1px 不改 */
-    --space-en-zh-xl: 0.375rem;  /* 6px (桌面 8px) */
 
     /* 間距調整 */
     --spacing-xl: 2rem;        /* 32px (桌面版 48px) */

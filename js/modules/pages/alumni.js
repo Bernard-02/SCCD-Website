@@ -304,6 +304,7 @@ async function showGatheringCity(cityId) {
     showShareBtn:     false,
     showPoster:       false,
     showAlumniIcon:   false,
+    showImageIcon:    false,
   });
   initListAccordion();
   bindMeetingMinutesPdf();
@@ -354,6 +355,7 @@ async function renderOrganization(terms) {
     hideYearHeader:  true,
     showShareBtn:    false,
     showAlumniIcon:  false,
+    showImageIcon:   false,
   });
   initListAccordion();
 
@@ -455,6 +457,7 @@ export async function initAlumni() {
     titleLevel: 3,   // 在「Activities 活動」section h2 之下 → h3
     showYearToggle: false,
     showAlumniIcon: false,
+    showImageIcon: false,
     showShareBtn: false,
   });
 

@@ -1,6 +1,12 @@
 <header class="fixed top-0 left-0 right-0 z-50">
   <!-- 無障礙 Phase 1：鍵盤 Tab 第一站，跳過導航直達主內容（#page-content 跨 SPA 換頁恆在） -->
   <a href="#page-content" class="skip-link">跳到主要內容 Skip to content</a>
+  <!-- 快捷鍵定位點（導盲磚）Alt+U＝上方功能區塊；C／Z 兩顆由 router.js ensureGuideBricks 掛。title 跟 js/config/access-keys.js 同一句（改字兩邊一起改）；
+       後面那顆＝網站導覽捷徑（導覽頁的連結平常收在 footer 卡裡，鍵盤使用者一進站就找得到）。兩顆平常藏著、聚焦才滑出（同 skip link） -->
+  <a href="#U" id="U" accesskey="U" class="guide-brick" title="上方功能區塊，包括回首頁、網站導覽、調整顏色對比、暫停動畫、主選單">:::</a>
+  <a href="sitemap.html" class="guide-brick">網站導覽 Site Map</a>
+  <!-- 全站暫停／播放動畫（無障礙標章 2.2.2；motion-pause.js 綁、字跟著狀態換）：進頁面最前面幾個焦點之一＝在所有會動的內容之前 -->
+  <button type="button" class="guide-brick motion-toggle">暫停動畫 Pause animations</button>
   <div class="site-container">
     <!-- 桌面版：整排 flex，items-start＝mode/menu 鈕頂＝--header-btn-top（variables.css，由 --header-logo-top 推：鈕置中於縮小態 logo 中線）；
          logo 用負 margin 拉回 logo 頂（navigation.css）。h-24 固定 96：logo 與鈕 in-flow 但可溢出列底，不撐高 header（--header-height 全站版面在用） -->
@@ -18,12 +24,12 @@
            兩顆底色＝theme-fg 反色（mode1 黑底 / mode2 白底，buttons.css）；漢堡共用 .mobile-menu-btn → mobile-menu.js 一起綁。
            兩顆間距 ml-md 24＝library 灰卡 next 鈕 → mode → 漢堡三顆等距（library-card.js deskRight()，user 2026-09-27） -->
       <div id="mode-btn" data-bar="mode" class="flex-shrink-0 flex items-center justify-center rounded-full">
-        <button class="theme-toggle-btn" aria-label="Toggle theme mode">
+        <button class="theme-toggle-btn" aria-label="調整顏色對比">
           <span class="icon icon-mode-1" data-header-mode-icon></span>
         </button>
       </div>
       <div id="menu-btn" data-bar="menu" class="flex-shrink-0 flex items-center justify-center ml-md">
-        <button class="mobile-menu-btn w-full h-full flex items-center justify-center" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-nav-panel">
+        <button class="mobile-menu-btn w-full h-full flex items-center justify-center" aria-label="漢堡選單" aria-expanded="false" aria-controls="mobile-nav-panel">
           <span class="icon icon-menu" data-menu-swap-icon></span>
         </button>
       </div>
@@ -47,14 +53,14 @@
         <!-- mobile mode-btn：跟桌面 #mode-btn 同款 theme-fg 底黑方塊（buttons.css .mobile-header-btn，user 2026-10-27）
              圓底（rounded-full）— 跟桌面 #mode-btn 視覺一致；menu btn 才是方形 -->
         <div id="mode-btn-mobile" data-bar="mode" class="mobile-header-btn rounded-full flex items-center justify-center">
-          <button class="theme-toggle-btn" aria-label="Toggle theme mode">
+          <button class="theme-toggle-btn" aria-label="調整顏色對比">
             <span class="icon icon-mode-1" data-header-mode-icon></span>
           </button>
         </div>
         <!-- mobile menu-btn：方形（user 2026-05-25 拍板）；漢堡 icon 加旋轉動畫（mobile-menu.js 控）
              icon 開關用 inline style.display 切換（避 Tailwind .hidden vs FA display:inline-block cascade 競爭） -->
         <div class="mobile-header-btn flex items-center justify-center">
-          <button class="mobile-menu-btn w-full h-full flex items-center justify-center" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-nav-panel">
+          <button class="mobile-menu-btn w-full h-full flex items-center justify-center" aria-label="漢堡選單" aria-expanded="false" aria-controls="mobile-nav-panel">
             <span class="icon icon-menu icon-l mobile-menu-icon-rotate" data-mobile-menu-icon="open"></span>
             <span class="icon icon-arrow-right icon-l" data-mobile-menu-icon="close" style="display:none"></span>
           </button>

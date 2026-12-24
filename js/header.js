@@ -100,6 +100,8 @@ let _logoReady = Promise.resolve();
 // class 拔掉，第一次來 header.html 沒快取、header 比 router 晚跑就補不回來（桌面 /hello 變回桌面 header，2026-12-13）
 function syncLinkPageClass() {
   const page = currentPage();
+  // 剛開的連結頁、這台還沒拿到最新清單：先照 HTML 預寫的 class，清單到了 router 換頁再對一次
+  if (!page && /\/(links|hello)\.html$/.test(window.location.pathname)) return;
   document.body.classList.toggle('page-links', page === 'links' || page === 'student-links');
   document.body.classList.toggle('page-student-links', page === 'student-links');
 }
@@ -732,11 +734,12 @@ export function triggerGenerateLogo() {
   if (instantDone) gsap.set(logo, { width: SMALL_LOGO, height: SMALL_LOGO });
   else gsap.to(logo, { width: SMALL_LOGO, height: SMALL_LOGO, duration: DUR.slow, ease: EASE.move, overwrite: 'auto' });
 
+  // 兩條游標粗細＝輸入框游標（create.css .create-fake-caret；user 2026-12-23），兩邊一起改
   const cursor = document.createElement('div');
   cursor.dataset.genCursor = '1';
   cursor.dataset.genCursorRole = 'indicator';
   // 貼齊 shrink 後的 logo box（top:0 / height=100）：timeline delay 2s > shrink DUR.slow，cursor 出現時已縮完
-  cursor.style.cssText = `position:absolute;top:0;left:${SMALL_LOGO}px;width:1px;height:${SMALL_LOGO}px;background:${fillColor};z-index:10;visibility:hidden;`;
+  cursor.style.cssText = `position:absolute;top:0;left:${SMALL_LOGO}px;width:2px;height:${SMALL_LOGO}px;background:${fillColor};z-index:10;visibility:hidden;`;
   logoContainer.appendChild(cursor);
 
   // blink interval ref 上提到 module-scope（genBlinkInterval），讓 killGenerateLogoTimeline
@@ -745,6 +748,7 @@ export function triggerGenerateLogo() {
     clearGenBlink();
     el.style.visibility = 'visible';
     genBlinkInterval = setInterval(() => {
+      if (SCCDHelpers.motionPaused) { el.style.visibility = 'visible'; return; }   // 全站暫停動畫：游標不閃、留著
       el.style.visibility = el.style.visibility === 'hidden' ? 'visible' : 'hidden';
     }, 530);
   }
@@ -780,7 +784,7 @@ export function triggerGenerateLogo() {
   const cursorNew = document.createElement('div');
   cursorNew.dataset.genCursor = '1';
   cursorNew.dataset.genCursorRole = 'typewriter';
-  cursorNew.style.cssText = `position:absolute;top:calc(var(--logo-sm) * 0.15 - 6px);left:0;width:1px;height:calc(var(--logo-sm) * 0.7 + 12px);background:${fillColor};z-index:3;visibility:hidden;`;
+  cursorNew.style.cssText = `position:absolute;top:calc(var(--logo-sm) * 0.15 - 6px);left:0;width:2px;height:calc(var(--logo-sm) * 0.7 + 12px);background:${fillColor};z-index:3;visibility:hidden;`;
   logoContainer.appendChild(cursorNew);
 
   // 完成態直入：Lottie 即刻拆除、SCCD 全字現形、click target 撐到 SCCD bbox（同 timeline 尾段），不建 timeline

@@ -422,14 +422,17 @@ export function initFacultyFilter(initialSection = null, unlock) {
   registerPageCleanup(() => window.removeEventListener('resize', fitWalls));
   if (colScrolls) initColSnap(scrollCol, section);   // 桌面右欄分段磁吸（直向手機走 window JS 磁吸，main-modular）
 
-  // 手機 nav bar 是水平 scroll strip：active 鈕捲回靠左對齊頁面內容左緣（同 curriculum program btn 做法）。
-  // 只動 bar 自己 scrollLeft（rect delta），不用 scrollIntoView 以免連帶動垂直；桌面是 md:flex-col 無水平 scroll。
+  // 手機 nav bar 是水平 scroll strip：底 bar（直向＋iPad 直拿）active 鈕捲到正中間（同 activities／about，user 2026-12-23）；
+  // 橫向手機 nav 在 header 帶＝捲回列起點（logo 右）。只動 bar 自己 scrollLeft；桌面是 md:flex-col 無水平 scroll。
   const alignBar = (btn) => {
     if (!SCCDHelpers.isMobileLayout()) return;
     const bar = btn.parentElement;
     if (!bar) return;
-    const pad = parseFloat(getComputedStyle(bar).paddingLeft) || 0;
-    const delta = btn.getBoundingClientRect().left - (bar.getBoundingClientRect().left + pad);
+    const b = btn.getBoundingClientRect();
+    const s = bar.getBoundingClientRect();
+    const delta = isBottomBar
+      ? (b.left + b.width / 2) - (s.left + s.width / 2)
+      : b.left - (s.left + (parseFloat(getComputedStyle(bar).paddingLeft) || 0));
     bar.scrollTo({ left: bar.scrollLeft + delta, behavior: 'smooth' });
   };
   const activate = (btn, color) => {
@@ -517,6 +520,7 @@ export function initFacultyFilter(initialSection = null, unlock) {
   if (initBtn) {
     SCCDHelpers.setActive(initBtn, filterButtons);   // deep-link 到非預設分類時把 .active 移到該鈕
     setActiveStyle(initBtn, SCCDHelpers.getRandomAccentColor());
+    alignBar(initBtn);   // deep-link 進來的分類也要對位（spy 看到已 active 不會再叫）
   }
 
   // 卡片進場：每面牆各自捲到才播。全部先藏（同步）；桌面右欄的 trigger 等整個 frame 進視窗才 arm——

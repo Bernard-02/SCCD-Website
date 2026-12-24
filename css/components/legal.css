@@ -414,12 +414,18 @@
   /* ── 網站導覽：說明＝粗體純文字；地圖＝編號卡片 grid ── */
   /* legal 三頁頂部說明段同款（Site Map .legal-map-desc＋Donate／Regulations .legal-page-desc；3/4 寬在 loader 的 grid） */
   :is(.legal-map-desc, .legal-page-desc) { margin-bottom: var(--spacing-xl); }
-  :is(.legal-map-desc, .legal-page-desc) p {
+  :is(.legal-map-desc, .legal-page-desc, .legal-map-keys) p {
     font-weight: var(--font-weight-bold);
     font-size: var(--font-size-s);
   }
-  :is(.legal-map-desc, .legal-page-desc) p:not(:last-child) { margin-bottom: var(--space-en-zh-body); }
-  :is(.legal-map-desc, .legal-page-desc) p[data-zh] { line-height: var(--line-height-zh-s); }
+  :is(.legal-map-desc, .legal-page-desc, .legal-map-keys) p:not(:last-child) { margin-bottom: var(--space-en-zh-body); }
+  :is(.legal-map-desc, .legal-page-desc, .legal-map-keys) p[data-zh] { line-height: var(--line-height-zh-s); }
+  /* 快捷鍵說明（地圖下面，不 sticky）：一組英中一塊——組內英中隔 xs、組與組隔 md（都是短句，不用段落的 24）；
+     跟地圖隔 xl＝同說明段到地圖，左緣對齊說明段 */
+  .legal-map-keys { margin-top: var(--spacing-xl); padding-bottom: var(--spacing-xl); }
+  .legal-map-keys .legal-map-key + .legal-map-key,
+  .legal-map-keys :is(ul, ul + .legal-map-key) { margin-top: var(--spacing-md); }
+  .legal-map-keys p:not(:last-child) { margin-bottom: var(--spacing-xs); }
   /* 同主頁自成一組 .legal-map-pgroup＝主卡＋.legal-map-subs（分頁卡），組間才有大距。
      手機窄：單欄、組內直排（雙欄 ~160px 會把卡片標題擠爆） */
   /* 斑馬（user 2026-10-26，卡片設計不變）：每組一條底色帶、組與組相接（grid 不留列距、間距改成組自己的 padding），

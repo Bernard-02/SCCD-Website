@@ -65,8 +65,8 @@
   }
   /* 中文維持 0：只需列 xl 以上的中文（小字字距 ≤0.2px 看不出來）；標了 data-zh 的（:not(html) 是舊寫法 lang="zh-Hant" 留下的、保特異度用）＋沒標的明列；-zh／-cn class 名不可靠（mb-en-zh-*＝間距、DSD 英文標題叫 hero-text-cn）。
      ponytail: CSS 無法只對拉丁字形加字距，中英混排同一元素的中文會跟著收（library 色卡跑馬燈）；新的大字中文元素要補進來 */
-  :is([data-zh]:not(html), .hero-title-cn, .hero-mobile-title-cn, #text-title, #prev-title, #next-title, .about-hero-name:not([lang="en"]), .mobile-nav-zh, [data-error-card="weizhi"]),
-  :is([data-zh]:not(html), .hero-title-cn, .hero-mobile-title-cn, #text-title, #prev-title, #next-title, .about-hero-name:not([lang="en"]), .mobile-nav-zh, [data-error-card="weizhi"]) * {
+  :is([data-zh]:not(html), .hero-title-cn, .hero-mobile-title-cn, #text-title, #prev-title, #next-title, [data-hero-names="zh"] .about-hero-name, .mobile-nav-zh, [data-error-card="weizhi"]),
+  :is([data-zh]:not(html), .hero-title-cn, .hero-mobile-title-cn, #text-title, #prev-title, #next-title, [data-hero-names="zh"] .about-hero-name, .mobile-nav-zh, [data-error-card="weizhi"]) * {
     letter-spacing: 0;
   }
 }
@@ -249,6 +249,7 @@ html.mode-vt .color-rect-title-inner { animation-play-state: running !important;
 ::view-transition-old(mcp),
 ::view-transition-old(mode-icon-0),
 ::view-transition-old(mode-icon-1),
+::view-transition-old(a11y-cap),
 ::view-transition-old(footer-btn) { display: none; }
 ::view-transition-new(lib-snap-1),
 ::view-transition-new(lib-snap-2),
@@ -257,6 +258,7 @@ html.mode-vt .color-rect-title-inner { animation-play-state: running !important;
 ::view-transition-new(mcp),
 ::view-transition-new(mode-icon-0),
 ::view-transition-new(mode-icon-1),
+::view-transition-new(a11y-cap),
 ::view-transition-new(footer-btn) { animation: none; }
 
 /* curriculum / activities / admission 的 sticky 遮罩＋pseudo 遮罩：用 background(-color) var(--theme-*) 上色，
@@ -312,6 +314,7 @@ html.mode-switching.mode-switching #canvas-container {
 :is(.tl-list-years, #library-awards-scroll):focus-visible {
   outline-offset: -2px;
 }
+#library-awards-scroll:focus-visible { outline-offset: -4px; }   /* 框頂 2px 被 clip-path 裁掉（library.css），外框再縮進來 */
 /* 觸控／筆 tap 之後（helpers.js 掛 html.input-touch、keydown 拿掉）不畫外框：iPad 上 tap 也會命中 :focus-visible（user 2026-10-31） */
 html.input-touch :focus-visible {
   outline: none;
@@ -323,14 +326,30 @@ html.input-tab :is(#library-awards-search, #library-press-search, #library-files
   outline-offset: 2px;
 }
 
+/* 鍵盤焦點框（js/modules/ui/focus-ring.js）：元素自己的外框常被裁切框裁掉 → 另放一個壓在全站最上面的框跟著焦點走。
+   黑框外加白圈＝白底、黑底、彩色底都看得到；只有鍵盤聚焦才出現 */
+#focus-ring {
+  position: fixed;
+  z-index: 2147483647;
+  display: none;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 3px solid #000;
+  outline: 2px solid #fff;
+  box-shadow: inset 0 0 0 1px #fff;
+}
+
 /* router 換頁後把焦點移到 #page-content(tabindex=-1) 報讀新頁；它非互動元素、使用者無法 Tab 到，
  * 抑制其 outline 避免鍵盤換頁時整塊內容被大框框住（焦點移轉與 aria-live 報讀照常）。 */
-#page-content:focus {
+#page-content:focus,
+[data-focus-trap]:focus {   /* 浮動視窗本體：開啟時焦點先移進來（lightbox-shell.js pushTrap），同樣不是互動元素 */
   outline: none;
 }
 
-/* Skip link：鍵盤 Tab 第一站「跳到主要內容」，平時藏起、:focus 時滑入左上。 */
-.skip-link {
+/* Skip link：鍵盤 Tab 第一站「跳到主要內容」，平時藏起、:focus 時滑入左上。
+   .guide-brick＝快捷鍵定位點（:::，accesskey U／C／Z；router.js ensureGuideBricks）與 header 的「網站導覽」捷徑，同一個樣子 */
+.skip-link,
+.guide-brick {
   position: fixed;
   top: 0;
   left: 0;
@@ -342,9 +361,17 @@ html.input-tab :is(#library-awards-search, #library-press-search, #library-files
   transform: translateY(-120%);
   transition: transform var(--dur-fast) ease;
 }
-.skip-link:focus {
+:is(.skip-link, .guide-brick):focus {
   transform: translateY(0);
 }
+/* 右下有常駐的無障礙膠囊（mode-color-panel.css .a11y-cap）＝header 這顆暫停鍵不用再出現一次；連結頁沒有膠囊＝留著 */
+body:not(.page-links) .guide-brick.motion-toggle { display: none; }
+
+/* 全站暫停動畫（helpers.js setMotionPaused）：CSS 無限循環一條停。兩個不是循環的不能停——
+   about 播放清單的捲動裁切（scroll timeline，停了就不跟捲動）、World 切 list 的變色（一次性，停了字色卡在半路） */
+html.motion-paused *, html.motion-paused ::before, html.motion-paused ::after { animation-play-state: paused !important; }
+html.motion-paused .works-playlist-inner,
+html.motion-paused #atlas-stage:is(.atlas-ink-dark, .atlas-ink-light) .atlas-name { animation-play-state: running !important; }
 
 /* ── 無障礙：尊重 prefers-reduced-motion ──
    CSS 動畫/過場壓到近 0；GSAP／rAF 動畫（inline transform，這裡管不到）另在各 JS 以 prefersReducedMotion() gate。

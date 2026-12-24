@@ -230,7 +230,7 @@ function applyColorVars() {
 }
 
 function colorTick() {
-  colorHue = (colorHue + HUE_PER_FRAME) % 360;
+  if (!SCCDHelpers.motionPaused) colorHue = (colorHue + HUE_PER_FRAME) % 360;   // 全站暫停動畫＝顏色停在當下
   applyColorVars();
   colorRAF = requestAnimationFrame(colorTick);
 }
@@ -458,6 +458,8 @@ export function setSiteMode(mode, opts) {
   if (!MODES.includes(mode)) return;
   sessionStorage.setItem(STORAGE_KEY, mode);
   applyMode(mode, opts);
+  // 畫面整個變色、焦點沒動＝報讀軟體要有人告訴它（無障礙標章 4.1.3）
+  SCCDHelpers.announce(`顏色模式已切換為${{ standard: '白底黑字', inverse: '黑底白字', color: '彩色背景' }[mode]}`);
 }
 
 /** generate-app Play btn 啟動 site colorTick RAF（內部 idempotent） */
@@ -670,6 +672,7 @@ function nameModeVtElements() {
   });
   // footer 鈕顏色直接切不淡（user 2026-11-04）；也是全站最高（z 10002），具名才壓得過首頁漂浮卡層
   name(document.querySelector('.footer-btn-mask'), 'footer-btn');
+  name(document.querySelector('.a11y-cap-mask'), 'a11y-cap');   // 無障礙膠囊：同 footer 鈕直接切；具名才壓得過首頁漂浮卡層
   // 只有 mode3 才讓鉛筆的 tab 列（library 分頁 tab、第二層列；portrait.css／landscape.css 檔尾）：切出 mode3 尾端 padding 縮回，
   // 捲到底的列整排往右挪 → 每顆 chip 具名＝VT 位移過去、不是淡過去（user 2026-11-04）
   let chip = 0;

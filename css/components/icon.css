@@ -135,6 +135,8 @@ body.mode-color .icon.footer-social-glyph { filter: var(--footer-invert-filter, 
 /* misc */
 /* alumni（畢業帽）~1.45:1：viewBox 已 tighten，width 1.5em＝國旗 .fi 寬 → list 內與國旗同高、slot 較寬 */
 .icon-alumni     { --icon: url('../website-icons/alumni.svg'); width: 1.5em; }
+/* 圖片（activities／admission 清單列有圖）3:2：同 alumni，width 1.5em＝國旗寬、線寬 14/160＝校友帽 */
+.icon-album      { --icon: url('../website-icons/album.svg'); width: 1.5em; }
 .icon-share      { --icon: url('../website-icons/share.svg'); }
 .icon-attachment { --icon: url('../website-icons/attachment.svg'); }
 .icon-copy       { --icon: url('../website-icons/copy.svg'); }
@@ -142,6 +144,10 @@ body.mode-color .icon.footer-social-glyph { filter: var(--footer-invert-filter, 
 .icon-reset      { --icon: url('../website-icons/reset.svg'); }
 /* 真桌面右下 footer 開卡鈕（footer-scatter.js ensureFooterBtn）；後台 site_icons key: footer 換檔即生效 */
 .icon-footer     { --icon: url('../website-icons/footer.svg'); }
+/* 右下無障礙膠囊的上半（motion-pause.js；mode-color-panel.css .a11y-cap）；後台 site_icons key: accessibility */
+.icon-accessibility { --icon: url('../website-icons/accessibility.svg'); }
+/* 膠囊下半的 ❚❚＝menu.svg 三條線拿掉一條、轉直（線長 128、粗 20、間距 48 都照 menu；user 2026-12-23）；後台 key: pause_bars */
+.icon-pause-bars    { --icon: url('../website-icons/pause_bars.svg'); }
 
 /* mode toggle */
 .icon-mode-1 { --icon: url('../website-icons/mode_1.svg'); }

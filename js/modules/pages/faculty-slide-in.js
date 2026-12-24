@@ -316,6 +316,7 @@ export function initFacultySlideIn() {
         if (wfUrl) {
           let showingWf = false;
           facultyImgCycleTimer = setInterval(() => {
+            if (SCCDHelpers.motionPaused) return;   // 全站暫停動畫：照片不自動換
             showingWf = !showingWf;
             const target = showingWf ? revealHidden() : { xPercent: 0, yPercent: 0 };
             if (typeof gsap === 'undefined' || prefersReducedMotion()) {
@@ -540,7 +541,7 @@ export function initFacultySlideIn() {
             // （內含 save/restore scrollTop，對付本頁 html overflow-x:clip 被 overflow-y:hidden 重算成 hidden
             //   導致的 scroll reset；slide-in 與全螢幕 lightbox 共用同一套，不分流）
             // 桌面色卡不 dim → mode／menu 鈕不收、點 logo 照常回首頁（user 2026-10-20）；手機 menu 鈕換成返回箭頭（user 2026-11-04）
-            enterLightboxMode({ keepHeader: deskCard, menuBack: deskCard ? null : closeSlideIn });
+            enterLightboxMode({ keepHeader: deskCard, menuBack: deskCard ? null : closeSlideIn, trap: slideIn });
             if (deskCard) { deskClosing = false; desk.open({ id: facultyId }); }
             else {
               openSlideInBg({ panel: slideInPanel });

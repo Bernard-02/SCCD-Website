@@ -111,7 +111,7 @@ function ensureLightbox() {
            z-index:30 必要：chevron 在 alb-main 之前的 DOM siblings，下層；alb-main / zoomStage w-full h-full 蓋在上面 → 不拉 z 點不到
            infinity loop（user 2026-08-28）：navigate() 環狀取餘、到底回頭 → chevron 恆可點；
            aria-disabled:* 樣式保留（single media 之外恆 false；改 disabled 行為時仍可用） -->
-      <button class="alb-prev absolute text-white w-[44px] h-[44px] flex items-center justify-center hover:opacity-60 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:opacity-50" style="left: var(--container-padding, 1.5rem); z-index: 30;">
+      <button aria-label="上一張" class="alb-prev absolute text-white w-[44px] h-[44px] flex items-center justify-center hover:opacity-60 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:opacity-50" style="left: var(--container-padding, 1.5rem); z-index: 30;">
         <span class="icon icon-chevron-lightbox icon-m"></span>
       </button>
       <div class="alb-main flex items-center justify-center w-full h-full"></div>
@@ -121,7 +121,7 @@ function ensureLightbox() {
       <div class="alb-watermark-clip" aria-hidden="true" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:20;display:none;">
         <div class="alb-watermark" style="position:absolute;"></div>
       </div>
-      <button class="alb-next absolute text-white w-[44px] h-[44px] flex items-center justify-center hover:opacity-60 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:opacity-50" style="right: var(--container-padding, 1.5rem); z-index: 30;">
+      <button aria-label="下一張" class="alb-next absolute text-white w-[44px] h-[44px] flex items-center justify-center hover:opacity-60 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:opacity-50" style="right: var(--container-padding, 1.5rem); z-index: 30;">
         <span class="icon icon-chevron-lightbox icon-m rotate-180"></span>
       </button>
     </div>
@@ -135,7 +135,7 @@ function ensureLightbox() {
       <!-- 左側：返回按鈕（arrow icon-only pill）+ title pill 並排，與 thumbs row 同高（vertically centered）
            transform-origin:center：pill 繞中心旋轉（原 left bottom 會讓寬 title 右端下沉、把 share 拽得看起來低一截、跟 back 不在同一線，user 2026-08-20 改中心；小 pill 微傾 bbox 溢出左邊 ~1px 可忽略）-->
       <div class="alb-topbar absolute" style="left: var(--container-padding, 1.5rem); top: 50%; transform: translateY(-50%); z-index: 5; display: flex; align-items: center; gap: 20px;">
-        <button class="alb-close">
+        <button class="alb-close" aria-label="返回">
           <span class="alb-close-pill" style="display:inline-flex;align-items:center;justify-content:center;background:var(--color-green);color:var(--color-black);font-size:var(--font-size-s);line-height:1;transform:rotate(0deg);transform-origin:center;">
             <span class="icon icon-arrow-left icon-m"></span>
           </span>
@@ -155,15 +155,15 @@ function ensureLightbox() {
       <!-- overflow-x:auto 會讓 overflow-y 被瀏覽器隱式設成 auto，沒 padding 上下 outline 會被 clip 掉 -->
       <div class="alb-thumbs flex items-center gap-sm" style="max-width: min(80vw, 960px); overflow-x: auto;"></div>
       <div class="alb-zoom-controls absolute text-white" style="right: var(--container-padding, 1.5rem); top: 50%; transform: translateY(-50%); display: none; align-items: center; gap: 12px;">
-        <button class="alb-zoom-out lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="Zoom out">
+        <button class="alb-zoom-out lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="縮小">
           <span class="lb-zoom-pill"><span class="icon icon-zoom-out icon-m"></span></span>
         </button>
         <span class="alb-zoom-pct text-s" style="min-width: 3.5rem; text-align: center;">100%</span>
-        <button class="alb-zoom-in lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="Zoom in">
+        <button class="alb-zoom-in lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="放大">
           <span class="lb-zoom-pill"><span class="icon icon-zoom-in icon-m"></span></span>
         </button>
         <!-- Fit-to-window 按鈕（user 2026-06-02）：點下去切到 fit；已在 fit 時 disabled -->
-        <button class="alb-fit-toggle lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="Fit to window">
+        <button class="alb-fit-toggle lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="符合視窗大小">
           <span class="lb-zoom-pill"><span class="icon icon-fit-viewport icon-m"></span></span>
         </button>
       </div>
@@ -774,6 +774,7 @@ export async function openLightbox(media, startIndex = 0, opts = {}) {
   mediaList.forEach((item, i) => {
     const btn = document.createElement('button');
     btn.className = 'alb-thumb flex-shrink-0 overflow-hidden transition-opacity';
+    btn.setAttribute('aria-label', `第 ${i + 1} 張，共 ${mediaList.length} 張`);
     btn.style.height = 'var(--lb-btn-h, 48px)';   // ＝左側鈕高（syncCloseBtnHeight 寫）
     const img = document.createElement('img');
     img.alt = '';
@@ -857,7 +858,7 @@ export async function openLightbox(media, startIndex = 0, opts = {}) {
     centerActiveThumb(startIndex, false);
   });
   // enter/exit 配對走 lbEntered latch（不用 wasOpen：abort/race 情境判不準），openCount 不會卡死
-  if (!lbEntered) { enterLightboxMode(); lbEntered = true; }
+  if (!lbEntered) { enterLightboxMode({ trap: lightboxEl }); lbEntered = true; }
 }
 
 // 動態量 header logo bbox：main display 區 padding-top 推到 logo 底邊以下，

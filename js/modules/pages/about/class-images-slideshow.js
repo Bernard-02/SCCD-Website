@@ -256,10 +256,11 @@ export function createClassImagesSlideshow(container, pool, opts = {}) {
 
   // 自動輪播 hover pause/resume（2026-08-17 對齊 degree-show gallery）：hover 任一張暫停、
   // 離開後（無任何 slot 被 hover）恢復；running gate 避免 resume 誤啟動已 stop 的實例。
+  const autoTick = () => { if (!SCCDHelpers.motionPaused) tick(); };   // 自動換張；全站暫停動畫時跳過（手動點照常）
   function pauseAutoplay() { if (timer) { clearInterval(timer); timer = null; } }
   function resumeAutoplay() {
     if (!running || timer || pool.length <= 1 || !onScreen) return;
-    timer = setInterval(() => tick(), INTERVAL);
+    timer = setInterval(autoTick, INTERVAL);
   }
   function setOnScreen(v) { onScreen = v; if (v) resumeAutoplay(); else pauseAutoplay(); }
 
@@ -276,7 +277,7 @@ export function createClassImagesSlideshow(container, pool, opts = {}) {
       // 重置自動輪播計時，給用戶完整 INTERVAL 看新狀態（hover 暫停中 timer=null 則不動，離開後 resume 才起跑）
       if (timer) {
         clearInterval(timer);
-        timer = setInterval(() => tick(), INTERVAL);
+        timer = setInterval(autoTick, INTERVAL);
       }
     });
     // 觸控不綁 hover：tap 會發 mouseenter 卻等不到 leave＝自動輪播一直暫停（同 peekNav 理由；about 橫向手機走桌面 slot 後補）
@@ -441,7 +442,7 @@ export function createClassImagesSlideshow(container, pool, opts = {}) {
     if (timer) return;
     if (pool.length <= 1) return; // 單張圖免輪播（單 slot 下 tick 會原地閃同一張）
     if (!onScreen) return;        // 不在畫面上：回來時 setOnScreen 才起跑
-    timer = setInterval(() => tick(), INTERVAL);
+    timer = setInterval(autoTick, INTERVAL);
   }
   function stop() {
     running = false;

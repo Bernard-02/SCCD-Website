@@ -172,7 +172,7 @@ function shuffleAll(stage) {
 
 function startShuffleLoop(stage) {
   stopShuffleLoop();
-  shuffleTimer = window.setInterval(() => shuffleAll(stage), SHUFFLE_INTERVAL_MS);
+  shuffleTimer = window.setInterval(() => { if (!SCCDHelpers.motionPaused) shuffleAll(stage); }, SHUFFLE_INTERVAL_MS);
 }
 
 function stopShuffleLoop() {

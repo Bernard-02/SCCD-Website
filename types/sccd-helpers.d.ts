@@ -7,6 +7,7 @@
 interface SCCDHelpersAPI {
   // 版型判斷（gate 同 landscape.css）
   LANDSCAPE_GATE: string;
+  LANDSCAPE_PHONE: string;
   isLandscapeGate(): boolean;
   isMobileLayout(): boolean;
   isDesktopLayout(): boolean;
@@ -19,6 +20,11 @@ interface SCCDHelpersAPI {
   isCoarsePointer(): boolean;
   // 實機效能診斷開關（?perf=nologo,nomq…，同分頁有效）
   perf: Set<string>;
+  // 狀態報讀（#sr-status，role=status）：畫面有變、焦點沒動的操作用它告訴報讀軟體
+  announce(msg: string): void;
+  // 全站暫停動畫（同分頁有效）；切換當下 window 會發 'motion:paused'
+  motionPaused: boolean;
+  setMotionPaused(on: boolean): void;
 
   // DOM 操作
   scrollToElement(target: HTMLElement | string, offset?: number, behavior?: ScrollBehavior): void;

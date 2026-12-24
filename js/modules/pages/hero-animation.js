@@ -348,10 +348,11 @@ function randomizeHeroLayout() {
     chromeZones.push({ left: W - tp.side - 44 * 2 - 16 - 16, top: 0, right: W, bottom: tp.top + 22 + 16 });
   }
   // 右下 footer 鈕（11-04 起全站固定、蓋在字卡上）也是禁區，外推 sm（同鉛筆↔footer 鈕間距）；藏著（intro／no-footer 頁）＝量到 0 不列
-  const footerBtn = document.querySelector('.footer-btn-mask')?.getBoundingClientRect();
-  if (footerBtn && footerBtn.width > 0) {
-    chromeZones.push({ left: footerBtn.left - 16, top: footerBtn.top - 16, right: footerBtn.right + 16, bottom: footerBtn.bottom + 16 });
-  }
+  // footer 鈕上方的無障礙膠囊（真桌面，motion-pause.js）同樣是禁區；其餘版型 display:none＝量到 0 不列
+  document.querySelectorAll('.footer-btn-mask, .a11y-cap-mask').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0) chromeZones.push({ left: r.left - 16, top: r.top - 16, right: r.right + 16, bottom: r.bottom + 16 });
+  });
 
   // 對特定 corner 嘗試放置；回傳最佳 (vx, vy, penalty)。不真的 apply。
   // logo／鈕 collision 硬規則：絕不接受，candidate 撞禁區就 skip；整輪 10 次都撞就 return penalty=Infinity

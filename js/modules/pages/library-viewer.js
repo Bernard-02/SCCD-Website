@@ -57,7 +57,7 @@ function ensurePdfModal() {
       <!-- chevron 對齊 logo 左/右邊（var(--container-padding)）= 跟 back btn 同 column -->
       <!-- 用 aria-disabled 不用原生 disabled：Chrome 對原生 disabled 強制預設箭頭、CSS cursor 無效
            （同 activities-lightbox chevron；到底時要顯示 not-allowed 游標，user 2026-08-23）。turnPage 有 guard，點擊本就 no-op -->
-      <button id="pdf-prev-btn" class="absolute text-white w-[44px] h-[44px] flex items-center justify-center hover:opacity-60 aria-disabled:opacity-20 aria-disabled:hover:opacity-20 aria-disabled:cursor-not-allowed" style="left: var(--container-padding, 1.5rem); z-index: 30;">
+      <button id="pdf-prev-btn" aria-label="上一頁" class="absolute text-white w-[44px] h-[44px] flex items-center justify-center hover:opacity-60 aria-disabled:opacity-20 aria-disabled:hover:opacity-20 aria-disabled:cursor-not-allowed" style="left: var(--container-padding, 1.5rem); z-index: 30;">
         <span class="icon icon-chevron-lightbox icon-m"></span>
       </button>
       <!-- zoom stage：overflow:hidden 容器，transform 套在 .pdf-canvas-row 上做 zoom + pan -->
@@ -99,7 +99,7 @@ function ensurePdfModal() {
           </div>
         </div>
       </div>
-      <button id="pdf-next-btn" class="absolute text-white w-[44px] h-[44px] flex items-center justify-center hover:opacity-60 aria-disabled:opacity-20 aria-disabled:hover:opacity-20 aria-disabled:cursor-not-allowed" style="right: var(--container-padding, 1.5rem); z-index: 30;">
+      <button id="pdf-next-btn" aria-label="下一頁" class="absolute text-white w-[44px] h-[44px] flex items-center justify-center hover:opacity-60 aria-disabled:opacity-20 aria-disabled:hover:opacity-20 aria-disabled:cursor-not-allowed" style="right: var(--container-padding, 1.5rem); z-index: 30;">
         <span class="icon icon-chevron-lightbox icon-m rotate-180"></span>
       </button>
     </div>
@@ -116,7 +116,7 @@ function ensurePdfModal() {
            translateY 套外層定位元素、rotate 套內層 pill → 兩 transform 不衝突。
            rotate 的 transform-origin = center（繞中心旋轉；原 left bottom 會讓寬 title 右端下沉 ~15-19px、把 share 拽得看起來低一截、跟 back 不在同一線，user 2026-08-20 改中心。
            media lightbox 同步改，見 activities-lightbox）-->
-      <button class="pdf-back-btn absolute" style="top: 50%; transform: translateY(-50%); left: var(--container-padding, 1.5rem); z-index: 50;">
+      <button class="pdf-back-btn absolute" aria-label="返回" style="top: 50%; transform: translateY(-50%); left: var(--container-padding, 1.5rem); z-index: 50;">
         <span class="pdf-back-pill" style="display:inline-flex;align-items:center;justify-content:center;background:var(--color-green);color:var(--color-black);font-size:var(--font-size-s);line-height:1;transform:rotate(0deg);transform-origin:center;box-sizing:border-box;">
           <span class="icon icon-arrow-left icon-m"></span>
         </span>
@@ -135,15 +135,15 @@ function ensurePdfModal() {
       <!-- 頁碼 justify-center 置中；zoom controls 靠右 absolute，top:50%+translateY(-50%) 與頁碼同一水平線
            （user 2026-06-03 澄清：頁碼置中、controls 靠右、兩者對齊在同一水平線，不是整組置中）-->
       <div class="pdf-zoom-controls absolute text-white" style="right: var(--container-padding, 1.5rem); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 12px;">
-        <button id="pdf-zoom-out" class="lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="Zoom out">
+        <button id="pdf-zoom-out" class="lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="縮小">
           <span class="lb-zoom-pill"><span class="icon icon-zoom-out icon-m"></span></span>
         </button>
         <span id="pdf-zoom-pct" class="text-s" style="min-width: 3.5rem; text-align: center;">100%</span>
-        <button id="pdf-zoom-in" class="lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="Zoom in">
+        <button id="pdf-zoom-in" class="lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="放大">
           <span class="lb-zoom-pill"><span class="icon icon-zoom-in icon-m"></span></span>
         </button>
         <!-- Fit Page ↔ Fit Width 雙態 toggle；icon 顯示「下一個動作」：預設 Fit Page → 顯示 fit_width（點了切滿寬）-->
-        <button id="pdf-fit-toggle" class="lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="Fit / zoom toggle">
+        <button id="pdf-fit-toggle" class="lb-zoom-btn aria-disabled:opacity-30 aria-disabled:hover:opacity-30 aria-disabled:cursor-not-allowed" aria-label="切換符合頁面／符合寬度">
           <span class="lb-zoom-pill"><span class="icon icon-fit-width icon-m"></span></span>
         </button>
       </div>
@@ -1183,7 +1183,7 @@ export function initPdfViewer() {
     modal.style.display = 'flex';
     requestAnimationFrame(() => { modal.style.opacity = '1'; });
     // header bars hide + logo 切 inverse + footer-hide state 清零，全交給 enterLightboxMode
-    enterLightboxMode();
+    enterLightboxMode({ trap: modal });
   }
 
   // （2026-07-04 起 ref btn 跳轉不再 await 此函式：關閉 fadeout 與 SPA 換頁並行，統一 ref timing）

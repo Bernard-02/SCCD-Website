@@ -16,7 +16,8 @@
  */
 
 import { CMS_API_BASE, cdnUrl, fetchCmsJson } from '../../config/api.js';
-import { currentPage } from '../../config/slugs.js';
+import { currentPage, isLinkRoute, linkSlugAt } from '../../config/slugs.js';
+import { loadLinkPage } from '../pages/links-source.js';
 import { sitePath, SITE_BASE_PATHNAME } from './site-base.js';
 import { loadUiLabels } from './ui-labels.js';
 
@@ -27,21 +28,17 @@ const TAB_FIELDS = 'id,nameZh,nameEn,note,markIcon.filename_disk,' + ITEM_FIELDS
 const tabGroup = (tab) => String(tab.id);
 const DEEP = encodeURIComponent(JSON.stringify({ items: { _sort: ['sort'] } }));
 
-// 連結頁各自一套 footer（user 2026-12-12「不是 share 同一個」）：後台在各自資料夾，<前綴>_footer＝項目、<前綴>_footer_settings＝辦公時間
-// （scripts/setup-linktree.cjs）。其餘頁＝全站 footer_tabs。footer 容器換頁不換 → 進出連結頁由 footer.js syncFooterSource 重建
-const LINK_FOOTERS = { links: 'linktree', 'student-links': 'linktree_students' };
-export const footerSource = () => LINK_FOOTERS[currentPage()] || 'site';
+// 連結頁各自一套 footer（user 2026-12-12「不是 share 同一個」）：跟連結存在後台同一列（link_pages 的 footer／footerNote）。
+// 其餘頁＝全站 footer_tabs。footer 容器換頁不換 → 進出連結頁由 footer.js syncFooterSource 重建
+const LINK_PREFIX = 'link:';
+export const footerSource = () => (isLinkRoute(currentPage()) ? LINK_PREFIX + linkSlugAt() : 'site');
 
 // 連結頁那套包成「一個分頁」給下面同一套渲染（分頁列、legal 在連結頁由 links.css 藏）
-async function fetchLinkFooter(prefix) {
+async function fetchLinkFooter(source) {
   try {
-    const [items, settings] = await Promise.all([
-      fetchCmsJson(`${CMS_API_BASE}/${prefix}_footer?sort=sort&limit=-1&fields=${ITEM_FIELDS.join(',')}`),
-      fetchCmsJson(`${CMS_API_BASE}/${prefix}_footer_settings?fields=note`).catch(() => null),
-    ]);
-    if (!Array.isArray(items)) throw new Error('empty data');
-    items.forEach((it) => { it.iconUrl = cdnUrl(it.iconFile) || null; });
-    return { tabs: [{ id: prefix, nameEn: '', nameZh: '', note: settings?.note, items }], copyright: null };
+    const page = await loadLinkPage(source.slice(LINK_PREFIX.length));
+    const items = (page?.footer || []).map((it) => ({ ...it, iconUrl: cdnUrl(it.iconFile) || null }));   // iconFile＝檔名（後台選單）
+    return { tabs: [{ id: source, nameEn: '', nameZh: '', note: page?.footerNote, items }], copyright: null };
   } catch (err) {
     console.warn('[footer] CMS fetch failed:', err && err.message);
     return { tabs: [], copyright: null };

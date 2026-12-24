@@ -363,6 +363,11 @@ body.mode-color #atlas-detail-mask {
     transition: right var(--dur-base) ease, bottom var(--dur-base) ease;
   }
 }
+/* 真桌面：角落是無障礙膠囊（mode-color-panel.css .a11y-cap，三個 mode 都在，2026-12-23）＝說明卡排在它左邊、底對齊、間距同上（md）；
+   mode3 再往左讓鉛筆（上面那條，--mcp-footprint-x 已含膠囊那一格） */
+@media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
+  #atlas-detail-mask { right: calc(var(--container-padding) + 48px + var(--spacing-md)); }
+}
 /* 真桌面：卡底＝左下當前頁卡（navigation.css #page-indicator）同一條底線 --desk-bottom-anchor（user 2026-10-04）；
    mode3 鉛筆改圓鈕也是同一條（mode-color-panel.css .mcp-cap-mask）→ 三 mode 一致 */
 @media (orientation: landscape) and (min-width: 1024px) and (min-height: 501px) and (hover: hover) {
@@ -1737,6 +1742,8 @@ body.mode-inverse .atlas-filter-btn.active .anchor-nav-inner {
     bottom: var(--mobile-bottom-anchor);
     transition: right var(--dur-base) ease;
   }
+  /* 角落是無障礙膠囊（三個 mode 都在，2026-12-23；鉛筆疊在它上面）＝mode1／2 也排在那一欄左邊、底對齊（mode3 那條特異度較高、照舊） */
+  body #atlas-detail-mask { right: calc(var(--container-padding) + 44px + var(--spacing-sm)); bottom: var(--mobile-bottom-anchor); }
   /* ── list view：三顆 tab 進 header 列（logo 右側）、單分類一列三筆往下捲、alumni 左欄子分頁鈕；tab 顯隱由 JS 控 ── */
   #atlas-filter {
     top: 24px;

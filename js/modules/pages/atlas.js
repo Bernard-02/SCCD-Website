@@ -1079,7 +1079,7 @@ export async function initAtlas(options = {}) {
   }
 
   const dRelocateTick = () => {
-    if (document.hidden) return;
+    if (document.hidden || SCCDHelpers.motionPaused) return;
     // list view / morph 期間不換排列：凍結中偷換 orbit 參數＝回 map 線畫好後 float 一恢復整組跳版
     // （user 08-25「連線暫停後跳成另一版」）。兩變數宣告在後（首次 tick 10s 時 init 早已完成）。
     if (viewMorphing || currentView !== 'map') return;
@@ -1094,7 +1094,7 @@ export async function initAtlas(options = {}) {
       // 2-3. 套用這組排列裡這顆城市的 orbit（位置已在 genCityLayout 算好、整組不重疊）；dir 仍每次隨機保留動態。
       const { rx, ry, tilt, cosT, sinT, angle0, x: newX, y: newY } = layout[idx];
       const dir = orbitRand() < 0.5 ? -1 : 1;
-      const tOffset = performance.now() / 1000 - floatStart;
+      const tOffset = floatT();
 
       // 4. apply new orbit params
       Object.assign(city._orbit, { rx, ry, tilt, cosT, sinT, angle0, dir, tOffset });
@@ -1766,6 +1766,9 @@ export async function initAtlas(options = {}) {
   function flushZFade(item) { item._zFade?.tween.progress(1); }
   let floatRaf = null;
   let floatPausedAt = null;          // 暫停起點 ms；恢復時補回 floatStart 讓 ambient 漂移接續不跳
+  // float 的「現在」（秒）：迴圈停著（全站暫停動畫、換形、星雲藏著）＝停住的那一刻，不是牆上時間——
+  // 停著時拿牆上時間記 hover 凍結點／補償量／當下相位，放開後會差「停了多久」那一截＝跳一下
+  const floatT = () => (floatPausedAt ?? performance.now()) / 1000 - floatStart;
   let menuPausedAtlas = false;       // 手機 menu 全屏 overlay 開著 → 暫停（window.setAtlasFloatPaused 切換）
 
   // FPS 節流：桌面 30fps（2026-07-10 user 拍板：筆電拔電源跑 60 會超卡，30 視覺可接受）；
@@ -2106,7 +2109,7 @@ export async function initAtlas(options = {}) {
       if (!document.hidden && stage.style.display !== 'none') tickFloat(performance.now());
       return;
     }
-    const want = !document.hidden && !menuPausedAtlas && (!viewMorphing || floatThawEarly) && stage.style.display !== 'none';
+    const want = !document.hidden && !menuPausedAtlas && !SCCDHelpers.motionPaused && (!viewMorphing || floatThawEarly) && stage.style.display !== 'none';
     if (want && !floatRunning) {
       if (floatPausedAt != null) { floatStart += (performance.now() - floatPausedAt) / 1000; floatPausedAt = null; }
       floatRunning = true;
@@ -2115,10 +2118,22 @@ export async function initAtlas(options = {}) {
       floatRunning = false;
       floatPausedAt = performance.now();
       if (floatRaf) { cancelAnimationFrame(floatRaf); floatRaf = null; }
+    } else if (!want && floatPausedAt == null) {
+      // 一進頁就不能跑（帶著全站暫停動畫進來、背景分頁開的）：沒跑過＝沒有暫停起點，
+      // 放開時 t 會一次跳到「進頁到現在」那麼遠（user 2026-12-23：別頁按暫停再進 World，按播放整片跳一下）
+      floatPausedAt = floatStart * 1000;
     }
   }
+  // 迴圈因全站暫停動畫停著時補畫一格（位置照停住的那一刻算）：進場點燈亮起的那批要落在「放開後第一格」的位置，
+  // 不然先停在出生位置、按播放才跳過去（wobble 的相位、主持環的縮放都不是 0）
+  const floatSnap = () => {
+    if (floatRunning || floatPausedAt == null || !SCCDHelpers.motionPaused || document.hidden || stage.style.display === 'none') return;
+    lastFloatTick = 0;
+    tickFloat(floatPausedAt);
+  };
   refreshFloatRunning();   // 桌面預設 map view → 啟動；手機 init 稍後 display:none + refresh 會停
   document.addEventListener('visibilitychange', refreshFloatRunning);
+  window.addEventListener('motion:paused', refreshFloatRunning);   // 全站暫停動畫：漂浮停在原地、放開接著漂（暫停的時間不算）
   // 手機 menu 開著時暫停 float loop（mobile-menu.js 呼叫，同 /create 的 setCreateAppPaused pattern）：
   // tickFloat 每幀 ~250 個 transform 的持續 jank 會吃掉 menu 時間制 GSAP reveal → 選項跳出/卡死。
   // overlay 全屏蓋住星雲，暫停零損失；恢復時 refreshFloatRunning 會補回暫停時間，漂移不跳。
@@ -2128,6 +2143,7 @@ export async function initAtlas(options = {}) {
     floatRunning = false;
     if (floatRaf) cancelAnimationFrame(floatRaf);
     document.removeEventListener('visibilitychange', refreshFloatRunning);
+    window.removeEventListener('motion:paused', refreshFloatRunning);
     if (root === document) delete window.setAtlasFloatPaused;
   });
 
@@ -2797,7 +2813,7 @@ export async function initAtlas(options = {}) {
   // B floatWobble 不跑（其停頓靠 pauseRingFlow）、D 無 _float＝兩者自然 no-op。
   function pauseFloat(item) {
     if (!item || item.category === 'B') return;   // B：floatWobble 不跑、orbit 由 pauseRingFlow 統一凍
-    if (item._float && item._floatPauseAt == null) item._floatPauseAt = performance.now() / 1000 - floatStart;
+    if (item._float && item._floatPauseAt == null) item._floatPauseAt = floatT();
     // ⚠️ 也要凍個人小 orbit（co/em/wsg/ind 有、faculty 無＝no-op）：只凍 _float 但 anchor orbit 續動＝
     //    straighten 後的平字沿 orbit 30fps 不規則步進(0.1~0.46px)＝user 感知的「title 上下抖」（同 ring chip 平基線步進、傾斜藏得住）
     pauseCityOrbit(item);
@@ -2805,7 +2821,7 @@ export async function initAtlas(options = {}) {
   function resumeFloat(item) {
     if (!item || item.category === 'B') return;
     if (item._float && item._floatPauseAt != null) {
-      item._floatTOffset = (item._floatTOffset || 0) + (performance.now() / 1000 - floatStart - item._floatPauseAt);
+      item._floatTOffset = (item._floatTOffset || 0) + (floatT() - item._floatPauseAt);
       item._floatPauseAt = null;
     }
     resumeCityOrbit(item);
@@ -2834,7 +2850,7 @@ export async function initAtlas(options = {}) {
     it._lastOrbitTf = tf;
     it._anchor.style.transform = tf;
     it._gateOff = false;
-    if (it._float && !it._asList) floatWobble(it, performance.now() / 1000 - floatStart);   // list 形態的 span 不在 anchor 裡、不 wobble
+    if (it._float && !it._asList) floatWobble(it, floatT());   // list 形態的 span 不在 anchor 裡、不 wobble
   }
   let gateSeq = 0;   // 退場收尾的序號：收到一半又被點開（或再收一次）＝舊的計時作廢
   // 退場：名字原路滑回盒內（掛 .atlas-gate-out）、走完才 display:none。點國家離開／filter 收回／subchip 關掉共用
@@ -3043,11 +3059,11 @@ export async function initAtlas(options = {}) {
   // 城市軌道暫停/恢復（hover 時凍結，移開後從停的位置接續）
   function pauseCityOrbit(item) {
     if (!item || !item._orbit || item._orbit.pauseStart != null) return;
-    item._orbit.pauseStart = performance.now() / 1000 - floatStart;
+    item._orbit.pauseStart = floatT();
   }
   function resumeCityOrbit(item) {
     if (!item || !item._orbit || item._orbit.pauseStart == null) return;
-    const now = performance.now() / 1000 - floatStart;
+    const now = floatT();
     item._orbit.tOffset += now - item._orbit.pauseStart;
     item._orbit.pauseStart = null;
   }
@@ -3056,7 +3072,7 @@ export async function initAtlas(options = {}) {
   //   tickFloat 對每個 B chip 各自走 _orbit 流動公式 → 必須統一暫停所有 chip 否則環會錯位
   //   seesaw (breath/deform/z-tilt) 也一起 freeze → user 要求 hover 時「完全不動」（先前只暫停 orbit 但 seesaw 持續，視覺像「放慢」）
   function pauseRingFlow() {
-    const now = performance.now() / 1000 - floatStart;
+    const now = floatT();
     companyItems.forEach(item => {
       if (!item._orbit || item._orbit.pauseStart != null) return;
       item._orbit.pauseStart = now;
@@ -3066,7 +3082,7 @@ export async function initAtlas(options = {}) {
     }
   }
   function resumeRingFlow() {
-    const now = performance.now() / 1000 - floatStart;
+    const now = floatT();
     companyItems.forEach(item => {
       if (!item._orbit || item._orbit.pauseStart == null) return;
       item._orbit.tOffset += now - item._orbit.pauseStart;
@@ -3375,10 +3391,12 @@ export async function initAtlas(options = {}) {
     items.forEach(it => { it._introOn = true; });
     FLOAT_MIN_DT = 1000 / FLOAT_FPS_CAP;
     introDone = true;   // hover detail 解禁
+    floatSnap();
   };
   // 進場點燈期間，未亮 wave 的 item 跳過 tickFloat transform/z 寫入（省 style recalc/paint）。預設全亮，
   // 只有下方 intro 分支會先全熄再逐 wave 點回；手機/instant/reduced-motion 不進分支＝維持全亮、行為零變化。
   items.forEach(it => { it._introOn = true; });
+  floatSnap();
   // 提到 if 外：playMapExit 用 WAVES 判哪些 item 是點燈 fade 類、FADE 當退場時長（user 10-03）
   const WAVES = [
     ['fc', 'ff'],                 // 教師
@@ -3405,7 +3423,7 @@ export async function initAtlas(options = {}) {
       const pos = waveNo++ * WAVE_GAP;
       if (prefixes[0] === 'country') LINES_POS = pos + STAG + FADE;
       // wave 起跑即開該批 item 的 tickFloat 寫入（位置由絕對時間定位＝從 opacity~0 起就正確、零跳動）
-      introTween.call(() => { waveItems.forEach(it => { it._introOn = true; }); }, undefined, pos);
+      introTween.call(() => { waveItems.forEach(it => { it._introOn = true; }); floatSnap(); }, undefined, pos);
       // co（hosting 橢圓 chip）進場改 hero clip-reveal random-4-dir（user 2026-07-17）：anchor 即刻可見、
       // span 從隨機四方向 clip+translate 滑入（同 subchip toggle 的 reveal）。span 的 hidden 態在
       // bChipRevealTween 呼叫當下（＝setup t=0）同步 set 好，故 waves 1-3 期間 co 已藏（anchor opacity 0
@@ -3889,7 +3907,7 @@ export async function initAtlas(options = {}) {
     // 切下一個職業：滑出（沿隨機 dir）→ 換內容 + 換色 + 重 fit 寬度 → 從同方向滑入
     function rotateOnce() {
       if (typeof gsap === 'undefined') return;
-      if (document.hidden) return;   // 背景分頁不輪播（對齊 dRelocateTimer）
+      if (document.hidden || SCCDHelpers.motionPaused) return;   // 背景分頁、全站暫停動畫不輪播（對齊 dRelocateTimer）
       idx = (idx + 1) % careersList.length;
       if (tween) tween.kill();
       const rand4 = dirKey === 'top';   // 只有 list（mask）版做四向隨機
@@ -4876,7 +4894,7 @@ export async function initAtlas(options = {}) {
     // 起飛補回的值＝下一幀 tickFloat 會寫的值＝零殘跳；凍結時（floatRunning false）快照即當下值走 else。
     // B 走 else（Phase 2 不 wobble B、rotate 靜態＝快照永不過時）。
     if (floatRunning && item._float && item.category !== 'B') {
-      floatWobble(item, performance.now() / 1000 - floatStart);
+      floatWobble(item, floatT());
     } else {
       if (item._savedTranslate) n.style.translate = item._savedTranslate;
       if (item._savedRotate) n.style.rotate = item._savedRotate;
@@ -5051,6 +5069,7 @@ export async function initAtlas(options = {}) {
         [['left', -1], ['right', 1]].forEach(([dir, step], i) => {
           const btn = document.createElement('button');
           btn.className = 'atlas-list-nav-btn';
+          btn.setAttribute('aria-label', dir === 'left' ? '上一頁' : '下一頁');   // 只有箭頭 icon，報讀軟體要有字
           // 隨機微傾斜存成 CSS var；hover/click 隨機角度改由 arrow-spin 接手（user 2026-09-10，取代舊 CSS :hover +8°）
           const navRot = listNavRot[i] ?? parseFloat(randDeg());
           btn.style.setProperty('--nav-rot', `${navRot}deg`);
@@ -5869,7 +5888,7 @@ export async function initAtlas(options = {}) {
       const ringB = group.filter((/** @type {any} */ it) => it.category === 'B' && it._orbit && it._orbit._ringFlow);
       if (ringB.length === 0) return;
       const newDir = Math.random() < 0.5 ? -1 : 1;
-      const now = performance.now() / 1000 - floatStart;
+      const now = floatT();
       ringB.forEach((/** @type {any} */ item) => {
         const o = item._orbit;
         if (o.dir === newDir) return;
@@ -7397,7 +7416,7 @@ export async function initAtlas(options = {}) {
     const dotsOn = dotPool.splice(0, Math.round(dotPool.length * DOT_SHOW_FRAC)), dotsOff = dotPool;
     dotsOff.forEach(it => it._anchor.classList.add('atlas-dot-off'));
     const dotTimer = setInterval(() => {
-      if (document.hidden || currentView !== 'map' || stage.style.display === 'none') return;
+      if (document.hidden || SCCDHelpers.motionPaused || currentView !== 'map' || stage.style.display === 'none') return;
       // 放大停著不動時節點還在漂（主持環沿橢圓流、合作單位會換位）：文字區域跟著重算，不然流出中間的還是字、流進來的還是點／矩形
       if (textZoomOn) syncTextRegion();
       for (let k = 0; k < DOT_SWAP_N && dotsOn.length && dotsOff.length; k++) {
@@ -7409,15 +7428,6 @@ export async function initAtlas(options = {}) {
       }
     }, DOT_SWAP_MS);
     cleanupFns.push(() => clearInterval(dotTimer));
-    // 橫向手機：mode3 鉛筆在這頁往左開（可視高只有三百多，往上長會頂到 menu 鈕；mode-color-panel.css／.js 看 body.mcp-left）
-    if (SCCDHelpers.isLandscapePhone() && !standbyRoot) {
-      const setMcpLeft = (/** @type {boolean} */ on) => {
-        document.body.classList.toggle('mcp-left', on);
-        window.dispatchEvent(new Event('mcp:axis'));
-      };
-      setMcpLeft(true);
-      cleanupFns.push(() => setMcpLeft(false));
-    }
     // 只要 list 的欄先建好：節點留在星雲（defer＝只建空殼；整份搬進還藏著的 list＝星雲整片不見、init 也白做工）。
     // 之後切 list（finishSwitchToMobileList）／切分頁都會重渲染該欄、再搬進去
     deferListNodes = true;

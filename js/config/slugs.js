@@ -31,8 +31,8 @@ export const PAGE_FILES = {
   support: 'pages/donate.html',
   regulations: 'pages/regulations.html',
   sitemap: 'pages/sitemap.html',
-  links: 'pages/links.html',
-  'student-links': 'pages/hello.html',
+  links: 'pages/links.html',               // 連結頁（可切換 mode）＼ 兩個都是「版型」：實際有哪幾頁、網址叫什麼＝後台 link_pages（見下面「連結頁」）
+  'student-links': 'pages/hello.html',     // 連結頁（固定黑底）／
   404: 'pages/404.html',
 };
 
@@ -52,8 +52,6 @@ export const SLUG_DEFAULTS = {
   'page.support': 'donate',
   'page.regulations': 'regulations-and-policies',
   'page.sitemap': 'site-map',
-  'page.links': 'links',
-  'page.student-links': 'hello',
   'faculty.fulltime': 'full-time-professors',
   'faculty.parttime': 'part-time-professors',
   'faculty.admin': 'administrators',
@@ -115,7 +113,7 @@ function readCache() {
 build(readCache());
 
 // 後台的最新值（單次請求）。resolve 後 table 已換成最新；失敗＝維持上次讀到的／預設
-export const slugsFresh = (async () => {
+const siteSlugsFresh = (async () => {
   try {
     const rows = await fetchCmsJson(`${CMS_API_BASE}/site_slugs?limit=-1&fields=key,slug`, 5000);
     const over = {};
@@ -125,11 +123,47 @@ export const slugsFresh = (async () => {
   } catch (e) { /* 後台連不上／表還沒建 */ }
 })();
 
+// ── 連結頁（linktree，user 2026-12-23「想開多少個就開多少個」）──
+// 後台 link_pages 一列＝一頁：slug 自訂、theme（mode＝可切換／dark＝固定黑底）決定走哪個 route（links／student-links）。
+// 清單存 localStorage（layout-mode.js 首繪前也讀它判版型）；從沒讀到過＝原本就有的兩頁。
+// 程式內部用 ?page=<slug> 帶「是哪一頁」；正式站的網址列寫成 /<slug>（publicPath）。撞名＝網站頁面與後台短網址優先
+const LINK_KEY = 'sccd-link-pages';
+const LINK_ROUTES = { mode: 'links', dark: 'student-links' };
+export const isLinkRoute = (page) => page === 'links' || page === 'student-links';
+/** @type {{ slug: string, theme: string }[]} */
+let linkPages = [{ slug: 'links', theme: 'mode' }, { slug: 'hello', theme: 'dark' }];
+try { const c = JSON.parse(localStorage.getItem(LINK_KEY) || 'null'); if (Array.isArray(c)) linkPages = c; } catch (e) { /* 用預設 */ }
+
+const linkPagesFresh = (async () => {
+  try {
+    const [rows, short] = await Promise.all([
+      fetchCmsJson(`${CMS_API_BASE}/link_pages?sort=sort&limit=-1&fields=slug,theme`, 5000),
+      fetchCmsJson(`${CMS_API_BASE}/redirects?limit=-1&fields=slug`, 5000).catch(() => []),
+    ]);
+    const taken = new Set((short || []).map(r => r && r.slug));
+    linkPages = (rows || []).filter(r => r && /^[a-z0-9-]+$/.test(r.slug) && !taken.has(r.slug)).map(r => ({ slug: r.slug, theme: r.theme }));
+    try { localStorage.setItem(LINK_KEY, JSON.stringify(linkPages)); } catch (e) { /* 同上 */ }
+  } catch (e) { /* 後台連不上 */ }
+})();
+/** 兩張表都是最新的了（失敗也 resolve） */
+export const slugsFresh = Promise.all([siteSlugsFresh, linkPagesFresh]);
+
+/** 這個網址是哪一個連結頁（slug）。/<slug>、links.html?page=<slug> 都認；links.html 沒帶＝同版型的第一頁；不是連結頁／不認得＝null */
+export function linkSlugAt(pathname = window.location.pathname, search = window.location.search) {
+  const last = pathname.replace(/\/$/, '').split('/').pop() || '';
+  const byFile = last.endsWith('.html') ? FILE_PAGES[last.slice(0, -5)] : null;
+  if (last.endsWith('.html') && !isLinkRoute(byFile)) return null;
+  const asked = byFile ? new URLSearchParams(search).get('page') : last;
+  const hit = asked ? linkPages.find(p => p.slug === asked) : linkPages.find(p => (LINK_ROUTES[p.theme] || 'links') === byFile);
+  return hit && (byFile || !(reverse.page && reverse.page[hit.slug])) ? hit.slug : null;
+}
+const linkRouteOf = (slug) => { const p = linkPages.find(x => x.slug === slug); return p ? LINK_ROUTES[p.theme] || 'links' : null; };
+
 // ── 頁面 ──
 /** route 名 → slug（首頁＝''） */
 export const pageSlug = (page) => (page === 'index' ? '' : page === '404' ? '404' : table[`page.${page}`] || page);
 /** slug → route 名（不認得＝null） */
-export const pageOfSlug = (slug) => (slug === '404' ? '404' : (reverse.page && reverse.page[slug]) || null);
+export const pageOfSlug = (slug) => (slug === '404' ? '404' : (reverse.page && reverse.page[slug]) || linkRouteOf(slug));
 
 // 正式站（已設 SPA fallback：CloudFront 403/404→index.html）網址列才用乾淨 slug；其餘（本機、GitHub Pages 預覽）用真實檔案路徑，
 // 任何 server 都找得到實體檔、refresh 不 404。⚠️ 把網域加進來「之前」該站的 fallback 必須先設好（docs/前台上線流程-S3-CloudFront.md）
@@ -142,10 +176,12 @@ export function pagePath(page) {
 
 const FILE_PAGES = Object.fromEntries(Object.entries(PAGE_FILES).map(([page, f]) => [f.split('/').pop().replace('.html', ''), page]));
 /** 目前網址是哪一頁（route 名）。網址列是 slug 或真實檔案路徑都認；不認得＝null */
-export function currentPage(pathname = window.location.pathname) {
+export function currentPage(pathname = window.location.pathname, search = window.location.search) {
   const last = pathname.replace(/\/$/, '').split('/').pop() || '';
   if (!last || pathname === SITE_BASE_PATHNAME) return 'index';
-  return last.endsWith('.html') ? FILE_PAGES[last.slice(0, -5)] || null : pageOfSlug(last);
+  if (!last.endsWith('.html')) return pageOfSlug(last);
+  const page = FILE_PAGES[last.slice(0, -5)] || null;
+  return isLinkRoute(page) ? linkRouteOf(linkSlugAt(pathname, search)) : page;   // 哪個版型看後台，不看是哪個檔
 }
 /** 同上、回檔名（atlas／create／donate…；首頁 index）——舊的「pathname 最後一段去 .html」判頁處用這個，不認得的原樣回 */
 export function currentPageFile() {
@@ -200,8 +236,18 @@ export const readParams = (page) =>
 export const readTabHash = (page) =>
   toInternal(page, '', window.location.hash, fromCleanUrl()).hash.slice(1);
 
+/** 寫進網址列的「路徑＋query＋hash」：search／hash 傳內部寫法 */
+export function publicPath(page, search = '', hash = '') {
+  if (isLinkRoute(page) && CLEAN_URL_HOSTS.includes(window.location.hostname)) {
+    const sp = new URLSearchParams(search), slug = sp.get('page');
+    sp.delete('page');
+    if (slug) return SITE_BASE_PATHNAME + slug + (sp.size ? '?' + sp : '') + hash;
+  }
+  const q = toPublic(page, search, hash);
+  return pagePath(page) + q.search + q.hash;
+}
+
 /** 給人分享／複製的完整網址：search／hash 傳內部寫法 */
 export function publicUrl(page, search = '', hash = '') {
-  const q = toPublic(page, search, hash);
-  return window.location.origin + pagePath(page) + q.search + q.hash;
+  return window.location.origin + publicPath(page, search, hash);
 }

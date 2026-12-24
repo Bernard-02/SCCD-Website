@@ -531,6 +531,8 @@
       padding-bottom: var(--courses-m-bottom-pad);
     }
     #courses-content-section .courses-content-row { gap: 0; }
+    /* 蓋 ≥768 的底色：iPad／橫向手機的 program 列會多一條白帶把卡片切掉（user 2026-12-23，同直向手機＝透明） */
+    #courses-content-section .courses-program-bar { background: none; }
     /* 三個 program 疊著捲（user 2026-11-04 手機也跟 pc 一樣往下排）：年級 bar 每個 panel 一條，只顯示目前 program 那條
        （courses-section-switch syncGradeSpy 掛 .is-current）。
        年級／program 間距＝落點＋2×sm（同 faculty 牆距）：點年級落在落點時上一個年級整段已捲出視窗頂（＋旋轉卡角餘量），

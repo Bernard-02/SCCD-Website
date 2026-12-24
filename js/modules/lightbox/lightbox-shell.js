@@ -307,7 +307,51 @@ function uncoverModeBtn() {
   modeBtnStandIn = null;
 }
 
-export function enterLightboxMode({ keepHeader = false, menuBack = null } = {}) {
+// ── 焦點鎖在浮動視窗裡（無障礙標章退件 2026-12-23：視窗沒關之前，Tab 不能跑到後面的頁面）──
+// 每個 enter 帶自己的視窗根元素（trap），疊著開（PDF 上再開分享）＝後開的那個說了算；exit 依序退。
+// Tab 一律自己接手排下一個（不交給瀏覽器照 DOM 順序走）：手機 slide-in 的返回鍵是 header 的 menu 鈕、不在視窗裡，
+// 照 DOM 順序會先經過整頁才回得來。iframe（YouTube）裡面的 Tab 收不到，出來後下一下 Tab 會被拉回視窗
+/** @type {(HTMLElement | null)[]} */
+const trapStack = [];
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, iframe, video[controls], [tabindex]:not([tabindex="-1"])';
+function trapTargets() {
+  const top = trapStack[trapStack.length - 1];
+  if (!top) return [];
+  /** @type {Element[]} */
+  const roots = slideInOpen ? [...document.querySelectorAll('.mobile-menu-btn'), top] : [top];
+  return /** @type {HTMLElement[]} */ (roots.flatMap(r => (r.matches(FOCUSABLE) ? [r] : [...r.querySelectorAll(FOCUSABLE)])))
+    .filter(el => !el.closest('[inert]') && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+}
+function onTrapKeydown(/** @type {KeyboardEvent} */ e) {
+  const top = trapStack[trapStack.length - 1];
+  if (e.key !== 'Tab' || !top) return;
+  e.preventDefault();
+  const list = trapTargets();
+  if (!list.length) { top.focus({ preventScroll: true }); return; }
+  const i = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
+  const next = i === -1 ? (e.shiftKey ? list.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + list.length) % list.length;
+  list[next].focus();
+}
+function pushTrap(/** @type {HTMLElement | null} */ root) {
+  trapStack.push(root);
+  if (!root) return;
+  if (trapStack.filter(Boolean).length === 1) document.addEventListener('keydown', onTrapKeydown, true);
+  // 焦點還在後面的頁面（開它的那顆鈕）＝先移進視窗本體；caller 自己移過的不動。視窗本體不是互動元素、不畫外框（typography.css）
+  requestAnimationFrame(() => {
+    if (trapStack[trapStack.length - 1] !== root || root.contains(document.activeElement)) return;
+    if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '-1');
+    root.setAttribute('data-focus-trap', '');
+    root.focus({ preventScroll: true });
+  });
+}
+function popTrap() {
+  trapStack.pop();
+  if (!trapStack.some(Boolean)) document.removeEventListener('keydown', onTrapKeydown, true);
+}
+
+/** @param {{ keepHeader?: boolean, menuBack?: (() => void) | null, trap?: HTMLElement | null }} [opts] trap＝這個浮動視窗的根元素（焦點鎖在裡面） */
+export function enterLightboxMode({ keepHeader = false, menuBack = null, trap = null } = {}) {
+  pushTrap(trap);
   if (openCount === 0) {
     slideInOpen = !!menuBack;
     savedFocusEl = document.activeElement; // 無障礙：存開啟 lightbox 的觸發元素，exit 時還焦
@@ -332,6 +376,7 @@ export function enterLightboxMode({ keepHeader = false, menuBack = null } = {}) 
 }
 
 export function exitLightboxMode({ deferHeaderShow = false } = {}) {
+  popTrap();
   openCount = Math.max(0, openCount - 1);
   if (openCount === 0) {
     if (scrollLockCleanup) { scrollLockCleanup(); scrollLockCleanup = null; }
@@ -370,6 +415,8 @@ export function exitLightboxMode({ deferHeaderShow = false } = {}) {
 // SPA 換頁時呼叫（main-modular.js cleanupPageModules）：強制歸零，避免任何 modal 沒走 exit 流程時 state 殘留
 export function resetLightboxMode() {
   openCount = 0;
+  trapStack.length = 0;
+  document.removeEventListener('keydown', onTrapKeydown, true);
   document.body.classList.remove('lightbox-keep-header');
   savedFocusEl = null; // SPA 換頁清掉，不把焦點還到舊頁元素
   restoreLightboxTops();

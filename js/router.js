@@ -9,18 +9,19 @@ import { runPageExit } from './modules/ui/page-exit.js';
 import { initFooter, syncFooterSource } from './footer.js';
 import { playFooterExit, closeFooter, setFooterBtnRouteHidden } from './modules/ui/footer-scatter.js';
 import { holdModeColorPanel } from './modules/ui/mode-color-panel.js';
+import { holdA11yCap } from './modules/ui/motion-pause.js';
 import { SITE_BASE, SITE_BASE_PATHNAME, sitePath } from './modules/ui/site-base.js';
 import { releaseSnapHold } from './modules/ui/snap-scroll.js';
 import { lockForDeepLink, unlockDeepLink } from './modules/ui/deeplink-lock.js';
 import { CMS_API_BASE } from './config/api.js';
-import { PAGE_FILES, pageOfSlug, pagePath, toPublic, toInternal, slugsFresh } from './config/slugs.js';
+import { ACCESS_KEYS } from './config/access-keys.js';
+import { PAGE_FILES, currentPage, isLinkRoute, linkSlugAt, publicPath, toPublic, toInternal, slugsFresh } from './config/slugs.js';
 
 // ── 路由表 ────────────────────────────────────────────────────
 // 頁面清單與對外 slug 都在 js/config/slugs.js（PAGE_FILES／SLUG_DEFAULTS＋後台 site_slugs）。這裡只認兩種寫法：
 // 真實檔名（/about.html、/pages/about.html：站內連結、本機與預覽站的網址列）與 slug（/about：正式站的網址列）。
 // 舊 slug 一律不留 alias（user 2026-11-16）：要留的舊網址到後台 redirects 補一筆（冷載入走 tryShortLink）
 const ROUTES = Object.fromEntries(Object.entries(PAGE_FILES).map(([page, htmlFile]) => [page, { page, htmlFile }]));
-const FILE_ROUTES = Object.fromEntries(Object.values(ROUTES).map(r => ['/' + r.htmlFile.split('/').pop(), r]));
 
 const NOT_FOUND_ROUTE = ROUTES['404'];
 
@@ -105,31 +106,34 @@ function stripBase(pathname) {
   return pathname;
 }
 
-function resolveRoute(pathname) {
+// search 只有連結頁用得到（links.html?page=<slug>）
+function resolveRoute(pathname, search = '') {
   // 移除 /pages/ 前綴（如果從 pages/ 子目錄點擊連結）
   const normalized = stripBase(pathname).replace(/^\/pages\//, '/').replace(/\/$/, '') || '/';
   if (normalized === '/') return ROUTES.index;
-  if (normalized.endsWith('.html')) return FILE_ROUTES[normalized] || null;
-  return ROUTES[pageOfSlug(normalized.slice(1))] || null;
+  if (normalized.lastIndexOf('/') > 0) return null;   // 只有一層
+  return ROUTES[currentPage(normalized, search)] || null;
 }
 
 // 網址列（對外寫法）→ 這頁的內部 search／hash。乾淨網址只認 slug；真實檔案路徑（站內連結開新分頁、本機）內部代號也收
 function readLocation(route) {
   const { pathname, search, hash } = window.location;
-  return toInternal(route.page, search, hash, !pathname.endsWith('.html'));
+  return internalOf(route, pathname, search, hash, !pathname.endsWith('.html'));
+}
+// 連結頁：是哪一頁一律收成 ?page=<slug>（寫進網址列時 publicPath 再換回 /<slug>）
+function internalOf(route, pathname, search, hash, strict) {
+  if (!isLinkRoute(route.page)) return toInternal(route.page, search, hash, strict);
+  const sp = new URLSearchParams(search), slug = linkSlugAt(pathname, search);
+  if (slug) sp.set('page', slug);
+  return { search: '?' + sp, hash };
 }
 // 網址列換成這頁目前的對外寫法（不換頁）：舊寫法進來的、後台剛改了 slug 的，都收斂成同一個可分享的網址
 function canonicalize(route, internal) {
   if (route.page === 'index' || route.page === '404') return;
-  const pub = toPublic(route.page, internal.search, internal.hash);
-  const url = pagePath(route.page) + pub.search + pub.hash;
+  const url = publicPath(route.page, internal.search, internal.hash);
   const { pathname, search, hash } = window.location;
   if (url !== pathname + search + hash) history.replaceState(history.state, '', url);
 }
-
-// ── pushState 網址 ─────────────────────
-// 正式站＝乾淨 slug（/about）、其餘＝真實檔案路徑（/pages/about.html）：判法與 CLEAN_URL_HOSTS 在 js/config/slugs.js pagePath
-const pushPath = (route) => pagePath(route.page);
 
 // ── Prefetch on intent（hover / touchstart）──────────────────────
 // 業界標準（Next.js <Link prefetch> / Remix loader / instant.page）：使用者一表現出導航意圖
@@ -170,11 +174,27 @@ function getRouteAnnouncer() {
     region = document.createElement('div');
     region.id = 'sr-route-announcer';
     region.className = 'sr-only';
+    region.setAttribute('role', 'status');
     region.setAttribute('aria-live', 'polite');
     region.setAttribute('aria-atomic', 'true');
     document.body.appendChild(region);
   }
   return region;
+}
+// 快捷鍵定位點（導盲磚 :::，無障礙標章 2.4.5）：U＝上方（寫在 pages/header.html，header 載入時才有）、
+// C＝主要內容前、Z＝footer 前；C／Z 掛在 body 層＝只換 <main> 的 SPA 換頁不會洗掉。平常藏著、鍵盤聚焦才滑出（同 skip link）。
+// title 一律從 ACCESS_KEYS 拿＝跟網站導覽頁的說明同一句
+export function ensureGuideBricks() {
+  const mk = (/** @type {string} */ key) => {
+    const a = document.createElement('a');
+    a.id = key; a.href = `#${key}`; a.accessKey = key; a.className = 'guide-brick'; a.textContent = ':::';
+    return a;
+  };
+  const main = document.getElementById('page-content');
+  if (main && !document.getElementById('C')) main.before(mk('C'));
+  const footer = document.querySelector('#site-footer-static, #site-footer');
+  if (footer && !document.getElementById('Z')) footer.before(mk('Z'));
+  ACCESS_KEYS.forEach(({ key, zh }) => document.getElementById(key)?.setAttribute('title', zh));
 }
 function announceAndFocusMain(main) {
   getRouteAnnouncer().textContent = document.title || '';
@@ -229,7 +249,7 @@ async function loadPage(route, search = '', fromUserNav = false) {
     // 看 body.page-links＝畫面上現在是哪種（中途被新 nav 作廢、header 收著時，下一次照樣補進場）
     const linkSwap = fromUserNav && LINK_PAGES.includes(route.page) !== document.body.classList.contains('page-links');
     const [res] = await Promise.all([fetch(fetchUrl), pageExit, playFooterExit(), playPageIndicatorExit(),
-      noFooter ? setFooterBtnRouteHidden(true) : null, cornerSwap ? holdModeColorPanel(true) : null,
+      noFooter ? setFooterBtnRouteHidden(true) : null, cornerSwap ? holdModeColorPanel(true) : null, cornerSwap ? holdA11yCap(true) : null,
       linkSwap || to404 ? playHeaderChromeExit() : null]);
     if (isStale()) return; // 中途有新 nav，放棄這次（不 cleanup 不 swap，讓新 nav 接手）
     if (!res.ok) throw new Error(`Failed to load ${route.htmlFile}`);
@@ -288,6 +308,7 @@ async function loadPage(route, search = '', fromUserNav = false) {
       document.body.classList.toggle('no-footer', shouldHide);   // 沒 footer＝沒右下 footer 鈕 → mode3 鉛筆回角落（mode-color-panel.css）
       swappedOnce = true;
       holdModeColorPanel(false);   // 位置換好了：鉛筆放回（跟上面的 footer 鈕同拍）
+      holdA11yCap(false);          // 無障礙膠囊同一欄、同一套（真桌面：footer 鈕上方 ↔ 角落）
       // footer 容器換頁不換（只 swap <main>）＝永遠是「硬載入那頁」的 DOM。library/atlas/create/404 的
       // #site-footer 沒寫 .snap-zone → 從那些頁進站後全 session footer 都不是 snap 點 → mandatory 在
       // content section 以下找不到落點、一律彈回上一個 snap 點（user 報「捲不到 footer」）。router 補掛
@@ -383,6 +404,7 @@ async function loadPage(route, search = '', fromUserNav = false) {
       loadPage(NOT_FOUND_ROUTE, search);
     } else {
       holdModeColorPanel(false);   // 換頁前收起的鉛筆別卡在藏起
+      holdA11yCap(false);
     }
   }
 }
@@ -411,9 +433,11 @@ async function tryShortLink(logicalPath) {
 }
 
 export function reloadCurrentRoute() {
-  const route = resolveRoute(window.location.pathname) || NOT_FOUND_ROUTE;
+  const route = resolveRoute(window.location.pathname, window.location.search) || NOT_FOUND_ROUTE;
   loadPage(route, readLocation(route).search);
 }
+// 連結頁在後台被關掉／改了網址、這台還記得舊清單：links.js 抓到空的才知道
+export function showNotFound() { loadPage(NOT_FOUND_ROUTE); }
 
 // 會播 deep-link 呈現的頁與觸發條件（同各頁 init 判斷）：activities/admission/faculty 看 ?section、curriculum 看
 // ?program、library 看 item 級 hash（純分頁名只切分頁不呈現）。這些頁呈現完成（含 fallback）時自己 unlockDeepLink()
@@ -444,10 +468,10 @@ function crossesLinkPages(page) {
 
 export function navigateTo(url) {
   const u = new URL(url, window.location.origin);
-  const route = resolveRoute(u.pathname) || NOT_FOUND_ROUTE;
+  const route = resolveRoute(u.pathname, u.search) || NOT_FOUND_ROUTE;
   // 連結帶的分頁可能是內部代號（程式組的 href）或 slug（貼進後台的對外網址）→ 先收成內部代號給頁面用，
   // 寫進網址列的（pub）再換成 slug（js/config/slugs.js）
-  const { search, hash } = toInternal(route.page, u.search, u.hash, false);
+  const { search, hash } = internalOf(route, u.pathname, u.search, u.hash, false);
   const pub = toPublic(route.page, search, hash);
   // ponytail: 跨組＝退場播完後整頁載入（直接開真實檔案，不經正式站的 SPA 殼）。要無縫換頁得讓 header／menu／鉛筆等
   // 常駐模組手上的版型 MediaQueryList 能中途換判法，目前沒必要
@@ -472,11 +496,9 @@ export function navigateTo(url) {
   setNavActive(route.page);
 
   // pushState 網址：預設真實檔案路徑（/pages/X.html，本地/未設 fallback 都能 refresh）；
-  // CLEAN_URL_HOSTS 內的正式站才輸出乾淨 URL。子路徑部署時 SITE_BASE_PATHNAME 帶站台根前綴。見 pushPath。
-  const realPath = pushPath(route);
-
+  // CLEAN_URL_HOSTS 內的正式站才輸出乾淨 URL。子路徑部署時 SITE_BASE_PATHNAME 帶站台根前綴。見 slugs.js publicPath。
   // 保留 hash 供 deep link 使用（如 library.html#a-2024-01）
-  window.history.pushState({ page: route.page }, '', realPath + pub.search + pub.hash);
+  window.history.pushState({ page: route.page }, '', publicPath(route.page, search, hash));
   // fromUserNav=true：使用者主動點連結才會走這（refresh / popstate / 初始載入不經此）→ 准許 deep-link 導航動畫
   return loadPage(route, search, true);
 }
@@ -514,6 +536,14 @@ export function initRouter() {
     if (!main) return;
     e.preventDefault();
     main.focus();   // 會捲到 main 起點（同原本錨點跳轉）
+  });
+  ensureGuideBricks();
+  // 定位點同 skip link：不走錨點跳轉（網址改 # 會觸發 popstate）。按快捷鍵＝瀏覽器對它發 click → 焦點移到定位點本身、報讀它的 title
+  document.addEventListener('click', (e) => {
+    const brick = /** @type {HTMLElement | null} */ ((/** @type {Element} */ (e.target))?.closest?.('.guide-brick[accesskey]'));
+    if (!brick) return;
+    e.preventDefault();
+    brick.focus();
   });
 
   // 攔截所有內部連結點擊
@@ -572,7 +602,7 @@ export function initRouter() {
 
   // 瀏覽器上一頁/下一頁
   window.addEventListener('popstate', () => {
-    const route = resolveRoute(window.location.pathname) || NOT_FOUND_ROUTE;
+    const route = resolveRoute(window.location.pathname, window.location.search) || NOT_FOUND_ROUTE;
     // 上一頁跨進／跨出連結頁：樣式表的改寫要跟著換＝整頁重載（網址列已是目標頁）
     if (route !== NOT_FOUND_ROUTE && crossesLinkPages(route.page)) { window.location.reload(); return; }
     loadPage(route, readLocation(route).search);
@@ -585,8 +615,8 @@ export function initRouter() {
   }
 
   // 初始路由（頁面首次載入）；首頁判斷用剝掉子路徑前綴後的邏輯路徑
-  const { pathname } = window.location;
-  const initRoute = resolveRoute(pathname);
+  const { pathname, search: initSearch } = window.location;
+  const initRoute = resolveRoute(pathname, initSearch);
   const logicalPath = stripBase(pathname);
   const handoff = sessionStorage.getItem(NAV_HANDOFF_KEY) === '1';
   sessionStorage.removeItem(NAV_HANDOFF_KEY);
@@ -606,13 +636,22 @@ export function initRouter() {
     loadPage(route, here.search, userNav);
   };
   // 後台的 slug 表晚到、而且改過：網址列收斂成最新寫法（這台存的是舊表、照舊 slug 開進來的）
-  slugsFresh.then(() => { if (currentRoute) canonicalize(currentRoute, readLocation(currentRoute)); });
+  slugsFresh.then(() => {
+    if (!currentRoute) return;
+    if (isLinkRoute(currentRoute.page)) {
+      // 連結頁後台剛改過：外觀（可切換／固定黑底）換了＝換成對的版型重載入；被關掉／改了網址＝404
+      const now = resolveRoute(window.location.pathname, window.location.search);
+      if (!now) { showNotFound(); return; }
+      if (now !== currentRoute) { loadPage(now, readLocation(now).search); return; }
+    }
+    canonicalize(currentRoute, readLocation(currentRoute));
+  });
   if (initRoute && initRoute.page !== 'index') {
     start(initRoute);
   } else if (!initRoute && logicalPath !== '/' && logicalPath !== '/index.html') {
     // 不認得的路徑：可能是後台剛改的 slug（這台還沒讀到）→ 等最新的表再認一次；還是沒有才查後台短網址，都沒有＝404
     Promise.race([slugsFresh, new Promise(r => setTimeout(r, 3000))]).then(() => {
-      const late = resolveRoute(pathname);
+      const late = resolveRoute(pathname, initSearch);
       if (late && late.page !== 'index') { start(late); return; }
       tryShortLink(logicalPath).then((hit) => { if (!hit) loadPage(NOT_FOUND_ROUTE, window.location.search); });
     });

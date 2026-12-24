@@ -15,6 +15,9 @@ import { initOrientationReload } from './modules/ui/orientation-reload.js';
 import { keepOnOrientationReload, takeOrientationRestore } from './modules/ui/orientation-restore.js';
 import { initCustomScrollbar } from './modules/ui/custom-scrollbar.js';
 import { initModeColorPanel } from './modules/ui/mode-color-panel.js';
+import { initFocusRing } from './modules/ui/focus-ring.js';
+import { initLangTag } from './modules/ui/lang-tag.js';
+import { initMotionPause } from './modules/ui/motion-pause.js';
 import { installReducedMotionGsap, prefersReducedMotion } from './modules/ui/reduce-motion.js';
 import { loadUiLabels, applyUiLabels } from './modules/ui/ui-labels.js';
 import { navChipHidden, pickNavDir, NAV_CHIP_SHOWN, ensureIconClipWrap } from './modules/ui/scroll-animate.js';
@@ -288,6 +291,7 @@ export function initPageModules(page, searchParams = new URLSearchParams(), from
   // header 已抓過 ui_labels → 吃 single-flight 快取不多打請求；回來時 title 已被 router 換掉＝使用者已離頁，不蓋
   const staticTitle = document.title;
   loadUiLabels().then(map => {
+    if (page === 'links' || page === 'student-links') return;   // 連結頁的標題在後台 link_pages（links.js 設）
     const row = map[`nav.${page === 'generate' ? 'create' : page}`];
     if (row?.en && document.title === staticTitle) document.title = [row.en, row.zh].filter(Boolean).join(' ');
   });
@@ -772,9 +776,9 @@ export function initPageModules(page, searchParams = new URLSearchParams(), from
     import('./modules/pages/legal-data-loader.js').then(m => { if (alive()) { m[legalLoader](); m.bindLegalColumnWheel(); } });
   }
 
-  // --- 連結頁（linktree：public /links、學生版 /hello）---
+  // --- 連結頁（linktree：可切換 mode／固定黑底兩種版型；有哪幾頁＝後台 link_pages）---
   if (page === 'links' || page === 'student-links') {
-    import('./modules/pages/links.js').then(m => { if (alive()) m.initLinks(page); });
+    import('./modules/pages/links.js').then(m => { if (alive()) m.initLinks(); });
   }
 
   // --- 404 Page ---
@@ -799,6 +803,9 @@ document.addEventListener('DOMContentLoaded', function () {
   initSmoothScroll();
   initIdleStandby();
   initCustomScrollbar();
+  initFocusRing();           // 鍵盤焦點框：壓在全站最上面、不會被裁切框裁掉
+  initLangTag();             // 英文元素自動標 lang="en"（報讀軟體換英文發音）
+  initMotionPause();         // 全站暫停／播放動畫
   // 純觸控裝置（iPad／手機 Safari）工具列收展會發 resize：ScrollTrigger 每次都 refresh＝捲動中反覆重算、越過邊界的 callback 可能漏
   // （DSD sticky 卡 iPad 實測偶爾不現身，user 2026-11-02）。只在寬度變（轉向）才 refresh；桌面不受影響
   if (typeof ScrollTrigger !== 'undefined') ScrollTrigger.config({ ignoreMobileResize: true });

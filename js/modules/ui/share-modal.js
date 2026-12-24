@@ -234,7 +234,7 @@ function openShareLightbox(url, cardBg, backBg) {
     shareOpen = true;
     noDim = !document.body.classList.contains('lightbox-open');   // 沒疊在別的 lightbox 上
     if (noDim) document.documentElement.classList.add('overlay-no-dim');
-    enterLightboxMode({ keepHeader: noDim });
+    enterLightboxMode({ keepHeader: noDim, trap: document.getElementById('share-lightbox') });
     // 開著時換頁（點 logo 回首頁等）：share 跟頁面退場同拍收；一頁只掛一次（router 換頁時清空 handler）
     if (!exitRegistered) {
       exitRegistered = true;

@@ -95,6 +95,8 @@
 
   /* 控制盒共用高度（rotation box 以 Custom 展開為準；mode／save 盒同用） */
   --rotation-box-min-height: calc(132px * var(--scale));   /* 改這個數字要同步 utils.js updateDesktopScale 的 672（＝540＋這個） */
+  /* mode3 膠囊右半＝色環 72＋右留白；右留白＝左邊 icon 的留白，盒高改了自動跟著對稱 */
+  --wheel-half-w: calc(72px * var(--scale) + (var(--rotation-box-min-height) - var(--button-icon-size)) / 2);
 
   --icon-size: calc(24px * var(--scale)); /* 桌面右欄三顆（色 bar reset／shuffle／角度 reset）；圖案約佔 viewBox 75%（視覺 ≈ 18） */
   --button-icon-size: calc(48px * var(--scale)); /* Custom/Auto/Standard/Inverse 按鈕內的 icon */
@@ -281,7 +283,7 @@ body.create-kb-open #site-header {
 :is(#input-box, #mobile-input-box):read-only { caret-color: transparent; }
 .create-fake-caret {
   position: absolute;
-  width: 1.5px;
+  width: 2px;   /* header logo 的打字游標同粗（header.js triggerGenerateLogo），兩邊一起改 */
   background: currentColor;   /* ＝字色：mode1／2 輸入框字色同 #create-app；切 mode、mode3 換色都跟著走（原本 JS 對位時寫死 inline＝切完留舊色） */
   pointer-events: none;
   display: none;
@@ -381,11 +383,11 @@ body.create-kb-open #site-header {
 body.mode-color .control-box {
   background-color: var(--list-zebra-strip, rgba(255, 255, 255, 0.15)); /* alpha 依 hue 由 theme-toggle 設 */
 }
-/* mode3 膠囊右半（colorpicker 盒 108）：wheel 靠左、右 pad 36
-   → [36][icon48][36][wheel72][36] 兩端對稱 36。 */
+/* mode3 膠囊右半（colorpicker 盒 --wheel-half-w）：wheel 靠左
+   → [42][icon48][42][wheel72][42] 兩端對稱。 */
 #create-app.wireframe-mode #colorpicker-box {
   padding-left: 0;
-  padding-right: calc(36px * var(--scale));
+  padding-right: calc(var(--wheel-half-w) - 72px * var(--scale));
 }
 
 /* #create-app scope 的盒對比色（不動 library/atlas 共用的全域 --lib-*）：
@@ -447,7 +449,7 @@ body.mode-color .control-box {
   /* position＋z 1：colorpicker 盒（z 2）疊在膠囊右半之上 */
   position: relative;
   z-index: 1;
-  /* 圓鈕；mode3 由這顆圓往右長成膠囊（寬 120→120+108、半徑固定）。icon 釘左 36（＝120 圓置中位），變寬時不跑。
+  /* 圓鈕；mode3 由這顆圓往右長成膠囊（寬＝盒高→盒高＋--wheel-half-w、半徑固定）。icon 釘左（＝圓置中位），變寬時不跑。
      收合 delay dur-micro＝色環先收、膠囊再縮（展開無 delay，見下條） */
   border-radius: calc(var(--rotation-box-min-height) / 2);
   align-items: flex-start;
@@ -455,7 +457,7 @@ body.mode-color .control-box {
   transition: width var(--dur-medium) var(--ease-standard) var(--dur-micro), background-color var(--dur-base) ease;
 }
 #create-app.wireframe-mode #colormode-box {
-  width: calc(var(--rotation-box-min-height) + 108px * var(--scale));
+  width: calc(var(--rotation-box-min-height) + var(--wheel-half-w));
   transition: width var(--dur-medium) var(--ease-standard), background-color var(--dur-base) ease;
 }
 /* mode3 穩態盒底不過渡：--list-zebra-strip 隨 hue 每幀變，bg transition 會拖在 body 後面。
@@ -472,24 +474,24 @@ html:not(.mode-switching) body.mode-color #create-app.wireframe-mode #colormode-
   display: none;
   position: relative;
   z-index: 2; /* 疊在 mode 鈕膠囊（z 1）右半之上 */
-  padding: calc(24px * var(--scale)); /* 色環 72 = 盒 120 − 2×24（#colorpicker-container 的 72／top 24 同步） */
+  padding: calc(24px * var(--scale)); /* 色環是 absolute、位置看 #colorpicker-container */
   overflow: hidden; /* 色環 clip-reveal 遮罩 */
-  /* 本盒無底：膠囊由 #colormode-box 長出，本盒＝疊在膠囊右半 108 的透明遮罩。
+  /* 本盒無底：膠囊由 #colormode-box 長出，本盒＝疊在膠囊右半的透明遮罩。
      負 margin＝自身寬＋panel gap → 佔位淨 0；右圓角＝膠囊右端，色環升起時沿膠囊形裁 */
-  margin-left: calc(-1 * (108px * var(--scale) + var(--panel-gap)));
+  margin-left: calc(-1 * (var(--wheel-half-w) + var(--panel-gap)));
   border-radius: 0 calc(var(--rotation-box-min-height) / 2) calc(var(--rotation-box-min-height) / 2) 0;
-  /* width 恆 108（不隨 mode 變）：離開 mode3 時 class 一掉也不會瞬塌 */
-  width: calc(108px * var(--scale));
+  /* width 恆定（不隨 mode 變）：離開 mode3 時 class 一掉也不會瞬塌 */
+  width: var(--wheel-half-w);
 }
 #create-app #colorpicker-box {
   background-color: transparent; /* 蓋掉 .control-box 各 mode 淡疊底（特異度 2 id） */
 }
 
 /* 三塊微傾（角度 JS 寫 --ctl-rot，create-app.js tiltControlBoxes；user 2026-10-21）：個別 rotate 屬性、不進 transform transition。
-   色環盒＝膠囊右半的疊層，跟膠囊同角度、繞「膠囊中心」轉才合成一塊：本盒左緣＝膠囊左＋R（膠囊寬 R＋108），
-   膠囊中心＝左＋(R＋108)/2 → 對本盒左緣 (108−R)/2 */
+   色環盒＝膠囊右半的疊層，跟膠囊同角度、繞「膠囊中心」轉才合成一塊：本盒左緣＝膠囊左＋R（膠囊寬 R＋W，W＝--wheel-half-w），
+   膠囊中心＝左＋(R＋W)/2 → 對本盒左緣 (W−R)/2 */
 .control-panel > .control-box { rotate: var(--ctl-rot, 0deg); }
-#colorpicker-box { transform-origin: calc((108px * var(--scale) - var(--rotation-box-min-height)) / 2) 50%; }
+#colorpicker-box { transform-origin: calc((var(--wheel-half-w) - var(--rotation-box-min-height)) / 2) 50%; }
 
 /* 色環 reveal：膠囊先長完，色環才由上/下 clip-reveal 升起（遮罩＝色環自己的圓，動畫期間 overflow:clip）。
    位移由 ui-state.js GSAP 驅動，勿掛 CSS transition（會跟 GSAP inline transform 互搶）。 */
@@ -508,7 +510,7 @@ html:not(.mode-switching) body.mode-color #create-app.wireframe-mode #colormode-
 #colorpicker-container {
   position: absolute;
   left: 0;                          /* 貼盒內容左緣（colorpicker padding-left:0）*/
-  top: calc(24px * var(--scale));   /* = box padding-top → 垂直置中於 120 盒（24 上 + 72 + 24 下）*/
+  top: calc((var(--rotation-box-min-height) - 72px * var(--scale)) / 2);   /* 膠囊內上下置中，盒高改了自動跟（原寫死 24＝舊盒高 120，user 2026-12-23） */
   width: calc(72px * var(--scale));
   height: calc(72px * var(--scale));
   border-radius: 50%;

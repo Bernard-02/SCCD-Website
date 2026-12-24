@@ -23,11 +23,13 @@ const isDesk = () => DESK_MQ.matches;
 // 圓鈕直徑＝capsule 粗細：CSS --mcp-h（真桌面 48／其餘 44，同 header mode/menu 鈕）；展開長＝留白 20 + 色條 160 + 17 + play 20 + chevron 格
 //（css .mcp-cap-row 同步；四段間距推導見該處）。真桌面長在寬（往左）、其餘長在高（往上，css 直排段）
 const capH = () => parseFloat(getComputedStyle(cap).getPropertyValue('--mcp-h')) || 48;
-const capLen = () => capH() + 217;
-// 往左開（長在寬）：真桌面，或頁面掛 body.mcp-left（World 頁橫向手機，atlas.js；css 直排段同判）
+// 往上開放不下時 CSS 會把色條縮短（--mcp-bar：不超過 menu 鈕底＋sm）→ 展開長直接量 row，不自己再算一次
+const capLen = () => capRow.getBoundingClientRect()[capDim()] || capH() + 217;
+// 往左開（長在寬）：真桌面，或 body.mcp-left＝橫向手機（initModeColorPanel 掛；css 直排段同判）
 const isHoriz = () => isDesk() || document.body.classList.contains('mcp-left');
 const capDim = () => (isHoriz() ? 'width' : 'height');
-const capBottom = () => isDesk() ? SCCDHelpers.headerGeom().btnTop : 32;   // .mcp-cap-mask bottom（css 同步；桌面＝--desk-bottom-anchor）
+// .mcp-cap-mask 的 bottom：直接量（真桌面＝--desk-bottom-anchor；其餘版型鉛筆疊在無障礙膠囊上面、跟著有沒有 footer 鈕變）
+const capBottom = () => parseFloat(getComputedStyle(cap.parentElement).bottom) || 32;
 const ICON_SWAP = 0.4;   // chevron clipRevealIconSwap 每半段秒數；色條/play 進退場也用同長度
 // 色條／play icon 各自四向隨機進退場（user 2026-10-01，同 clipRevealIconSwap 四向）；±110＝整條真的出遮罩
 // （色條遮罩外擴 1px 給 indicator，±100 會在邊上留一條 1px）
@@ -40,7 +42,7 @@ function hideCap(onComplete) {
   gsap.to(cap, { ...capDir, duration: DUR.medium, ease: EASE.enter, overwrite: 'auto', onComplete });
 }
 
-let root, cap, capToggle, capIcon, capPlay, playIcon, bar, barTrack, barInd, barIndWrap, capReveal;
+let root, cap, capRow, capToggle, capIcon, capPlay, playIcon, bar, barTrack, barInd, barIndWrap, capReveal;
 let capColorTween = null;   // 收起時底色 active→inactive 的補間（open 要殺掉＋清 inline）
 let isOpen = false;
 let dragging = false;
@@ -134,8 +136,14 @@ function publishFootprint() {
   document.body.style.setProperty('--mcp-footprint-x', `calc(var(--mcp-right, var(--container-padding)) + ${isHoriz() ? len : capH()}px)`);
 }
 
-// running → 顯示 pause（點了會停）；paused → 顯示 play
-const playIconClass = () => `icon ${isColorLoopRunning() ? 'icon-pause' : 'icon-play'}`;
+// running → 顯示 pause（點了會停）；paused → 顯示 play。
+// 全站暫停動畫中（無障礙膠囊）變色本來就停著＝顯示 play、這顆不能按（要播＝放開全站那顆；user 2026-12-23）
+const playIconClass = () => `icon ${isColorLoopRunning() && !SCCDHelpers.motionPaused ? 'icon-pause' : 'icon-play'}`;
+function syncPlay() {
+  capPlay.disabled = SCCDHelpers.motionPaused;
+  // 收著／正在收＝icon 不動（正在滑出遮罩），下次 open() 照當下狀態擺
+  if (isOpen && playIcon.className !== playIconClass()) clipRevealIconSwap(playIcon, playIconClass(), { duration: ICON_SWAP });
+}
 function onPlayClick(e) {
   e.stopPropagation();
   if (isColorLoopRunning()) stopSiteColorLoop(); else startSiteColorLoop();
@@ -259,7 +267,7 @@ function shouldShow() {
   // lightbox／桌面色卡／手機滿版 slide-in 開著都留在原位、被蓋過去（user 2026-11-16「鉛筆不需要消失」；slide-in 11-19 跟 header mode 鈕、footer 鈕一起改）
   const vid = document.getElementById('video-player-overlay');
   if (vid && vid.style.display === 'flex') return false;                // 自架 video player（無 class，看 inline display）
-  // footer 打開＝不出現在 footer 裡（user 2026-11-04；整屏版蓋滿畫面）。真桌面卡底在鈕列上方、鉛筆照常
+  // footer 打開＝不出現在 footer 裡（user 2026-11-04；整屏版蓋滿畫面）。真桌面的鉛筆在 footer 鈕左邊、卡底在它上方＝照常
   if (!isDesk() && document.body.classList.contains('footer-card-open')) return false;
   // menu 開著讓位：桌面圓鈕跟 menu 下組（CREATE! 等）同位；手機也一併收（user 2026-11-04）。html class 由 mobile-menu.js 掛，MutationObserver 觸發
   if (document.documentElement.classList.contains('mobile-menu-open')) return false;
@@ -336,6 +344,7 @@ function build() {
   document.body.appendChild(root);
 
   cap = /** @type {HTMLElement} */ (root.querySelector('.mcp-cap'));
+  capRow = root.querySelector('.mcp-cap-row');
   capToggle = root.querySelector('.mcp-cap-toggle');
   capIcon = capToggle.querySelector('.icon');
   bar = root.querySelector('.mcp-bar');
@@ -344,6 +353,7 @@ function build() {
   barIndWrap = root.querySelector('.mcp-bar-ind--wrap');   // wrap 進場複本（drawBar 定位）
   capPlay = /** @type {HTMLButtonElement} */ (root.querySelector('.mcp-cap-play'));
   capPlay.tabIndex = -1;
+  capPlay.disabled = SCCDHelpers.motionPaused;
   playIcon = capPlay.querySelector('.icon');
   ensureIconClipWrap(playIcon);   // play icon 貼身遮罩（色條的在 HTML .mcp-bar-mask）
   capReveal = [bar, playIcon];
@@ -375,6 +385,10 @@ function build() {
 }
 
 export function initModeColorPanel() {
+  // 橫向手機一律往左開（body.mcp-left）：可視高只有三百多，鉛筆底下又疊著無障礙膠囊與 footer 鈕＝往上長放不下色條
+  //（user 2026-12-23 加膠囊；之前只有 World 頁往左開、由 atlas.js 掛）。build 前先掛＝第一次畫色條、發 footprint 就是對的軸
+  const lpMq = window.matchMedia(SCCDHelpers.LANDSCAPE_PHONE);
+  document.body.classList.toggle('mcp-left', lpMq.matches);
   build();
   // 首次展示中先碰了＝留給使用者，從這刻起算正常展開（補回反色）
   cap.addEventListener('pointerdown', () => { introClose?.kill(); introClose = null; if (isOpen) cap.classList.add('is-active'); });
@@ -393,11 +407,12 @@ export function initModeColorPanel() {
     drawBar();   // 橫↔直色條換軸
   };
   DESK_MQ.addEventListener('change', onAxisChange);
-  window.addEventListener('mcp:axis', onAxisChange);   // 頁面切 body.mcp-left 後發（atlas.js 進／離 World 頁）
+  lpMq.addEventListener('change', () => { document.body.classList.toggle('mcp-left', lpMq.matches); onAxisChange(); });
   const mo = new MutationObserver(updateVisibility);
   mo.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
   window.addEventListener('resize', updateVisibility);
+  window.addEventListener('motion:paused', syncPlay);
   document.addEventListener('header:ready', updateVisibility);
 
   updateVisibility();

@@ -33,6 +33,7 @@ function hideItemsClip(items) {
 }
 
 // 進場：item 從各自藏的那一邊滑回遮罩內（hero clip-reveal），跨卡 stagger 0.08
+/** @param {any} [stagger] */
 function playClipRevealScatter(items, stagger = { each: 0.08 }) {
   if (typeof gsap === 'undefined') return;
   gsap.killTweensOf(items);
@@ -383,7 +384,7 @@ function shuffleAll(area, anchors, obstacles, items, fallbackLayout) {
   if (typeof gsap === 'undefined') return;
   // 背景分頁 / 待機 overlay 蓋住期間不 shuffle（09-25：被節流的 timer 在切回/喚醒瞬間集中放行
   // ＝「回來頭幾秒斷續卡」的一份子；跳過一拍即可，runShuffleTick 照常排下一輪）
-  if (document.hidden || document.body.classList.contains('idle-standby')) return;
+  if (document.hidden || SCCDHelpers.motionPaused || document.body.classList.contains('idle-standby')) return;
   // generate / library / atlas 頁 router 把 footer 設 display:none，shuffleTimer 不清會繼續對隱藏
   // anchors 做 GSAP tween + apply layout（讀 area.getBoundingClientRect 為 0×0 → 數學運算閒置成本 + reflow）
   // offsetParent === null 是 display:none 最便宜的偵測（含任何 ancestor display:none）
@@ -580,7 +581,7 @@ function playScatterGroupExit() {
 // 切換散佈群組（user 2026-08-10：先出場再進場）：設 active tab → **現群組滑出出場**（await）→ 切 area
 // data-fgroup（CSS 收非 active 群組 display:none）→ unwrap + 重跑 scatter（新群組滑入進場）。
 // 平板 tab 切換要動畫的 group 區塊（= MOBILE_BLOCK_SELECTOR 去掉 logo/privacy——那兩塊不隨 tab 變）
-const TABLET_GROUP_SELECTOR = '.footer-social, .footer-fax, .footer-tel, .footer-office, .footer-email, .footer-info, .footer-unit, .footer-note';
+const TABLET_GROUP_SELECTOR = '.footer-social-icon, .footer-fax, .footer-tel, .footer-office, .footer-email, .footer-info, .footer-unit, .footer-note';
 
 // ── 群組顯隱（2026-08-11 CMS 化後由 CSS 三向互斥改 JS class）──
 // tab 改後台管理（footer_tabs）＝群組 key 任意，CSS 無法窮舉配對 → 改 JS 對非 active 群組
@@ -599,6 +600,12 @@ function applyGroupVisibility(area) {
     const wrap = el.closest('.clip-reveal-wrapper, .footer-anchor');
     if (wrap) wrap.classList.toggle('fgroup-off', off);
   });
+}
+
+// 社群 icon 每顆各自一個遮罩、各抽方向、一顆接一顆進出（user 2026-12-23；原本整排當一塊一起滑）；其餘區塊同步＝0
+function socialIconDelay(el) {
+  const row = el.closest('.footer-social');
+  return row && el.matches('.footer-social-icon') ? Array.from(row.querySelectorAll('.footer-social-icon')).indexOf(el) * 0.08 : 0;
 }
 
 // _footerSwitching 閘門防連點兩個 tab 動畫互相打斷。
@@ -624,7 +631,8 @@ async function switchFooterGroup(footer, group) {
     if (usesMobileFooter()) {
       const groupBlocks = () => Array.from(area.querySelectorAll(TABLET_GROUP_SELECTOR))
         .filter((el) => /** @type {HTMLElement} */ (el).offsetParent !== null);
-      await playRevealExit(groupBlocks(), { stagger: 0, duration: DUR.base, fourWay: true });   // phase 1：現群組滑出
+      await Promise.all(groupBlocks().map((el) => new Promise((r) => setTimeout(r, prefersReducedMotion() ? 0 : socialIconDelay(el) * 1000))
+        .then(() => playRevealExit([el], { stagger: 0, duration: DUR.base, fourWay: true }))));   // phase 1：現群組滑出
       area.dataset.fgroup = group;
       applyGroupVisibility(area);       // JS 收舊群組顯新群組（取代舊 CSS 三向互斥）
       const scroll = area.querySelector(':scope > .footer-scroll');
@@ -632,8 +640,8 @@ async function switchFooterGroup(footer, group) {
       const entering = groupBlocks();   // 切換後 visible = 新群組
       if (entering.length) {
         hideMobileBlocks(entering);     // 已包 wrapper（init 時）→ 重抽四向起點
-        // 全部同步滑入（user 2026-08-11：icon 塊在 DOM 最前、有 stagger 時比文字早到位＝「icon 比文字快」；退場本就同步）。
-        playClipRevealScatter(entering, 0);   // phase 2：新群組同步進場
+        // 文字區塊全部同步滑入、icon 依序（user 2026-08-11：icon 塊在 DOM 最前、有 stagger 時比文字早到位＝「icon 比文字快」；退場本就同步）。
+        playClipRevealScatter(entering, (_i, el) => socialIconDelay(el));   // phase 2：新群組進場
       }
       return;
     }
@@ -671,14 +679,13 @@ function bindFooterTabs(footer) {
     el.addEventListener('click', () => {
       // 點已 active 的 tab＝無效（不轉、不捲；全站 nav btn 一致，user 2026-10-04）——上面 clickReroll 同判
       if (el.classList.contains('is-active')) return;
-      // 手機／iPad／矮橫向 tab 列是水平 scroll strip：點到的 tab 捲到列中間（同 activities／about 的 nav btn，user 2026-11-16；
-      // 原靠左）。只動 bar 自己 scrollLeft、捲程不足原生 clamp；桌面 absolute tabs 不套。
-      if (SCCDHelpers.isMobileLayout()) {
-        const bar = /** @type {HTMLElement | null} */ (el.closest('.footer-tabs'));
-        if (bar) {
-          const s = bar.getBoundingClientRect(), b = el.getBoundingClientRect();
-          bar.scrollTo({ left: bar.scrollLeft + (b.left + b.width / 2) - (s.left + s.width / 2), behavior: 'smooth' });
-        }
+      // tab 列放不下時是水平 scroll strip：點到的 tab 捲到列中間（同 activities／about 的 nav btn，user 2026-11-16；桌面 2026-12-23 起同）。
+      // 只動 bar 自己 scrollLeft、放得下或捲程不足原生 clamp。除以 scale：矮視窗的桌面卡整張縮小（applyCardScale），rect 是縮過的
+      const bar = /** @type {HTMLElement | null} */ (el.closest('.footer-tabs'));
+      if (bar) {
+        const s = bar.getBoundingClientRect(), b = el.getBoundingClientRect();
+        const scale = s.width / bar.offsetWidth || 1;
+        bar.scrollTo({ left: bar.scrollLeft + ((b.left + b.width / 2) - (s.left + s.width / 2)) / scale, behavior: 'smooth' });
       }
       if (el.dataset.fgroup) switchFooterGroup(footer, el.dataset.fgroup);
     });
@@ -923,6 +930,8 @@ export async function initFooterScatter(scope, opts = {}) {
   // （shuffle 即時 generate 30 次都失敗時用這個保底）
   const fit = await fitLayout(footer, area, anchors, obstacles, !opts.keepHeight);
   const fallbackLayout = fit.layout;
+  // 上區長高會連版面寬一起放大（fitCardWidth）→ tab 列寬重對一次，不然第一次切分頁時才突然變寬
+  if (tabs && privacy) tabs.style.maxWidth = `${privacy.offsetLeft}px`;
   if ((fit.grew || grewOthers) && typeof ScrollTrigger !== 'undefined') ScrollTrigger.refresh();   // 文件變高，捲動觸發點要重量
 
   // 套 initial layout
@@ -1311,7 +1320,7 @@ function bindFooterOverlay() {
 
 // clip-reveal 的 block（querySelectorAll 回 DOM 順序：各分頁項目 → 說明文字 note（直向手機才顯示，其餘 viewport CSS 連 wrapper 收掉）→ privacy）
 const MOBILE_BLOCK_SELECTOR =
-  '.footer-fax, .footer-tel, .footer-office, .footer-email, .footer-info, .footer-unit, .footer-social, .footer-note, .footer-privacy';
+  '.footer-fax, .footer-tel, .footer-office, .footer-email, .footer-info, .footer-unit, .footer-social-icon, .footer-note, .footer-privacy';
 
 // footer 是否在視窗內（散佈 shuffle 只在看得到時跑）
 function footerInViewport(footer) {
@@ -1414,7 +1423,8 @@ function unwrapFooterAnim(footer, keepLegal = false) {
   const tabsBox = footer.querySelector('.footer-tabs');
   if (tabsBox) {
     /** @type {HTMLElement} */ (tabsBox).style.clipPath = '';
-    /** @type {HTMLElement} */ (tabsBox).style.maxWidth = '';   // 散佈版止於 legal 欄的寬，線性版不適用
+    // 散佈版止於 legal 欄的寬，線性版不適用；切分頁（keepLegal）留著：清掉那一拍列變寬＝捲動位置被夾回 0、點到的 tab 不在中間
+    if (!keepLegal) /** @type {HTMLElement} */ (tabsBox).style.maxWidth = '';
   }
   // 散佈排不進時 initFooterScatter 加高的上區：重建（resize／跨斷點）才還原，切分頁保留
   const right = /** @type {HTMLElement | null} */ (footer.querySelector('.footer-right'));

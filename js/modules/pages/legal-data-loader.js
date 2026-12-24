@@ -24,6 +24,7 @@ import { applyMarqueeOverflow, bindMarqueeReturn } from '../ui/marquee-overflow.
 import { registerPageCleanup } from '../ui/page-cleanup.js';
 import { sitePath } from '../ui/site-base.js';
 import { escapeHtml as esc } from '../ui/escape-html.js';
+import { ACCESS_KEYS, ACCESS_KEY_HOWTO } from '../../config/access-keys.js';
 
 // 頁面 route 名 → collection（donate 頁的 SPA route 名歷史上叫 support；後台 collection 已改名 donate 防呆）
 const CMS_COLLECTIONS = {
@@ -540,6 +541,17 @@ export async function loadSitemap() {
     // hidden 過濾在編號前＝序號連續不跳號（這版沒上線的頁面卡先藏，恢復拿掉 json 的 hidden 即可）
     const groups = (mapData.pages || []).filter(pg => !pg.hidden).map((pg, i) => mapGroupHtml(pg, i + 1)).join('');
     html += `<div class="legal-map-grid">${groups}</div>`;
+    // 快捷鍵說明（無障礙標章 2.4.5：網站導覽頁要寫出 accesskey 與各瀏覽器按法）。字跟定位點的 title 同一份來源＝一定一致；
+    // 樣子＝上面說明段同款粗體字，放在地圖下面＝原本的畫面不動
+    const keysDir = pickNavDir();
+    const pair = (/** @type {string} */ en, /** @type {string} */ zh) => `<p lang="en">${esc(en)}</p><p data-zh>${esc(zh)}</p>`;
+    html += `<div class="legal-map-keys" data-reveal-dir="${keysDir}" style="clip-path: ${MAP_HIDE_CLIP[keysDir]}">`
+      + `<div class="grid-12"><div class="col-span-12 desk:col-span-9">`
+      + `<div class="legal-map-key" role="heading" aria-level="2">${pair('Access Keys', '快捷鍵')}</div>`
+      + `<div class="legal-map-key">${pair('This site has three areas. Each starts with an access key anchor, shown as ":::".', '本網站分為三個區塊，各有一個快捷鍵定位點（顯示為「:::」）。')}</div>`
+      + `<ul>${ACCESS_KEYS.map(k => `<li class="legal-map-key">${pair(`Alt + ${k.key}: ${k.en}`, `Alt＋${k.key}：${k.zh}`)}</li>`).join('')}</ul>`
+      + `<div class="legal-map-key">${pair(ACCESS_KEY_HOWTO.en, ACCESS_KEY_HOWTO.zh)}</div>`
+      + `</div></div></div>`;
     contentEl.innerHTML = html;
     applyUiLabels(labels, contentEl);   // 換上後台名稱（在 reveal 前＝不會揭到一半換字）
     equalizeMapNumWidth(contentEl);     // 編號欄等寬（以最寬者為主）→ 標題左緣對齊；須在貼字寬前
@@ -554,7 +566,7 @@ export async function loadSitemap() {
     // 進退場＝curriculum 卡片同款「自身 clip-path＋translate 同步」（user 2026-09-10：四方向隨機；
     //   遮罩在卡片自己的 local box 上跟著旋轉走＝角不被裁、無外層遮罩＝不再「被切到再還原」；
     //   translate 與 clip 抵消＝動畫全程不畫出最終框外、不掃到鄰卡）。
-    const targets = Array.from(contentEl.querySelectorAll('.legal-map-desc, .legal-map-card'));
+    const targets = Array.from(contentEl.querySelectorAll('.legal-map-desc, .legal-map-card, .legal-map-keys'));
     // 斑馬帶（奇數組，legal.css）：底色由 .zb-cover 從一側長出（內容之下、不裁卡）＝跟該組第一張卡同拍、逐組接力（同 activities 斑馬）
     const bands = /** @type {HTMLElement[]} */ (Array.from(contentEl.querySelectorAll('.legal-map-pgroup:nth-child(odd)')));
     if (typeof gsap !== 'undefined' && targets.length && !prefersReducedMotion()) {

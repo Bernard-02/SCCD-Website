@@ -309,6 +309,11 @@ main#page-content:where(:has(> section > #library-card-main)) { display: flow-ro
   /* 須高於 album thumb z-index（1/2/3）：thumb 飄出 row 時被年份 bar 底色蓋住 */
   z-index: 5;
 }
+/* 捲動中 sticky 年份會慢一格／取整差 1px，標題頂跟框頂之間露出底下的列（user 2026-12-23）：捲動框頂端 2px 不畫，
+   露出來的那條剛好落在裡面；裁掉處＝灰卡同色、年份字在行高裡不受影響 */
+:is(#library-awards-scroll, #library-press-scroll, #library-files-scroll, #library-album-scroll) {
+  clip-path: inset(2px 0 0 0);
+}
 /* 進場 marquee 式（label 當窗、span translate 滑入，library-panels.js hideYearLabel）：inline 吃不到 translate → block */
 .year-label-text {
   display: block;

@@ -66,6 +66,7 @@ export function initHeroNameCycle() {
   /** @type {any} */ let tl = null;
   let call = gsap.delayedCall(HERO_NAME_HOLD, next);
   function next() {
+    if (SCCDHelpers.motionPaused) { call = gsap.delayedCall(1, next); return; }   // 全站暫停動畫：不換、每秒再看一次
     tl = gsap.timeline({ onComplete: () => { call = gsap.delayedCall(HERO_NAME_HOLD, next); } });
     lists.forEach((names, k) => {
       const cur = names[idx[k]];

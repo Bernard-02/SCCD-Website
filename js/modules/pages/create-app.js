@@ -109,7 +109,7 @@ function wrapInShapeMasks(boxes) {
   });
   boxes.forEach(el => { el.style.transition = ''; });
   // mode3 色環盒＝疊在膠囊右半的透明層、跟膠囊同一 unit 同向同距離動（controlBarMotion）：它的遮罩換成「整條膠囊」
-  // （clip-path 負 inset 外擴到膠囊左緣＋膠囊圓角；同角度、同旋轉中心＝跟膠囊遮罩疊合）。只用自己 108 寬的遮罩＝
+  // （clip-path 負 inset 外擴到膠囊左緣＋膠囊圓角；同角度、同旋轉中心＝跟膠囊遮罩疊合）。只用自己那一半寬的遮罩＝
   // 左右向時色環滑到膠囊中段就被切掉、看起來斷成兩塊（user 2026-11-21 全站四向後才會遇到；上下向兩者等高無差）
   const capIdx = boxes.findIndex(el => el.id === 'colormode-box');
   const pickIdx = boxes.findIndex(el => el.id === 'colorpicker-box');

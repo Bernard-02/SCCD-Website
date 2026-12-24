@@ -564,7 +564,7 @@ function buildGalleryHtml(item, defer = false) {
   // 卡片內距四邊同 sm（同上方 .grid／bodyField 的 p-sm，全尺寸共用）；mt-xs＋上方底 sm＝md＝卡內 gap（user 2026-10-29）
   return `
     <div class="gallery-section mt-xs px-sm pb-sm flex items-center">
-      <button class="gallery-prev flex-shrink-0 w-[32px] h-[32px] flex items-center justify-start text-s hover:opacity-60" style="${preChev ? 'display:flex;opacity:0.5;cursor:var(--cursor-not-allowed)' : 'display:none'}">
+      <button aria-label="上一批圖片" class="gallery-prev flex-shrink-0 w-[32px] h-[32px] flex items-center justify-start text-s hover:opacity-60" style="${preChev ? 'display:flex;opacity:0.5;cursor:var(--cursor-not-allowed)' : 'display:none'}">
         <span class="icon icon-chevron-list icon-s"></span>
       </button>
       <!-- min-w-0：flex item 的 min-width:auto 會被內容撐開（手機 327px 容器內 track 被撐到 ~357px），
@@ -574,7 +574,7 @@ function buildGalleryHtml(item, defer = false) {
           ${galleryItems.join('')}
         </div>
       </div>
-      <button class="gallery-next flex-shrink-0 w-[32px] h-[32px] flex items-center justify-end text-s hover:opacity-60" style="${preChev ? 'display:flex' : 'display:none'}">
+      <button aria-label="下一批圖片" class="gallery-next flex-shrink-0 w-[32px] h-[32px] flex items-center justify-end text-s hover:opacity-60" style="${preChev ? 'display:flex' : 'display:none'}">
         <span class="icon icon-chevron-list icon-s rotate-180"></span>
       </button>
     </div>
@@ -1469,6 +1469,7 @@ function formatSingleDateGroup(d, includeStartYear = false) {
 //   showSubtitle         {boolean}      subtitle / subtitle_zh（預設 true；沒填自然不渲染）
 //   subtitleFromGuests   {boolean}      副標改從 item.guests 派生（lectures 用：每位講者一段 EN+ZH）
 //   showAlumniIcon       {boolean}      畢業帽 icon（預設 true）
+//   showImageIcon        {boolean}      展開內容有圖片的列，右上 icon 最左邊放圖片 icon（預設 true；連結列不放）
 //   showDate             {boolean}      date（預設 true）
 //   showDescription      {boolean}      description / descriptionZh（預設 true）
 //   showLocation         {boolean}      location（預設 true）
@@ -1501,6 +1502,7 @@ export async function loadListInto(containerId, url, options = {}) {
     showSubtitle         = true,   // 後台有填 subtitle 就顯示；沒填 subList 為空、renderSubListBlock 回 '' 自然不渲染（user 2026-08-28：exhibition 等直接走 loadListInto 的 section 原漏渲染）
     subtitleFromGuests   = false,
     showAlumniIcon       = true,
+    showImageIcon        = true,
     showDescription      = true,
     showDate             = true,
     showLocation         = true,
@@ -1751,16 +1753,22 @@ export async function loadListInto(containerId, url, options = {}) {
       const _flagsDesktop = countryCodes.length ? `<span class="fi fi-${countryCodes[0]}"${countryCodes.length > 1 ? ` data-flag-cycle="${countryCodes.join(',')}"` : ''} style="width:1.5em;height:1em;display:inline-block;"></span>` : '';
       // 手機：全部國旗並排
       const _flagsMobile = countryCodes.map(c => `<span class="fi fi-${c}" style="width:1.5em;height:1em;display:inline-block;"></span>`).join('');
-      const _hasMeta = _hasAlumni || countryCodes.length > 0;
-      const metaDesktopInner = `${_alumniIcon}${_flagsDesktop}`;
-      const metaMobileInner = `${_alumniIcon}${_flagsMobile}`;
+      // 圖片 icon（user 2026-12-23）：只看展開後真的看得到的圖（海報／圖片／相簿／內文 <img>；影片不算）。
+      // 桌面、手機都排在 alumni 左邊（手機＝副標下面那排，user 2026-12-23）
+      const _hasImage = showImageIcon && !link && !!(
+        (bodyField && item[bodyField] ? /<img\b/i.test(item[bodyField]) : showPoster && item.poster)
+        || normalizeMediaArr(item.images).length
+        || item.albums?.some(a => normalizeMediaArr(a.images).length));
+      const _imageIcon = _hasImage ? '<span class="icon icon-album icon-s" role="img" aria-label="有圖片 Contains images"></span>' : '';
+      const metaDesktopInner = `${_imageIcon}${_alumniIcon}${_flagsDesktop}`;
+      const metaMobileInner = `${_imageIcon}${_alumniIcon}${_flagsMobile}`;
       return `
         <div class="list-item${link ? ` relative ${linkRow.className || ''}` : ''}" ${itemFlags} data-category="${item.category || ''}" data-media="${mediaJson}" data-search="${searchText}"${item.visitType ? ` data-visit-type="${item.visitType}"` : ''}${item.id ? ` id="item-${item.id}"` : ''}${accent ? ` data-accent-hex="${accent}"` : ''}>
           ${link ? `<a href="${link}" class="absolute inset-0 z-[1]" aria-label="${String(titleLine1).replace(/"/g, '&quot;')}"></a>${linkRow.top ? linkRow.top(item) : ''}` : ''}
           <div class="list-header ${alwaysExpanded ? '' : 'cursor-pointer'} group flex items-stretch justify-between gap-sm px-sm py-sm"${accent ? ` data-accent-hex="${accent}"` : ''}>
             ${titleHtml}
             <div class="flex items-start gap-sm flex-shrink-0 pt-[0.25rem] md:pt-[0.55rem]">
-              <!-- 桌面用：alumni + 國旗在右上跟 share/chevron 同列（手機 CSS 隱藏這份的 reveal-wrapper，改顯示下方 .list-header-meta-mobile） -->
+              <!-- 桌面用：圖片 + alumni + 國旗在右上跟 share/chevron 同列（手機隱藏，改顯示下方 .list-header-meta-mobile） -->
               <div class="list-header-meta-icons list-reveal-row flex items-center gap-sm">${metaDesktopInner}</div>
               ${(() => {
                 // share btn 跟 chevron 合進同一個 .list-reveal-row wrapper 同步進場，
@@ -1796,7 +1804,7 @@ export async function loadListInto(containerId, url, options = {}) {
                 </div>`;
               })()}
             </div>
-            ${_hasMeta ? `<!-- 手機用：國旗(+alumni) in-flow 區塊，CSS flex-wrap 後 flex-basis:100% 排到 title row 下一行（在 title+副標之後進場、不位移、靠左、share 無 gap）。桌面 CSS 隱藏 -->
+            ${metaMobileInner ? `<!-- 手機用：圖片＋alumni＋國旗 in-flow 區塊，CSS flex-wrap 後 flex-basis:100% 排到 title row 下一行（在 title+副標之後進場、不位移、靠左、share 無 gap）。桌面 CSS 隱藏 -->
             <div class="list-header-meta-mobile list-reveal-row flex items-center gap-sm">${metaMobileInner}</div>` : ''}
           </div>
           ${link ? '' : `<div class="list-content ${alwaysExpanded ? '' : 'h-0 overflow-hidden'}">
@@ -2349,6 +2357,7 @@ function bindFlagCycles(container) {
     }
     let idx = 0;
     const intervalId = setInterval(() => {
+      if (SCCDHelpers.motionPaused) return;   // 全站暫停動畫：國旗不輪播
       idx = (idx + 1) % codes.length;
       clipRevealFlag(el, codes[idx]);
     }, _FLAG_CYCLE_INTERVAL_MS);
@@ -2562,8 +2571,8 @@ const dsQuery = (item) => new URLSearchParams({ year: item._year, ...(item.id ? 
 //   wrapper 恆 overflow-hidden＝現成遮罩。eager：卡片是首屏內容（只有 3-5 張），lazy 會讓 wrapper 高 0、進場沒位移。
 // 外層 pt-sm＋下方列的 py-sm＝原封面卡的 py-sm＋圖下 mb-sm（桌面 --dshow-thumb-h 固定量不變，cards.css）
 const dsCoverHtml = (item) => `<div class="px-sm pt-sm"><div class="degree-show-img-wrapper overflow-hidden list-reveal-row">${item.coverImage
-  ? `<img src="${item.coverImage}" alt="Degree Show ${item._year}" loading="eager" class="degree-show-img w-full" data-pending-reveal="1" style="transform: translate(${DS_COVER_DIRS[(Math.random() * 4) | 0]})">`
-  : `<div class="degree-show-img-placeholder" role="img" aria-label="Degree Show ${item._year}"></div>`}</div></div>`;
+  ? `<img src="${item.coverImage}" alt="${item._year} 畢業展 Degree Show" loading="eager" class="degree-show-img w-full" data-pending-reveal="1" style="transform: translate(${DS_COVER_DIRS[(Math.random() * 4) | 0]})">`
+  : `<div class="degree-show-img-placeholder" role="img" aria-label="${item._year} 畢業展 Degree Show"></div>`}</div></div>`;
 
 export async function loadDegreeShowListInto(containerId, options = {}) {
   // Directus-only（degree-show-source：失敗 → last-known-good → throw）：往上拋給 activities 子清單切換的 catch 顯示錯誤態

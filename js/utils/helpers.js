@@ -103,6 +103,37 @@ window.SCCDHelpers = window.SCCDHelpers || /** @type {SCCDHelpersAPI} */ ({});
   document.addEventListener('keydown', (e) => { if (e.key === 'Tab') document.documentElement.classList.add('input-tab'); }, { capture: true, passive: true });
   document.addEventListener('pointerdown', () => document.documentElement.classList.remove('input-tab'), { capture: true, passive: true });
 
+  // 狀態報讀（無障礙標章 4.1.3）：畫面有變、焦點沒動的操作（切 mode、篩選、切分頁、暫停動畫）用 role=status 告訴報讀軟體。
+  // 區塊進站就建好＝報讀軟體先看到它，之後改字才會念；先清空再寫＝同一句連續兩次也會念
+  const _status = document.createElement('div');
+  _status.id = 'sr-status';
+  _status.className = 'sr-only';
+  _status.setAttribute('role', 'status');
+  _status.setAttribute('aria-live', 'polite');
+  _status.setAttribute('aria-atomic', 'true');
+  document.body.appendChild(_status);
+  let _statusTimer = 0;
+  Helpers.announce = function(msg) {
+    _status.textContent = '';
+    clearTimeout(_statusTimer);
+    _statusTimer = setTimeout(() => { _status.textContent = msg || ''; }, 60);
+  };
+
+  // 全站「暫停動畫」（無障礙標章 2.2.2）：會自己一直動的東西（跑馬燈、漂浮、輪播、logo、閃爍）一次停住／放開，同分頁有效。
+  // CSS 無限循環＝html.motion-paused 一條規則（typography.css）；JS 的迴圈各自在 tick 開頭看 motionPaused；
+  // 要在切換當下做事的聽 window 'motion:paused'。共用部分與開關鈕在 modules/ui/motion-pause.js
+  let _motionPaused = false;
+  try { _motionPaused = sessionStorage.getItem('sccd-motion-paused') === '1'; } catch (e) { /* 讀不到＝沒暫停 */ }
+  Helpers.motionPaused = _motionPaused;
+  document.documentElement.classList.toggle('motion-paused', _motionPaused);
+  Helpers.setMotionPaused = function(on) {
+    Helpers.motionPaused = !!on;
+    try { sessionStorage.setItem('sccd-motion-paused', on ? '1' : '0'); } catch (e) { /* 存不了＝只這一頁有效 */ }
+    document.documentElement.classList.toggle('motion-paused', !!on);
+    window.dispatchEvent(new CustomEvent('motion:paused', { detail: !!on }));
+    Helpers.announce(on ? '已暫停動畫' : '已恢復播放動畫');
+  };
+
   // 實機效能診斷開關（user 在 iPad 上一項一項關、親自感覺哪個差最多）：?perf=nologo,nocardmq（逗號分隔）存 sessionStorage
   // ＝同分頁有效（換頁、整頁重載都在），?perf= 清掉；同 ?gpulogo=1 的做法。nologo＝lottie-visibility.js、nofloat＝atlas.js；
   // nomq（全站無限循環，合成器版 logo 除外）／nocardmq（library 色卡・灰卡標題跑馬燈）／noticker（awards logo ticker）＝下面每秒巡一次停掉

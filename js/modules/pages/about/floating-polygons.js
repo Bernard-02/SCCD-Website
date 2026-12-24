@@ -366,7 +366,7 @@ export function initAboutPolygons() {
 
   const tick = (time, deltaMS) => {
     if (document.documentElement.classList.contains('mode-vt')) return;   // mode 切換 VT 中凍住，免交叉淡入殘影（10-03）
-    const dt = Math.min(deltaMS, 100) / 1000; // 分頁喚醒的大 delta 夾住，免瞬移
+    const dt = SCCDHelpers.motionPaused ? 0 : Math.min(deltaMS, 100) / 1000; // 分頁喚醒的大 delta 夾住，免瞬移；全站暫停動畫＝不漂不轉（gate 與換形照常）
     updateGate();
     const W = window.innerWidth, H = window.innerHeight;
     shapes.forEach(s => {

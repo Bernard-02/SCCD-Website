@@ -93,7 +93,7 @@ export function initMobileMenu() {
     backAction = onBack || null;
     const back = !!backAction;
     if (was === back) return;
-    mobileMenuBtn?.setAttribute('aria-label', back ? '返回 Back' : 'Toggle menu');
+    mobileMenuBtn?.setAttribute('aria-label', back ? '返回' : '漢堡選單');
     const swap = () => {
       iconOpen.forEach(i => { i.style.display = back ? 'none' : ''; });
       iconClose.forEach(i => { i.style.display = back ? '' : 'none'; });
@@ -347,6 +347,13 @@ export function initMobileMenu() {
       closeMenu();
       [...btns].find(b => b.offsetParent)?.focus();
     }
+  });
+  // 鍵盤焦點離開選單（Tab 過最後一項、Shift+Tab 退回 logo）＝自動收合：選單不收會一直蓋在主畫面上、
+  // 報讀軟體卻已經在念後面的內容（無障礙標章退件 2026-12-23）。漢堡、mode 鈕不算離開（開著也能切 mode，同「點外面關」的排除）
+  document.addEventListener('focusin', (e) => {
+    if (!nav.classList.contains('open')) return;
+    if (/** @type {Element} */ (e.target).closest?.('.mobile-nav, .mobile-menu-btn, .theme-toggle-btn')) return;
+    closeMenu();
   });
 
   // 2. nav link 點擊：menu close 與 page exit 並行（不串行）

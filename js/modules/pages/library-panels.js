@@ -1476,7 +1476,7 @@ async function initAwardsPanel(onEntranceDoneCallback) {
           // ref 鈕：收合態下 chevron（user 2026-06-22）。chevron-list base 朝左：rotate(-90deg)=朝下、90=上（icon.css 註解上下標反了，以此為準）。
           // 整列可點開合（見下方 click handler），chevron 為視覺提示；點它 bubble 到 item 一樣觸發開合。
           const refBtnHtml = hasExpand ? `
-            <button class="award-ref-toggle" aria-label="${detailHtml ? 'Show details' : 'Show references'}"
+            <button class="award-ref-toggle" aria-label="${detailHtml ? '顯示詳細內容' : '顯示相關連結'}"
                     style="background:none;border:none;padding:0;color:inherit;cursor:var(--cursor-pointer);line-height:1;">
               <span class="icon icon-chevron-list icon-s" style="transform:rotate(-90deg);"></span>
             </button>` : '';
@@ -2017,7 +2017,7 @@ async function initAwardsPanel(onEntranceDoneCallback) {
           renderItems(getSorted());
           applyAwardsFilters();  // 重渲染的新 DOM 全可見 → 補套當前年份/search（對齊 press/files/album sort 慣例）
           clipWipeItems(cullNearViewport(visibleListItems(listEl), listEl));   // 畫外重播沒人看（同 clipWipeChangedBlocks 的 cull 慣例）
-        });
+        }, { say: latestFirst ? '已改為由新到舊排序' : '已改為由舊到新排序' });
       });
     }
 
@@ -2402,7 +2402,7 @@ async function initPressPanel() {
           renderItems(getSorted());
           applyFiltersWithRef();
           clipWipeItems(cullNearViewport(visibleListItems(listEl), listEl));   // 畫外重播沒人看（同 clipWipeChangedBlocks 的 cull 慣例）
-        });
+        }, { say: latestFirst ? '已改為由新到舊排序' : '已改為由舊到新排序' });
       });
     }
 
@@ -2910,7 +2910,7 @@ async function initFilesPanel() {
           applyFilters();
           clipWipeItems(visibleFilesCards(listEl));
           setupFilesScrollReveal(listEl);   // 重渲染＝又是整批預藏卡；先前全揭完時 listener 已自拆
-        });
+        }, { say: latestFirst ? '已改為由新到舊排序' : '已改為由舊到新排序' });
       });
     }
 
@@ -3337,7 +3337,7 @@ async function initAlbumPanel() {
           renderItems(getSorted());
           applyFilters();
           clipWipeItems(cullNearViewport(visibleListItems(listEl), listEl));   // 畫外重播沒人看（同 clipWipeChangedBlocks 的 cull 慣例）
-        });
+        }, { say: latestFirst ? '已改為由新到舊排序' : '已改為由舊到新排序' });
       });
     }
 
@@ -4071,7 +4071,8 @@ function makeSearchReveal(listEl, listFn, applyFn) {
 const FILTER_EXIT_DUR = 0.22;   // 同切分頁的列退場（library-card.js EXIT_PIECE）
 /** @type {WeakMap<Element, { commit: (before: string[]) => void }>} */
 const _filterExits = new WeakMap();
-function filterWithExit(listEl, commit, { apply = null, changedOnly = false } = {}) {
+function filterWithExit(listEl, userCommit, { apply = null, changedOnly = false, say = '' } = {}) {
+  const commit = (/** @type {string[]} */ before) => { userCommit(before); announceFilter(listEl, say); };
   listEl.dataset.libTouched = '1';   // 這頁被篩選／sort 過：documents 之後的進場（含往下捲）回到整批（revealFilesCards）
   if (prefersReducedMotion()) { commit(snapshotVisibleYears(listEl)); return; }
   const dryRun = () => { if (apply) { const restore = snapFilterState(listEl); apply(); return restore; } return () => {}; };
@@ -4095,6 +4096,19 @@ function filterWithExit(listEl, commit, { apply = null, changedOnly = false } = 
     clearRowExit(rows);
     st.commit(before);
   }, FILTER_EXIT_DUR * 1000);
+}
+// 報讀軟體：篩選／排序／搜尋後清單換了、焦點還在鈕上＝念出現在選了什麼、剩幾筆（無障礙標章 4.1.3；#sr-status 是 role=status）
+function announceFilter(listEl, say) {
+  if (say) { SCCDHelpers.announce(say); return; }
+  const panel = listEl.closest('[id^="lib-panel-"]');
+  const q = /** @type {HTMLInputElement|null} */ (panel?.querySelector('input[type="text"]'))?.value.trim();
+  const picked = [...(panel?.querySelectorAll('button[aria-pressed="true"]') || [])]
+    .map(b => (b.children.length ? [...b.children].map(c => c.textContent.trim()).filter(Boolean).join(' ') : b.textContent.trim()));
+  const parts = [q && `搜尋「${q}」`, picked.length && `已選取 ${picked.join('、')}`].filter(Boolean);
+  if (!parts.length) { SCCDHelpers.announce('已清除篩選，顯示全部'); return; }
+  const n = [...listEl.querySelectorAll('.award-record-item, .press-item, .album-panel-item, .files-item')]
+    .filter(el => /** @type {HTMLElement} */ (el).style.display !== 'none' && /** @type {HTMLElement|null} */ (el.closest('[class$="year-block"]'))?.style.display !== 'none').length;
+  SCCDHelpers.announce(`${parts.join('，')}，共 ${n} 筆`);
 }
 // 試套前記下「篩選會改到、畫面看得出來」的狀態，回傳還原函式：列／年份塊的顯隱與 class（斑馬）、分類 tag 的顯隱、No Result。
 //   退場期間畫面要維持篩選前的樣子；按鈕那些不還原（本來就該立刻變）

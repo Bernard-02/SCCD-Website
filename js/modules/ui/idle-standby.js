@@ -48,7 +48,7 @@ const ATLAS_MAIN_HTML = `
       <div class="atlas-detail-name" data-atlas-detail-name></div>
       <div class="atlas-detail-desc" data-atlas-detail-desc></div>
     </aside>
-    <div id="atlas-filter" aria-label="Atlas filter">
+    <div id="atlas-filter" role="group" aria-label="分類篩選">
       <button class="atlas-filter-btn w-fit text-left" data-filter="faculty">
         <span class="anchor-nav-inner">Professors 教師</span>
       </button>
@@ -169,6 +169,7 @@ function mountAtlasOnVisible() {
 
 async function enterStandby() {
   if (isStandby || isTransitioning) return;
+  if (SCCDHelpers.motionPaused) return;   // 全站暫停動畫：待機畫面整張都在動，不進
   // 後台抓不到＝全站 COMING SOON（main-modular renderComingSoon）：星雲資料也在後台、待機只會是空畫面（user 2026-11-03）
   if (cmsDown) return;
   // 手機不進待機畫面（user 2026-06-12）；guard 放進場時點而非 init，視窗大小變了也準

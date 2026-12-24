@@ -709,7 +709,7 @@ function runMarqueeStack(stack, allItems) {
       timeoutId = null;
       // SPA 離開 index 後 stack 從 DOM 消失，停止自我重排（沿用舊版 isConnected guard）
       if (!stack.isConnected) return;
-      advance();
+      if (!SCCDHelpers.motionPaused) advance();   // 全站暫停動畫：不換則、照排下一輪
       scheduleAdvance(CYCLE_INTERVAL);
     }, ms);
   }

@@ -71,9 +71,13 @@ export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb,
     const right = document.getElementById('page-indicator')?.getBoundingClientRect().right || 200;
     return { r: right + 16, t: sh - top - 16 };
   }
-  // 右下 mode3 鉛筆（library 沒 footer＝鉛筆回角落：右 container padding 60、底＝界線、鈕 48，mode-color-panel.css）同理避開、含 16 呼吸
-  //（user 2026-11-04）；不分 mode 都避＝切到 mode3 不用重排。只算收起的圓鈕，展開的 capsule 是暫時的
-  const pencilZone = (sw, sh) => ({ l: sw - DESK_COLOR_PAD_X - 48 - 16, t: sh - deskBottomGap() - 48 - 16 });
+  // 右下角（library 沒 footer：角落是無障礙膠囊＝寬 48・高 84，mode-color-panel.css，2026-12-23；mode3 鉛筆排在它左邊、底對齊、間距 md）
+  // 同理避開、含 16 呼吸（user 2026-11-04，原本角落只有鉛筆）；不分 mode 都避＝切到 mode3 不用重排。只算收起的圓鈕，展開的 capsule 是暫時的。
+  // ponytail: 一個矩形＝膠囊的高 × 膠囊＋鉛筆的寬，鉛筆上方那塊 48×36 也一起空著；要貼著排再拆成兩塊
+  const pencilZone = (sw, sh) => ({
+    l: sw - DESK_COLOR_PAD_X - 48 - parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.5 - 48 - 16,
+    t: sh - deskBottomGap() - 84 - 16,
+  });
   let activeEl = null;
   const tabOf   = new Map();
   const colorOf = new Map();
@@ -622,6 +626,26 @@ export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb,
   const remainingTabs = SCCDHelpers.shuffle(ALL_TABS.filter(t => t !== validInitial));
   colorEls.forEach((el, i) => { tabOf.set(el, remainingTabs[i]); });
 
+  // 鍵盤（無障礙標章 2.1.1 退件 2026-12-23）：旁邊的色卡是可點的 div＝鍵盤到不了、報讀軟體也不知道能按 → 當按鈕。
+  // 當前分頁那張裝著整個面板內容、不能掛按鈕語義；卡片換角色（switchTab）後要重新同步
+  const TAB_NAMES = { awards: '獎項 Awards', press: '報導 Press', files: '文件 Documents', album: '相簿 Albums' };
+  function syncCardA11y() {
+    allEls.forEach(el => {
+      // 內容卡：可以程式移焦點（鍵盤切過來時接住焦點）、不進 Tab 順序、不畫外框（[data-focus-trap]，typography.css）
+      if (el === activeEl) { el.removeAttribute('role'); el.removeAttribute('aria-label'); el.setAttribute('tabindex', '-1'); el.setAttribute('data-focus-trap', ''); return; }
+      el.removeAttribute('data-focus-trap');
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('aria-label', `切換到${TAB_NAMES[tabOf.get(el)] || ''}`);
+    });
+  }
+  syncCardA11y();
+  allEls.forEach(el => el.addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
+    if (e.target !== el || el === activeEl || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    switchTab(el);
+  }));
+
   // ── 初始化顏色矩形位置 ────────────────────────────────────────
 
   function initColorEls(sw, sh) {
@@ -1008,6 +1032,11 @@ export function initLibraryCard({ onTabSwitch, onEntranceDone: onEntranceDoneCb,
     // tabOf 不動（卡片各自帶著 tab，換的是角色）；舊灰卡接手被點卡的顏色
     activeEl = clickedEl;
     colorOf.set(outgoingEl, clickedColor);
+    // 被按的卡變成內容卡（按鈕語義拿掉、退出 Tab 順序）：焦點留在它身上＝下一下 Tab 就進新分頁的內容
+    const kbSwitch = document.activeElement === clickedEl;
+    syncCardA11y();
+    if (kbSwitch) clickedEl.focus({ preventScroll: true });
+    SCCDHelpers.announce(`已切換到${TAB_NAMES[tabOf.get(clickedEl)] || ''}`);
 
     const contentEl = document.getElementById('library-card-content');
     // §38 req1（user 2026-09-09）：點擊當下被點色塊 z 即刻抬到最前（原在 morph 起跑才抬）——內容退場窗它就浮最上；

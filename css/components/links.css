@@ -46,6 +46,8 @@
   #links-content .courses-grid-card { padding: var(--card-pad-md); }
   /* 英中距也跟字級走 md（courses.css 兩處都是 s） */
   #links-content :is(.courses-mobile-row-label-type, .courses-grid-card) { row-gap: var(--space-en-zh-md); }
+  /* 分類名在後台按 Enter＝這裡照樣換行（user 2026-12-23）；欄寬跟最長那一行走 */
+  #links-content .courses-mobile-row-label-type > span { white-space: pre-line; }
   /* 每個分類各自一個 subgrid：左欄同寬＝各列卡片左緣對齊；標籤釘在內容頂、捲到列尾被下一列推走（同 curriculum） */
   #links-content .courses-mobile-row {
     display: grid;

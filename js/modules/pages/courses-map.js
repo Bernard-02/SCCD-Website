@@ -359,7 +359,7 @@ function openCourseSlideIn(card, onOpened) {
   // （內含 save/restore scrollTop，對付本頁 html overflow-x:clip 被 overflow-y:hidden 重算成 hidden
   //   導致的 scroll reset；slide-in 與全螢幕 lightbox 共用同一套，不分流）
   // 桌面色卡不 dim → mode／menu 鈕不收、點 logo 照常回首頁（user 2026-10-20）；手機 menu 鈕換成返回箭頭（user 2026-11-04）
-  enterLightboxMode({ keepHeader: deskMode, menuBack: deskMode ? null : () => closeCourseSlideIn() });
+  enterLightboxMode({ keepHeader: deskMode, menuBack: deskMode ? null : () => closeCourseSlideIn(), trap: slideIn });
   if (deskMode) {
     deskClosing = false;
     getDesk(panel).open({ id: card.dataset.slug || titleEn, onOpened });

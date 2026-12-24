@@ -874,6 +874,8 @@ export async function initFloatingItems(gate = Promise.resolve()) {
   function tick(now) {
     if (!running) return;
     // dt 封頂 0.25s（≥4fps 都照實等速；低幀率寧可一次多走一點也不放慢）。分頁切回由 onVisibilityChange 歸零 lastT
+    // 全站暫停動畫：卡停在原地、迴圈留著（放開時 lastT 歸零＝不補跳）
+    if (SCCDHelpers.motionPaused) { lastT = 0; rafId = requestAnimationFrame(tick); return; }
     const dt = lastT ? Math.min(0.25, (now - lastT) / 1000) : 0;
     lastT = now;
     // 待機 overlay（不透明）蓋住期間白跑 60fps、還跟待機退場的拆樹幀搶主執行緒（09-25）→

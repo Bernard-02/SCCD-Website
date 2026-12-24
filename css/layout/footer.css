@@ -137,7 +137,7 @@
     line-height: var(--line-height-s);
   }
 
-  /* 無障礙標章 placeholder（88×31＝標章規格）：正式標章拿到前先放灰色色塊（user 2026-12-12，手機＋桌面；矮橫向／iPad 仍由 landscape.css 藏）。
+  /* 無障礙標章 placeholder（88×31＝標章規格）：正式標章拿到前先放灰色色塊（user 2026-12-12，全版型都顯示，user 2026-12-23）。
      中灰在三 mode 的 footer 底都看得到。拿到標章後換成 <a><img></a>。桌面覆蓋卡整張進退場、線性版由 MOBILE_BLOCK_SELECTOR 帶。 */
   .footer-a11y-badge {
     width: 88px;
@@ -145,8 +145,8 @@
     background: var(--gray-5);
     /* 標章是無 line-height 的裸框：只隔 gap-xs 時看起來比連結↔連結（多了行高 leading）窄 → 補 margin-top 對齊視覺間距。 */
     margin-top: var(--spacing-xs);
+    margin-bottom: var(--spacing-xs);   /* 標章↔copyright＝容器 gap-xs 的兩倍，全版型（user 2026-12-23） */
   }
-  /* 標章↔copyright 只吃容器 gap-xs、copyright 不另加 margin（user 2026-12-12）；矮橫向另寫在 landscape.css */
 
   /* <1024 共用（手機＋768–1023）：右側都是線性堆疊（散佈只在 ≥1024），故這些非散佈樣式套到 1023。
      ⚠️ logo 貼頂 margin（上方 max-width:767 那條）不在此列——那是 logo 疊最上的全手機專屬。 */
