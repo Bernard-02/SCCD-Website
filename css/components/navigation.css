@@ -334,9 +334,10 @@ body:has(> * > * > #homepage-marquee-stack) #site-header .mobile-header-bg {
 }
 /* about／faculty／curriculum／activities／admission 直向手機也不要（user 2026-10-27／28）：nav 移到畫面底 bar 後頂上不用遮罩（about：variables.css 檔尾；faculty：lists.css .nav-bottom-bar；curriculum：courses.css 直向段）；
    畢業展詳情頁同（user 2026-10-29；每屏內容從 92 起、tab／返回列在底，variables.css 檔尾 DSD 直向段）；
-   legal 區只有手風琴的頁（regulations／donate）留著帶，網站導覽是卡片、沒手風琴＝不擋（user 2026-11-16） */
+   legal 區只有手風琴的頁（regulations／donate）留著帶，網站導覽是卡片、沒手風琴＝不擋（user 2026-11-16）；
+   .coming-soon-section：後台勾「即將上線」時 activities／admission 的 content section 整段被換掉、id 不在了，少了它帶會回來切掉 hero 圖頂（user 2026-12-26） */
 @media (max-width: 767px) and (orientation: portrait), (orientation: portrait) and (min-width: 768px) {
-  body:has(> * > :is(#about-content-wrapper, #faculty-cards, #courses-content-section, #activities-content-section, #admission-content-section, #dsd-desc-section, .legal-sitemap)) #site-header .mobile-header-bg {
+  body:has(> * > :is(#about-content-wrapper, #faculty-cards, #courses-content-section, #activities-content-section, #admission-content-section, #dsd-desc-section, .legal-sitemap, .coming-soon-section)) #site-header .mobile-header-bg {
     display: none;
   }
 }
