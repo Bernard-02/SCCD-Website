@@ -309,6 +309,7 @@ export function initMobileMenu() {
             document.documentElement.classList.remove('mobile-menu-open'); // 面板已滑出，footer z 復原
             nav.inert = true;
             busy = false; setPageLoopsPaused(false); resolve();
+            document.dispatchEvent(new CustomEvent('menu:close'));   // /create：焦點還給輸入框（sketch.js）
           },
         });
       } else {
@@ -317,6 +318,7 @@ export function initMobileMenu() {
         nav.inert = true;
         setPageLoopsPaused(false);
         resolve();
+        document.dispatchEvent(new CustomEvent('menu:close'));
       }
     });
   }

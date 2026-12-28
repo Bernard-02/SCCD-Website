@@ -56,6 +56,16 @@ function applyDesktopScale() {
 // （無障礙自評 Q6／Q7，2026-12-13：原本無條件拉回＝鍵盤出不去）。document 級＝cleanupCreateApp 解綁
 let _lastPointerDown = -Infinity;
 function _markPointerDown(e) { _lastPointerDown = e.timeStamp; }
+// 選單開著不拉：開選單會把焦點移到第一個選項，拉回來＝選單以為焦點離開了、當場自己收掉（2026-12-28）；收完再還給輸入框
+function _keepInputFocus() {
+  if (isMobileMode || document.documentElement.classList.contains('mobile-menu-open')) return;
+  if (/^[rgb]-angle-label$/.test(document.activeElement?.id || '')) return;   // 正在打角度
+  inputBox?.elt.focus();
+}
+// 鍵盤操作（html.input-tab）收選單＝焦點留在選單鈕，不搶
+function _refocusAfterMenu() {
+  if (!document.documentElement.classList.contains('input-tab')) _keepInputFocus();
+}
 let _firstTabDone = false;
 
 // setup() 的手機斷點 matchMedia listener 同理（2026-10-01 補）：漏解綁＝離開 /create 後視窗跨 768（平板轉向／拖視窗）
@@ -298,25 +308,10 @@ function setup() {
 
   // 當輸入框因滑鼠／觸控點別處失去 focus 時，檢查新焦點是否為角度 label，如果不是則重新 focus（鍵盤移焦放行，見 _markPointerDown）
   document.addEventListener('pointerdown', _markPointerDown, true);
+  document.addEventListener('menu:close', _refocusAfterMenu);
   inputBox.elt.addEventListener('blur', function(e) {
     if (e.timeStamp - _lastPointerDown > 300) return;
-    // 使用 setTimeout 確保在事件循環後重新 focus
-    setTimeout(() => {
-      if (!isMobileMode) {
-        // 檢查當前 focus 的元素是否為角度 label
-        const activeElement = document.activeElement;
-        const isAngleLabel = activeElement && (
-          activeElement.id === 'r-angle-label' ||
-          activeElement.id === 'g-angle-label' ||
-          activeElement.id === 'b-angle-label'
-        );
-
-        // 如果當前焦點不是角度 label，則重新 focus 到輸入框
-        if (!isAngleLabel) {
-          inputBox.elt.focus();
-        }
-      }
-    }, 0);
+    setTimeout(_keepInputFocus, 0);   // 等新焦點落定再判斷
   });
 
   if (inputBoxMobile) {
@@ -1782,6 +1777,7 @@ function cleanupCreateApp() {
   window.removeEventListener('orientationchange', handleOrientationChange);
   window.removeEventListener('resize', handleOrientationChange);
   document.removeEventListener('pointerdown', _markPointerDown, true);
+  document.removeEventListener('menu:close', _refocusAfterMenu);
   if (typeof setMobileKeyboard === 'function') setMobileKeyboard(false);   // 手機鍵盤模式的 body 鎖（inline）離頁必解
   window.visualViewport?.removeEventListener('resize', _handleDesktopKeyboard);
   window.visualViewport?.removeEventListener('scroll', _handleDesktopKbScroll);
